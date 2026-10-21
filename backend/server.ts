@@ -598,6 +598,9 @@ const SUB_CATEGORY_MAP: Record<string, any> = {
     "dom-departure": { vn: "Khu ga đi quốc nội", en: "Domestic Departure", zh: "国内出发", ja: "国内線出発", ko: "국내선 출발" },
     "checkin-area": { vn: "Khu vực làm thủ tục", en: "Check-in Area", zh: "值机区", ja: "チェックインエリア", ko: "체크인 구역" },
 
+    "self bag drop": { vn: "Self Bag Drop", en: "Self Bag Drop", zh: "自助行李托运", ja: "セルフバッグドロップ", ko: "셀프 백드롭" },
+    "sup-desk": { vn: "Quầy SUP", en: "SUP Desk", zh: "SUP柜台", ja: "SUPカウンター", ko: "SUP 카운터" },
+
     // TransitProcedures
     "int-int-transit": { vn: "Nối chuyến Quốc tế - Quốc tế", en: "Int-Int Transit", zh: "国际-国际中转", ja: "国際線-国際線乗り継ぎ", ko: "국제선-국제선 환승" },
     "dom-dom-transit": { vn: "Nối chuyến Nội địa - Nội địa", en: "Dom-Dom Transit", zh: "国内-国内中转", ja: "国内線-国内線乗り継ぎ", ko: "국내선-국내선 환승" },

@@ -97,7 +97,15 @@ export function clusterAviationMarkers(entries, {zoom = 17, floorId, overviewFlo
       key: sorted.map(identity).join('|')};
   }
   const groups = new Map(), result = [], facilities = [];
+  const forcedGroups = new Map();
   for (const entry of ordered) {
+    if (!entry.singleMarkerGroup) continue;
+    if (!forcedGroups.has(entry.singleMarkerGroup)) forcedGroups.set(entry.singleMarkerGroup, []);
+    forcedGroups.get(entry.singleMarkerGroup).push(entry);
+  }
+  for (const members of forcedGroups.values()) result.push(present(members));
+  for (const entry of ordered) {
+    if (entry.singleMarkerGroup) continue;
     if (entry.policy.iconOnly || entry.policy.accessArea || entry.policy.frontageArea) { result.push(present([entry])); continue; }
     const island = entry.checkin?.island;
     if (!island && !entry.policy.label) { facilities.push(entry); continue; }

@@ -19,6 +19,27 @@ async function run() {
     assert.equal(current.gates.length, 49);
     assert.equal(current.counters.length, 234);
     assert.equal(current.zones.length, 9);
+    const reassignedCounters = new Map([
+        ['A1', 's_403ca4e87960533d'], ['B1', 's_a934b580769e2171'], ['B15', 's_8da5f3c5835eeee3'],
+        ['C1', 's_2b5c16bc77792fce'], ['C15', 's_4bc2cadf54543d16'], ['D1', 's_e425661497a19970'],
+        ['D15', 's_3ab82278059f3062'], ['E1', 's_79d65d597082bb03'], ['F1', 's_8904da2dc84b32fd'],
+        ['G1', 's_2307c8e284a28b73'], ['G15', 's_acf192926b5d6f2d'], ['H1', 's_ffe254a14d243f83'],
+        ['H15', 's_eb5debb2aee74bfc'], ['I1', 's_9b1101d553761c9c'], ['I15', 's_f814691583089111'],
+        ['J1', 's_8d1a9ae8f7272ba0']
+    ]);
+    for (const [code, mappedinId] of reassignedCounters) {
+        const match = code.match(/^([A-J])(\d+)$/)!;
+        const counter = current.counters.find(item => item.island === match[1] && item.counterNo === Number(match[2]));
+        assert.equal(counter?.mappedinId, mappedinId, `${code} uses the newly drawn check-in space`);
+    }
+    const formerSupervisorIds = new Set([
+        's_e5b1b8b279f8041d', 's_d3aa18317cf4c958', 's_92d43ddf1e3a093e', 's_ee2750626f16e5b5',
+        's_a8809379f02087a0', 's_865422805d0884cb', 's_343cbc4d3840e0b4', 's_bf2d2d1a8396a426',
+        's_6812883ca3592058', 's_15aa51700e065178', 's_c7a43d46671a54de', 's_fa90b20ff5ba0213',
+        's_7c748b49b26e1b8d', 's_a9e577a4dd1ef84b', 's_2159222c1eb93739', 's_824470af28783353'
+    ]);
+    assert.equal(current.counters.some(item => formerSupervisorIds.has(item.mappedinId)), false,
+        'former counter spaces are no longer classified as check-in counters');
     assert.match(current.metadata.checksum, /^sha256:[a-f0-9]{64}$/);
     assert.equal(current.metadata.checksum, `sha256:${createHash('sha256').update(configContent).digest('hex')}`);
     for (const value of [null, 1, true, [], {}, '', ' full-t1 ']) {

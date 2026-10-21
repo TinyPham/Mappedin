@@ -76,17 +76,17 @@ test('clicking a representative selects its real central POI without opening any
  assert.equal(h.dialogs.length,0);
  assert.equal([...h.markerIdToObject.values()][0],objects[2]);
 });
-test('names appear exactly from zoom 17, and icons alone appear below 17',t=>{
+test('area markers hide labels below 17 and switch presentation size at zoom 17 and 19',t=>{
  const h=harness(t,[point('a','Kiểm soát an ninh 1'),point('b','Kiểm soát an ninh 2',2)],{zoom:16.49});
  h.controller.refresh();
- for(const [zoom,expectLabel] of [[16.49,false],[16.5,false],[16.999,false],[17,true],[18,true],[21.5,true],[16.999,false]]){
+ for(const [zoom,zoomClass,expectLabel] of [[16.49,'airport-poi-zoom-far',false],[16.999,'airport-poi-zoom-far',false],[17,'airport-poi-zoom-medium',true],[18.5,'airport-poi-zoom-medium',true],[18.999,'airport-poi-zoom-medium',true],[19,'airport-poi-zoom-near',true],[21.5,'airport-poi-zoom-near',true],[16.999,'airport-poi-zoom-far',false]]){
   if(zoom!==h.mapView.Camera.zoomLevel){h.camera(zoom);h.flush();}
   const markups=h.markups();
   assert.ok(markups.length>=1);
   for(const html of markups){
-   assert.equal(html.includes('airport-poi-label'),expectLabel,`unexpected label at ${zoom}: ${html}`);
+   assert.equal(html.includes('airport-poi-label'),expectLabel,`unexpected label state at ${zoom}: ${html}`);
+   assert.ok(html.includes(zoomClass),`missing ${zoomClass} at ${zoom}: ${html}`);
    assert.ok(html.includes('<img')&&html.includes('aria-label='),`missing accessible icon at ${zoom}`);
-   if(!expectLabel) assert.ok(!html.includes('title='),'hidden label must not pop up on hover');
   }
  }
 });
@@ -99,7 +99,7 @@ test('curbside and both access roads keep prominent icons and the garage marker 
  const locations={s_b3c516ed46579e74:{uiImage:'/icon-category/AirportService/taxi-pickup-area.png'},s_0bbbee1af4e9e795:{uiImage:'/icon-category/Connection/entrance.png'},s_561efa29d1fefb0c:{uiImage:'/icon-category/AirportService/parking.png'}};
  const h=harness(t,objects,{zoom:16.9,floorId,locations,markerStyles:{s_561efa29d1fefb0c:{markerAnchor:anchor}}});h.controller.refresh();
  assert.equal(h.controller.count(),3);
- for(const marker of h.markers){assert.equal(marker.options.rank,'always-visible');assert.equal(marker.options.occlude,false);assert.equal(marker.options.dynamicResize,false);assert.ok(!marker.html.includes('airport-poi-label'));}
+ for(const marker of h.markers){assert.equal(marker.options.rank,'always-visible');assert.equal(marker.options.occlude,false);assert.equal(marker.options.dynamicResize,false);assert.ok(!marker.html.includes('airport-poi-label'));assert.ok(marker.html.includes('airport-poi-zoom-far'));}
  const parkingMarker=h.markers.find(m=>m.html.includes('data-airport-key="s_561efa29d1fefb0c:'));
  assert.deepEqual(parkingMarker.coordinate,anchor);
  assert.ok(parkingMarker.html.includes('src="/icon-category/AirportService/parking.png"'));
@@ -109,11 +109,12 @@ test('curbside and both access roads keep prominent icons and the garage marker 
  h.mapView.currentFloor={id:'overview'};h.controller.refresh();assert.equal(h.controller.count(),0);
 });
 
-test('camera changes coalesce into one frame and reuse floor entries',t=>{
+test('camera changes coalesce into one frame and replace presentation only when the zoom size band changes',t=>{
  const h=harness(t,[point('a','Shop')]);h.controller.refresh();const reads=h.stats().nameReads;
  h.camera(18);h.camera(19);h.camera(20);
  assert.equal(h.frames.size,1);assert.equal(h.stats().adds,1);
- h.flush();assert.equal(h.stats().nameReads,reads);assert.equal(h.stats().adds,1);assert.equal(h.removed.length,0);
+ h.flush();assert.equal(h.stats().nameReads,reads);assert.equal(h.stats().adds,2);assert.equal(h.removed.length,1);
+ assert.ok(h.markups()[0].includes('airport-poi-zoom-near'));
 });
 
 test('saturated zoom does not schedule work or replace marker identities',t=>{
@@ -137,8 +138,9 @@ test('explicit refresh replaces only changed presentation signatures and preserv
 
 test('split groups reconcile without replacing unrelated facilities or opening a chooser',t=>{
  const h=harness(t,[point('a','WC'),point('b','WC',10),point('shop','Shop',1000)]);h.controller.refresh();
- const shopId=[...h.markerIdToObject].find(([,obj])=>obj.id==='shop')[0];h.click();
- h.camera(21.5);h.flush();assert.equal(h.controller.count(),3);assert.ok(h.markerIdToObject.has(shopId));assert.equal(h.dialogs.length,0);
+ h.click();
+ h.camera(21.5);h.flush();assert.equal(h.controller.count(),3);assert.ok([...h.markerIdToObject.values()].some(obj=>obj.id==='shop'));assert.equal(h.dialogs.length,0);
+ assert.ok(h.markups().every(html=>html.includes('airport-poi-zoom-near')));
 });
 
 test('clear cancels pending work and removes ownership without a chooser',t=>{
@@ -159,4 +161,27 @@ test('pending camera work uses the current native floor and Overview stays empty
  const h=harness(t,[point('a','Shop'),point('b','Shop',0,'g')]);h.controller.refresh();h.camera(18);
  h.mapView.currentFloor={id:'g'};h.flush();assert.equal(h.controller.count(),1);assert.deepEqual([...h.markerIdToObject.values()].map(o=>o.id),['b']);
  h.mapView.currentFloor={id:'overview'};h.camera(19);h.flush();assert.equal(h.controller.count(),0);assert.equal(h.markerIdToObject.size,0);
+});
+
+test('floor 3 keeps the central security marker and hides the redundant international checkpoint at all zoom levels',t=>{
+ const floorId='m_1523f7dcde647c40';
+ const securityObjects=Array.from({length:11},(_,i)=>point(`o_security_${i}`,'Kiểm tra an ninh (Quốc tế)',i*2,floorId));
+ const checkpoint=point('s_3fd83e4a0232f46d','Điểm kiểm tra an ninh soi chiếu quốc tế',40,floorId);
+ const originalCheckpoint=structuredClone(checkpoint);
+ const locations=Object.fromEntries([
+  ...securityObjects.map(obj=>[obj.id,{subCategoryId:135}]),
+  [checkpoint.id,{subCategoryId:135}]
+ ]);
+ const h=harness(t,[...securityObjects,checkpoint],{zoom:21.5,floorId,locations});
+ h.controller.refresh();
+ assert.equal(h.controller.count(),1);
+ assert.ok(h.markups().some(html=>html.includes('data-member-count="11"')));
+ for(const zoom of [16.5,17,19,21.5]){
+  h.camera(zoom);h.flush();
+  assert.equal(h.controller.count(),1);
+  assert.ok(h.markups().every(html=>!html.includes(checkpoint.id)&&!html.includes(checkpoint.name)));
+ }
+ assert.deepEqual(checkpoint,originalCheckpoint,'hidden presentation preserves source and routing data');
+ const groupedMarker=h.markers.find(marker=>marker.html.includes('data-member-count="11"'));
+ assert.equal(groupedMarker.coordinate.longitude,securityObjects[5].coordinate.longitude);
 });

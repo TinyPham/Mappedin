@@ -22,7 +22,14 @@ test('startup user guide waits for loading overlay and camera rotation before op
   assert.match(ts, /duration:\s*STARTUP_CAMERA_ZOOM_DURATION_MS/);
   assert.match(ts, /},\s*STARTUP_CAMERA_ZOOM_DELAY_MS\)/);
   assert.match(ts, /Promise\.all\(\[\s*waitForStartupCameraRotation\(cameraRotationResult\),\s*startupCameraSequenceCompletedPromise,\s*loadingOverlayDismissedPromise\s*\]\)/);
-  assert.match(ts, /setTimeout\(\(\)\s*=>\s*\{\s*console\.log\("🚀 Mappedin: Startup camera sequence completed\. Popping up User Guide\."\);\s*openUserGuide\(\);\s*\},\s*STARTUP_GUIDE_OPEN_DELAY_MS\)/);
+  const guideCallback = ts.match(/setTimeout\(\(\)\s*=>\s*\{(\s*if \(passengerFlowOpened\) return;[\s\S]*?openUserGuide\(\);\s*)\},\s*STARTUP_GUIDE_OPEN_DELAY_MS\)/);
+  assert.ok(guideCallback, 'startup guide must retain its delay and passenger-flow guard');
+  const invoke = new Function('passengerFlowOpened', 'openUserGuide', 'console', guideCallback[1]);
+  let opened = 0;
+  invoke(false, () => opened++, { log() {} });
+  assert.equal(opened, 1, 'guide opens after startup when no passenger flow was opened');
+  invoke(true, () => opened++, { log() {} });
+  assert.equal(opened, 1, 'guide does not cover an already opened passenger flow');
   assert.match(ts, /openUserGuide\(\)/);
 });
 

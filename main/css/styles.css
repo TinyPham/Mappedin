@@ -1822,13 +1822,42 @@ body.placing-mode #mappedin-map {
 /* ========================================= 
    LOD (LEVEL OF DETAIL) ZOOM EFFECT 
    ========================================= */
-/* Keep elevator/escalator symbols subtle at far zoom; label visibility follows marker zoom. */
-body.zoom-out-mode .airport-poi-icon-only .airport-poi-circle { transform:scale(0.6);opacity:0.65;box-shadow:none; }
-.airport-poi-marker { display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:auto; }
-.airport-poi-circle { width:24px;height:24px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;box-shadow:0 2px 5px #0003; }
-.airport-poi-circle img { width:18px;height:18px;object-fit:contain; }
+/* Marker sizes follow the three airport-map zoom bands. */
+.airport-poi-marker {
+  --airport-poi-circle-size:30px;
+  --airport-poi-icon-size:25px;
+  --airport-poi-label-size:12px;
+  --airport-poi-gap:3px;
+  display:flex;flex-direction:column;align-items:center;gap:var(--airport-poi-gap);pointer-events:auto;
+  transform:translateY(-50px);
+}
+.airport-poi-marker.airport-poi-zoom-medium {
+  --airport-poi-circle-size:35px;
+  --airport-poi-icon-size:30px;
+  --airport-poi-label-size:13px;
+  --airport-poi-gap:3.5px;
+}
+.airport-poi-marker.airport-poi-zoom-near {
+  --airport-poi-circle-size:45px;
+  --airport-poi-icon-size:40px;
+  --airport-poi-label-size:13px;
+  --airport-poi-gap:3.5px;
+}
+/* Check-in counters keep a compact 30/25 marker at every zoom level. */
+.airport-poi-marker[data-checkin-island]:not([data-checkin-island=""]) {
+  --airport-poi-circle-size:30px;
+  --airport-poi-icon-size:25px;
+}
+/* Lift check-in, Self Bag Drop and SUP icons together with their labels. */
+.airport-poi-marker.airport-poi-counter {
+  transform: translateY(-70px);
+}
+/* Keep far-zoom vertical-connection styling subtle without changing its requested size. */
+body.zoom-out-mode .airport-poi-icon-only .airport-poi-circle { opacity:0.65;box-shadow:none; }
+.airport-poi-circle { width:var(--airport-poi-circle-size);height:var(--airport-poi-circle-size);display:flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;box-shadow:0 2px 5px #0003; }
+.airport-poi-circle img { width:var(--airport-poi-icon-size);height:var(--airport-poi-icon-size);object-fit:contain; }
 .airport-poi-circle[data-fallback]::after { content:attr(data-fallback);color:#214ca6; }
-.airport-poi-label { font-size:12px;line-height:1.2;font-weight:600;color:#111;background:#fffffff0;border-radius:3px;padding:1px 3px;white-space:nowrap; }
+.airport-poi-label { font-size:var(--airport-poi-label-size);line-height:1.2;font-weight:600;color:#111;background:#fffffff0;border-radius:3px;padding:1px 3px;white-space:nowrap; }
 .airport-journey-panel { padding:12px;margin:8px 0;border:1px solid #dce4f0;border-radius:8px;color:#18345b;background:#f8fbff; }
 .airport-journey-panel summary { cursor:pointer;font-weight:600; }
 .airport-journey-fields { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0; }

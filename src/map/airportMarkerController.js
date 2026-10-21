@@ -83,12 +83,17 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
       const location = locations[obj.id] || locations[obj.mappedinId];
       const policy = getAviationMarkerPolicy(obj, location,
         {zoom: mapView.Camera.zoomLevel, gate: getGate(obj.id), requiredObjectIds});
+      const singleMarkerGroup = floorId === 'm_1523f7dcde647c40' &&
+        Number(location?.subCategoryId ?? location?.SubCategoryID) === 135 &&
+        String(obj.id || '').startsWith('o_')
+        ? 'intl-security-customs-3f'
+        : null;
       const iconPath = area ? (location?.uiImage || area.icon) :
         (location?.subCategoryIcon || getImage(obj));
       const icon = iconPath ? (iconPath.startsWith('/') || /^https?:/.test(iconPath) ?
         iconPath : `/icon-category/${iconPath}`) : null;
       for (const coordinate of coordinates) {
-        entries.push({obj, name, location, icon, policy, coordinate, checkin: getCheckin(obj.id)});
+        entries.push({obj, name, location, icon, policy, coordinate, checkin: getCheckin(obj.id), singleMarkerGroup});
       }
     }
     return entries;
@@ -102,7 +107,7 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
       const sourceFloorId = coordinate.sourceFloorId || coordinate.floorId;
       const html = markerPresentation({name, icon, policy, sourceFloorId,
         ownershipKey: key, memberCount: members.length,
-        checkinIsland: entry.checkin?.island || '', showLabel: zoom >= 17});
+        checkinIsland: entry.checkin?.island || '', showLabel: zoom >= 17, zoom});
       const options = {interactive: 'pointer-events-auto', rank: policy.rank,
         occlude: policy.occlude, dynamicResize: policy.dynamicResize,
         placement: ['center'], lowPriorityPin: {enabled: false}};

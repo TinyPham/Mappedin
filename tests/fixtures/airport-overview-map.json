@@ -1,0 +1,3823 @@
+{
+  "description": "Minimal T1 overview geometry fixture extracted from the 2026-10-12 map position audit. Positions only; no SDK credentials or routing graph.",
+  "floors": [
+    {
+      "id": "m_dae8f26a40f6017f",
+      "name": "Tầng trệt (GF)"
+    },
+    {
+      "id": "m_d4b5674c0b15e099",
+      "name": "Tầng 2 - Tầng đi (2F - Departure)"
+    },
+    {
+      "id": "m_1523f7dcde647c40",
+      "name": "Tầng 3 - Tầng checkin (3F - Checkin)"
+    },
+    {
+      "id": "m_41a38d6d0411d397",
+      "name": "Tầng 1 - Tầng  đến (1F - Arrival)"
+    }
+  ],
+  "rows": [
+    {
+      "id": "s_0e839cef7e3fec34",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc nội",
+      "coordinate": {
+        "latitude": 10.771976968032003,
+        "longitude": 107.0378425296745,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "s_6cc860e82ef2201f",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc tế",
+      "coordinate": {
+        "latitude": 10.775347840183235,
+        "longitude": 107.0390479755503,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "s_c49e458806dc7775",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc nội/ quốc tế",
+      "coordinate": {
+        "latitude": 10.772017728622238,
+        "longitude": 107.03513079693835,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "s_b6be9de3c062e4a9",
+      "type": "space",
+      "coordinate": {
+        "latitude": 10.772029857356483,
+        "longitude": 107.03846711101343,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_7514bacb73bae49d",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc tế",
+      "coordinate": {
+        "latitude": 10.774281183206737,
+        "longitude": 107.0395687172731,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_fb4dbe3dde355873",
+      "type": "space",
+      "coordinate": {
+        "latitude": 10.77396905523574,
+        "longitude": 107.04012469831305,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e5b1b8b279f8041d",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772007205560632,
+        "longitude": 107.03934327955639,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d3aa18317cf4c958",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772055415615618,
+        "longitude": 107.0393881294604,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_92d43ddf1e3a093e",
+      "type": "space",
+      "name": "Quầy thủ tục 15 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772323239699885,
+        "longitude": 107.03965187112497,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ee2750626f16e5b5",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772368773609854,
+        "longitude": 107.03969935519942,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a8809379f02087a0",
+      "type": "space",
+      "name": "Quầy thủ tục 15 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772627381023774,
+        "longitude": 107.0399778849948,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_773b38be31c9e9fa",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo D",
+      "coordinate": {
+        "latitude": 10.77286002769934,
+        "longitude": 107.03985784073602,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_8abecf8ead7c06ff",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773151746998321,
+        "longitude": 107.0402091665716,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6812883ca3592058",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773443542289726,
+        "longitude": 107.04103688240833,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f22df5433d668ed4",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773688232473596,
+        "longitude": 107.04094756742295,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c7a43d46671a54de",
+      "type": "space",
+      "name": "Quầy thủ tục 15 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773683301268063,
+        "longitude": 107.0414129599694,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_fa90b20ff5ba0213",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773716474306784,
+        "longitude": 107.04146940341879,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_7c748b49b26e1b8d",
+      "type": "space",
+      "name": "Quầy thủ tục 15 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773905656423475,
+        "longitude": 107.04180121841634,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_04870d6007e85a4a",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774157292952387,
+        "longitude": 107.0417355835023,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_2159222c1eb93739",
+      "type": "space",
+      "name": "Quầy thủ tục 15 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774112169103734,
+        "longitude": 107.04219992337994,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f1e5caa51d6b468f",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774366340367623,
+        "longitude": 107.04214378937262,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_343cbc4d3840e0b4",
+      "type": "space",
+      "name": "Quầy thủ tục 15 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772914808333693,
+        "longitude": 107.04032104623307,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_77c0e3e6d795ccfb",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772177376881544,
+        "longitude": 107.03915356076723,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_23a33c09315fa0dc",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772163858559194,
+        "longitude": 107.03916832614891,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_eac12576fd2b244d",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772150717139818,
+        "longitude": 107.03918290096308,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_17dea1900cafb2ec",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772137596925244,
+        "longitude": 107.03919734135354,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_84ff4de9088c56be",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772124515759781,
+        "longitude": 107.03921170765838,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_77636c0a7d07e81b",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772111417123812,
+        "longitude": 107.0392262537876,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_710e673aa1d8bb5f",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772098289111309,
+        "longitude": 107.03924069066166,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ba3e41e217f243ec",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772085185928157,
+        "longitude": 107.03925511480347,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_7efbbee03d5a8cdb",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772072093465535,
+        "longitude": 107.03926957064617,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a2e01f23e31c7c76",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo A",
+      "coordinate": {
+        "latitude": 10.7720589972141,
+        "longitude": 107.03928399126293,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_4134fdf4f09ac368",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772045926652195,
+        "longitude": 107.0392984212631,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_728def929283eb5e",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo A",
+      "coordinate": {
+        "latitude": 10.772032837612503,
+        "longitude": 107.03931283729575,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_be6f96b41026373d",
+      "type": "space",
+      "name": "Quầy thủ tục 02- Đảo A",
+      "coordinate": {
+        "latitude": 10.772019720227854,
+        "longitude": 107.03932732975909,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_31362804d5b73716",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772227431272956,
+        "longitude": 107.03919998757542,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_efda032b091c7f64",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772214078967616,
+        "longitude": 107.03921478569183,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_da12229005828b1f",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772201008264853,
+        "longitude": 107.03922921665749,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_132532cbebc7f9af",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772187904066358,
+        "longitude": 107.03924369169756,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_19dbcfbac30050ed",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772174840268953,
+        "longitude": 107.03925821933956,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_15964a1aec81a94b",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772161724494314,
+        "longitude": 107.03927272359346,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3e62edcec789608c",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo B",
+      "coordinate": {
+        "latitude": 10.77214859921043,
+        "longitude": 107.03928723817972,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6780ecef424e8f0e",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo B",
+      "coordinate": {
+        "latitude": 10.77213554371507,
+        "longitude": 107.03930168486895,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d80e56f9b8147b3c",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772122493542156,
+        "longitude": 107.03931617577686,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ad8a99104ed023ad",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772109341274682,
+        "longitude": 107.03933065030697,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a572d3ef9a321d49",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772096338828703,
+        "longitude": 107.03934512701974,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f3198b644bcebbeb",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772083297502745,
+        "longitude": 107.03935947216782,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e9f8539e3d12e3e1",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772070277503943,
+        "longitude": 107.03937394055166,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_557c5493a3b763c5",
+      "type": "space",
+      "name": "Quầy thủ tục 28 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772502756196623,
+        "longitude": 107.03947177330846,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c35f079821648155",
+      "type": "space",
+      "name": "Quầy thủ tục 27 - Đảo B",
+      "coordinate": {
+        "latitude": 10.77248869022005,
+        "longitude": 107.03948574907412,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f981168bb649b12f",
+      "type": "space",
+      "name": "Quầy thủ tục 26 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772474927564181,
+        "longitude": 107.03949954633075,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_657d1add573c2c1f",
+      "type": "space",
+      "name": "Quầy thủ tục 25 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772461065851232,
+        "longitude": 107.0395132517634,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_51b062ce4770837f",
+      "type": "space",
+      "name": "Quầy thủ tục 24 - Đảo B",
+      "coordinate": {
+        "latitude": 10.77244729139822,
+        "longitude": 107.0395269793753,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6f2bdb18bf5c1bf9",
+      "type": "space",
+      "name": "Quầy thủ tục 23 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772433488472263,
+        "longitude": 107.03954069806264,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_5258a0b3471e7bcb",
+      "type": "space",
+      "name": "Quầy thủ tục 22 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772419665053246,
+        "longitude": 107.039554499289,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_def6b671fe0a4afc",
+      "type": "space",
+      "name": "Quầy thủ tục 21 - Đảo B",
+      "coordinate": {
+        "latitude": 10.77240583436175,
+        "longitude": 107.03956826722289,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_62bced3726be123a",
+      "type": "space",
+      "name": "Quầy thủ tục 20 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772391950830986,
+        "longitude": 107.03958204415619,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_418d133a8244eceb",
+      "type": "space",
+      "name": "Quầy thủ tục 19 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772378127532107,
+        "longitude": 107.03959582367548,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_105cfd24da726107",
+      "type": "space",
+      "name": "Quầy thủ tục 18 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772364376992828,
+        "longitude": 107.03960949047787,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_776b939648ee3663",
+      "type": "space",
+      "name": "Quầy thủ tục 17 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772350630982617,
+        "longitude": 107.03962321849997,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_bdcf111075a16382",
+      "type": "space",
+      "name": "Quầy thủ tục 16 - Đảo B",
+      "coordinate": {
+        "latitude": 10.772336859509808,
+        "longitude": 107.03963691036846,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_b0d14596522db6c8",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772550176651444,
+        "longitude": 107.03952057134302,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_dc5ebfcd705d1efe",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772535950406912,
+        "longitude": 107.03953460725529,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_280f976e99e417fa",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo C",
+      "coordinate": {
+        "latitude": 10.77252212222069,
+        "longitude": 107.03954839021932,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f44fa3b87ee1428b",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772508329543742,
+        "longitude": 107.03956210860248,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c6ee5aae89a502cf",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772494503669675,
+        "longitude": 107.03957588669286,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c73863d0e80bc220",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772480651269946,
+        "longitude": 107.03958960096907,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d5e00cef2d8fe7ea",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772466826906664,
+        "longitude": 107.03960335072298,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a065c356b3b90d96",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772453075594973,
+        "longitude": 107.0396170789172,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_650a188cf17b9cc7",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772439187851742,
+        "longitude": 107.03963087293374,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_647db71856a65e30",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772425213091504,
+        "longitude": 107.03964478036009,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_82ddfbf0f6e7434a",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo C",
+      "coordinate": {
+        "latitude": 10.77241134409499,
+        "longitude": 107.0396585387517,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_67ab25877c7ab4fc",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772397512181982,
+        "longitude": 107.03967227434704,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_9c14c21cc50e61e6",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772383684979356,
+        "longitude": 107.03968606084807,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_afd7058dca5e800d",
+      "type": "space",
+      "name": "Quầy thủ tục 28 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772816545661186,
+        "longitude": 107.039807751942,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_65d32d4784f47cb0",
+      "type": "space",
+      "name": "Quầy thủ tục 27 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772801621303024,
+        "longitude": 107.0398209427384,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_46660e59a324e188",
+      "type": "space",
+      "name": "Quầy thủ tục 26 - Đảo C",
+      "coordinate": {
+        "latitude": 10.77278705280297,
+        "longitude": 107.03983399920172,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6538faab64f1a560",
+      "type": "space",
+      "name": "Quầy thủ tục 25 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772772569594208,
+        "longitude": 107.03984689202038,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_531ad1477a38ee99",
+      "type": "space",
+      "name": "Quầy thủ tục 24 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772758096402812,
+        "longitude": 107.03985978116391,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3e07116dfaf681b5",
+      "type": "space",
+      "name": "Quầy thủ tục 23 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772743575620465,
+        "longitude": 107.03987278780403,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f89349aa4fe08e6f",
+      "type": "space",
+      "name": "Quầy thủ tục 22 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772728951599932,
+        "longitude": 107.03988568545746,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c4f4b877b69fdbd4",
+      "type": "space",
+      "name": "Quầy thủ tục 21 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772714426485095,
+        "longitude": 107.03989870795374,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_12038bdafc510f99",
+      "type": "space",
+      "name": "Quầy thủ tục 20 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772699863395975,
+        "longitude": 107.03991167047035,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_2cbbfbb40d8cd165",
+      "type": "space",
+      "name": "Quầy thủ tục 19 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772685374222892,
+        "longitude": 107.03992457870038,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f4d708196c8b5f01",
+      "type": "space",
+      "name": "Quầy thủ tục 18 - Đảo C",
+      "coordinate": {
+        "latitude": 10.77267091871315,
+        "longitude": 107.03993755115056,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d4366881d167e15c",
+      "type": "space",
+      "name": "Quầy thủ tục 17 - Đảo C",
+      "coordinate": {
+        "latitude": 10.77265620920358,
+        "longitude": 107.03995053424657,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_97d23f40cfb07c07",
+      "type": "space",
+      "name": "Quầy thủ tục 16 - Đảo C",
+      "coordinate": {
+        "latitude": 10.772641518621976,
+        "longitude": 107.03996370070527,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_865422805d0884cb",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772669490725333,
+        "longitude": 107.04002671847942,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a1e352cd20583531",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772685234239109,
+        "longitude": 107.04001412727054,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e48696d3d2cb6fcb",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772699661387538,
+        "longitude": 107.04000113480349,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_91965b9724249798",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772714260244763,
+        "longitude": 107.03998818154555,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_fb06eead0391d955",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772728762888342,
+        "longitude": 107.03997515131935,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d230be184a3e2dee",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772743320892554,
+        "longitude": 107.03996217158924,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_4ddd11633794ff10",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo D",
+      "coordinate": {
+        "latitude": 10.77275776873245,
+        "longitude": 107.03994913221098,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_66a6fa172bd3afdf",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772772266012234,
+        "longitude": 107.03993631846792,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6e4f1fe116a70d03",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772786712235089,
+        "longitude": 107.03992330895551,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_eadb71132892126e",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772801224656801,
+        "longitude": 107.03991034795528,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c2c8d904c4241205",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo D",
+      "coordinate": {
+        "latitude": 10.77281572984097,
+        "longitude": 107.03989735672256,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d61fb39f1837a76a",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo D",
+      "coordinate": {
+        "latitude": 10.77283029368068,
+        "longitude": 107.03988439933661,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_49b54f2d01de60c5",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772844895584047,
+        "longitude": 107.0398713089454,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a7875c2648270b9d",
+      "type": "space",
+      "name": "Quầy thủ tục 28 - Đảo D",
+      "coordinate": {
+        "latitude": 10.773109258918291,
+        "longitude": 107.04015674091087,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_554e04ea53a31939",
+      "type": "space",
+      "name": "Quầy thủ tục 27 - Đảo D",
+      "coordinate": {
+        "latitude": 10.773093987128451,
+        "longitude": 107.04016954952463,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ea1bdd51e109932c",
+      "type": "space",
+      "name": "Quầy thủ tục 26 - Đảo D",
+      "coordinate": {
+        "latitude": 10.773079126105225,
+        "longitude": 107.04018202751493,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c6ebf48c550781e1",
+      "type": "space",
+      "name": "Quầy thủ tục 25 - Đảo D",
+      "coordinate": {
+        "latitude": 10.773064310495226,
+        "longitude": 107.04019441232523,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e1e3a43adc44160d",
+      "type": "space",
+      "name": "Quầy thủ tục 24 - Đảo D",
+      "coordinate": {
+        "latitude": 10.773049443873647,
+        "longitude": 107.04020691206246,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e7f8cc22158385f9",
+      "type": "space",
+      "name": "Quầy thủ tục 23 - Đảo D",
+      "coordinate": {
+        "latitude": 10.77303446066052,
+        "longitude": 107.04021946041215,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a0b94cfe0d4754e4",
+      "type": "space",
+      "name": "Quầy thủ tục 22 - Đảo D",
+      "coordinate": {
+        "latitude": 10.773019508733823,
+        "longitude": 107.04023199014783,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_0c9246676acc0a18",
+      "type": "space",
+      "name": "Quầy thủ tục 21 - Đảo D",
+      "coordinate": {
+        "latitude": 10.77300457521002,
+        "longitude": 107.04024448991777,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_74ffddf8bd05ea9a",
+      "type": "space",
+      "name": "Quầy thủ tục 20 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772989621128286,
+        "longitude": 107.04025701113049,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ba805123fbbe7e69",
+      "type": "space",
+      "name": "Quầy thủ tục 19 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772974689343313,
+        "longitude": 107.0402694950206,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_110a1591e20bc40e",
+      "type": "space",
+      "name": "Quầy thủ tục 18 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772959834648034,
+        "longitude": 107.0402819927732,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_54f6cba7f514cdbf",
+      "type": "space",
+      "name": "Quầy thủ tục 17 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772944791232508,
+        "longitude": 107.04029460270442,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3e3ee3d7863b41ce",
+      "type": "space",
+      "name": "Quầy thủ tục 16 - Đảo D",
+      "coordinate": {
+        "latitude": 10.772929598123975,
+        "longitude": 107.0403073661973,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_bf2d2d1a8396a426",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo E",
+      "coordinate": {
+        "latitude": 10.772956135892752,
+        "longitude": 107.04037091224025,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6cdebb1436649a30",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo E",
+      "coordinate": {
+        "latitude": 10.772972385829597,
+        "longitude": 107.04035931745787,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_affa80fdb23e1c36",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo E",
+      "coordinate": {
+        "latitude": 10.772987309243904,
+        "longitude": 107.04034688012256,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ec885ac1ea041d16",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo E",
+      "coordinate": {
+        "latitude": 10.77300231491587,
+        "longitude": 107.04033430072712,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_cc12a68cd9ba17f3",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773017242680455,
+        "longitude": 107.04032178919833,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_0ec7f8c275dc2eba",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773032123994849,
+        "longitude": 107.04030932145098,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_0e1d1e291b71d45d",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773047078581113,
+        "longitude": 107.04029685663502,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_bf43062b5cc71f47",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773061974156398,
+        "longitude": 107.04028440849173,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_02d1cac9aa62082c",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo E",
+      "coordinate": {
+        "latitude": 10.77307680252992,
+        "longitude": 107.04027189490394,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_95c2ace4f2619c4e",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773091743271756,
+        "longitude": 107.04025941126358,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a555bddb7d3caeb7",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773106706884287,
+        "longitude": 107.0402469001362,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_db9bfc5144536fe1",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773121632638475,
+        "longitude": 107.04023445391383,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_4be8927e193c3f8a",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo E",
+      "coordinate": {
+        "latitude": 10.773136471082445,
+        "longitude": 107.04022197370385,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d84cdafd4cbc4a51",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773651910370681,
+        "longitude": 107.04089217204016,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f72844616952bb2a",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773635622975817,
+        "longitude": 107.04090331158105,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e80d36a81834df85",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773619727742698,
+        "longitude": 107.04091436976017,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_76702457eaab1611",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773603677378063,
+        "longitude": 107.04092531109642,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_303a5c76a788b067",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo F",
+      "coordinate": {
+        "latitude": 10.77358762702589,
+        "longitude": 107.04093638689025,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_94eabf42df38ba29",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773571595729365,
+        "longitude": 107.04094736842005,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ceed870147e88830",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773555654560226,
+        "longitude": 107.0409584711726,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f672c544643537e5",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773539627309596,
+        "longitude": 107.04096939620592,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6ef5ac59493efd11",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773523611325196,
+        "longitude": 107.04098036630482,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_56ad13fdf8c406e0",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773507609471064,
+        "longitude": 107.04099144659477,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_2809dfcd82de1a04",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773491591530092,
+        "longitude": 107.04100247758258,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_7905dbdc6a0958a2",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773475662825279,
+        "longitude": 107.04101346156716,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_1f65ba36bf7f5a4e",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo F",
+      "coordinate": {
+        "latitude": 10.773459642489858,
+        "longitude": 107.04102438770492,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_15aa51700e065178",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773478595416723,
+        "longitude": 107.0410902138895,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3c89b46b81590751",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo G",
+      "coordinate": {
+        "latitude": 10.77349570999583,
+        "longitude": 107.04107955466996,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_995d388ce4e98dde",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773511671553903,
+        "longitude": 107.04106862276001,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e5b944212593a5d8",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773527728378223,
+        "longitude": 107.04105759488417,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_9761a2c9558528ab",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773543885109488,
+        "longitude": 107.04104657670864,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_8f2c99b4278810aa",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773559802677362,
+        "longitude": 107.04103557217505,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3ea0074934c0e924",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo G",
+      "coordinate": {
+        "latitude": 10.77357580338775,
+        "longitude": 107.04102465735666,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_0ee252520df4528a",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773591779296979,
+        "longitude": 107.04101366150697,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_9bba4d64f902b7e6",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773607734639612,
+        "longitude": 107.04100279736828,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c926bc08137f1568",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo G",
+      "coordinate": {
+        "latitude": 10.77362372964942,
+        "longitude": 107.04099177773807,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_4968cee030cddf7c",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773639779368423,
+        "longitude": 107.04098076558192,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_035baa287910521d",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773655785934771,
+        "longitude": 107.04096980437704,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_55bce17c70268553",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773671802621243,
+        "longitude": 107.0409588653013,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_bcbe2e92ec48e9de",
+      "type": "space",
+      "name": "Quầy thủ tục 28 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773898700057172,
+        "longitude": 107.04127924607376,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_42b9f3379087d66c",
+      "type": "space",
+      "name": "Quầy thủ tục 27 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773881870164468,
+        "longitude": 107.04128954874994,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6be0f049abac9ee2",
+      "type": "space",
+      "name": "Quầy thủ tục 26 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773865329604092,
+        "longitude": 107.04129971976568,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ed586a9d5433c0bd",
+      "type": "space",
+      "name": "Quầy thủ tục 25 - Đảo G",
+      "coordinate": {
+        "latitude": 10.77384885127858,
+        "longitude": 107.04130983020458,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_fd6ac0757b4a68b7",
+      "type": "space",
+      "name": "Quầy thủ tục 24 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773832273469269,
+        "longitude": 107.04132007796049,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_224e114c05207281",
+      "type": "space",
+      "name": "Quầy thủ tục 23 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773815708382113,
+        "longitude": 107.04133024792624,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_cfc7e372b50bac48",
+      "type": "space",
+      "name": "Quầy thủ tục 22 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773799158876828,
+        "longitude": 107.04134038589622,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_89d7271cd7e9be3f",
+      "type": "space",
+      "name": "Quầy thủ tục 21 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773782612561861,
+        "longitude": 107.0413506005129,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_249ccde3cbd273d0",
+      "type": "space",
+      "name": "Quầy thủ tục 20 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773766034981785,
+        "longitude": 107.04136072941735,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_20adb4c92e3e44a1",
+      "type": "space",
+      "name": "Quầy thủ tục 19 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773749552676241,
+        "longitude": 107.04137093215265,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_21d190ab942e0bfa",
+      "type": "space",
+      "name": "Quầy thủ tục 18 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773733099522246,
+        "longitude": 107.0413810468584,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_30aec86290893009",
+      "type": "space",
+      "name": "Quầy thủ tục 17 - Đảo G",
+      "coordinate": {
+        "latitude": 10.773716505343597,
+        "longitude": 107.0413912237244,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_1b6a0df7518c4f4f",
+      "type": "space",
+      "name": "Quầy thủ tục 16 - Đảo G",
+      "coordinate": {
+        "latitude": 10.77369995014138,
+        "longitude": 107.04140142009578,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_22947e133fbba4c7",
+      "type": "space",
+      "name": "Quầy thủ tục 14 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773932759055482,
+        "longitude": 107.04133758237485,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_284f7f23261ab4bc",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773915956528922,
+        "longitude": 107.04134791901225,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_70115ea6e64407e0",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo H",
+      "coordinate": {
+        "latitude": 10.77389952494868,
+        "longitude": 107.04135806443027,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_8785b0bf3915af48",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773882987886434,
+        "longitude": 107.04136822165101,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_79b9f3e06198b81f",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773866454092545,
+        "longitude": 107.0413783194714,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_1db4db4133387f77",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773849974398948,
+        "longitude": 107.04138854784998,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e67f6ebefa70888f",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773833362723417,
+        "longitude": 107.04139868906559,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_b6f2cf009edc381f",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773816897966078,
+        "longitude": 107.04140888480575,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_2ac70896503273ef",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773800381546515,
+        "longitude": 107.04141897758356,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_eb3a8346a581982c",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773783850455695,
+        "longitude": 107.04142918040215,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_db79ec4c3b1931b8",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773767354819794,
+        "longitude": 107.04143928058593,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_0442b445d64f113d",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773750824671499,
+        "longitude": 107.04144946880949,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_b7e3d37ec9b8d640",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo H",
+      "coordinate": {
+        "latitude": 10.77373423922781,
+        "longitude": 107.0414596724936,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3ba4628eb7af834f",
+      "type": "space",
+      "name": "Quầy thủ tục 28 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774126836211577,
+        "longitude": 107.04167704071239,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3cae195c378bc69c",
+      "type": "space",
+      "name": "Quầy thủ tục 27 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774109358270213,
+        "longitude": 107.04168678445842,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3c888539aa96e6d2",
+      "type": "space",
+      "name": "Quầy thủ tục 26 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774092299043833,
+        "longitude": 107.04169623261605,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e692cb08a70af0a1",
+      "type": "space",
+      "name": "Quầy thủ tục 25 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774075364277872,
+        "longitude": 107.0417056947798,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_4b9eba2baf532bea",
+      "type": "space",
+      "name": "Quầy thủ tục 24 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774058485427583,
+        "longitude": 107.04171510342637,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_b7a2a61e2180259b",
+      "type": "space",
+      "name": "Quầy thủ tục 23 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774041496088829,
+        "longitude": 107.04172454328815,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_1383a8b1452bbf01",
+      "type": "space",
+      "name": "Quầy thủ tục 22 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774024544711013,
+        "longitude": 107.04173397703107,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_06c6cb4b31e19a09",
+      "type": "space",
+      "name": "Quầy thủ tục 21 - Đảo H",
+      "coordinate": {
+        "latitude": 10.774007636617757,
+        "longitude": 107.04174344849172,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_0e01ee69a849da87",
+      "type": "space",
+      "name": "Quầy thủ tục 20 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773990671111392,
+        "longitude": 107.04175285005289,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_758fe77e71150e72",
+      "type": "space",
+      "name": "Quầy thủ tục 19 - Đảo H",
+      "coordinate": {
+        "latitude": 10.77397375936613,
+        "longitude": 107.04176220866171,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_34dcf5d69e434455",
+      "type": "space",
+      "name": "Quầy thủ tục 18 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773956829021486,
+        "longitude": 107.04177171034206,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_b9609d4d4a0b01a3",
+      "type": "space",
+      "name": "Quầy thủ tục 17 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773939817566681,
+        "longitude": 107.04178115600111,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_f925ea3c9c1442b9",
+      "type": "space",
+      "name": "Quầy thủ tục 16 - Đảo H",
+      "coordinate": {
+        "latitude": 10.773922938036556,
+        "longitude": 107.04179057210983,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a9e577a4dd1ef84b",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo I",
+      "coordinate": {
+        "latitude": 10.773935762248602,
+        "longitude": 107.04185817583644,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_e8628f9ea40f2cb1",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo I",
+      "coordinate": {
+        "latitude": 10.773953820194361,
+        "longitude": 107.04184909058236,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_b6e04c5321cc35dd",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo I",
+      "coordinate": {
+        "latitude": 10.773970764996047,
+        "longitude": 107.04183958471224,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6b90931affeca2da",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo I",
+      "coordinate": {
+        "latitude": 10.773987657196288,
+        "longitude": 107.04183019595904,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d6ddd743b9e6c7ad",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774004578684032,
+        "longitude": 107.04182068390708,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_3899b1ca41ce528f",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774021560204625,
+        "longitude": 107.04181130405777,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_05eca1cc64a431d9",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774038408871002,
+        "longitude": 107.0418018533168,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_2a826fe811b12f54",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774055407292735,
+        "longitude": 107.04179251440048,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d7e1ae4ad5abd9b7",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774072329010265,
+        "longitude": 107.04178290422763,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_1e1fede422cad3f6",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774089333121392,
+        "longitude": 107.04177353620797,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_21d1a2286f9165ac",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774106196764912,
+        "longitude": 107.041764021431,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_853ed5b46919100b",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774123176438843,
+        "longitude": 107.04175464151962,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c122c3c4d0e8b2d8",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774140137012239,
+        "longitude": 107.04174517633193,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_71fe6db44f1eae9b",
+      "type": "space",
+      "name": "Quầy thủ tục 28 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774338032051674,
+        "longitude": 107.04208507234084,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_5898a04b2ef128fe",
+      "type": "space",
+      "name": "Quầy thủ tục 27 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774320439686974,
+        "longitude": 107.04209398555817,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d96b062018d7a339",
+      "type": "space",
+      "name": "Quầy thủ tục 26 - Đảo I",
+      "coordinate": {
+        "latitude": 10.77430302224754,
+        "longitude": 107.04210275665856,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_33aa88ef8576be58",
+      "type": "space",
+      "name": "Quầy thủ tục 25 - Đảo I",
+      "coordinate": {
+        "latitude": 10.77428569165051,
+        "longitude": 107.04211149268971,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_b2bb0b8007afb528",
+      "type": "space",
+      "name": "Quầy thủ tục 24 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774268421801619,
+        "longitude": 107.04212016789009,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_dce1ff1f46bbbadb",
+      "type": "space",
+      "name": "Quầy thủ tục 23 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774251201188578,
+        "longitude": 107.04212885984002,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_930f0eb450430a72",
+      "type": "space",
+      "name": "Quầy thủ tục 22 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774233950847643,
+        "longitude": 107.04213758314006,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_6ea6ce55c3661a40",
+      "type": "space",
+      "name": "Quầy thủ tục 21 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774216540517727,
+        "longitude": 107.0421463184919,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_534fbf1d34aec693",
+      "type": "space",
+      "name": "Quầy thủ tục 20 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774199269490923,
+        "longitude": 107.04215507696503,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_99db14c7384f3641",
+      "type": "space",
+      "name": "Quầy thủ tục 19 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774182032954295,
+        "longitude": 107.04216376179022,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_ef03e20b800b9553",
+      "type": "space",
+      "name": "Quầy thủ tục 18 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774164684751796,
+        "longitude": 107.04217246627509,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_53f9681e04c85416",
+      "type": "space",
+      "name": "Quầy thủ tục 17 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774147380856046,
+        "longitude": 107.04218121059903,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_dfb99c5a99e1a934",
+      "type": "space",
+      "name": "Quầy thủ tục 16 - Đảo I",
+      "coordinate": {
+        "latitude": 10.774130032975496,
+        "longitude": 107.04218997011817,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_824470af28783353",
+      "type": "space",
+      "name": "Quầy thủ tục 01 - Đảo J",
+      "coordinate": {
+        "latitude": 10.7741409304533,
+        "longitude": 107.04225888103802,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_dcfc7bec011a7d32",
+      "type": "space",
+      "name": "Quầy thủ tục 02 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774159238351567,
+        "longitude": 107.04225027480399,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d55d3e047654acbc",
+      "type": "space",
+      "name": "Quầy thủ tục 03 - Đảo J",
+      "coordinate": {
+        "latitude": 10.77417651630572,
+        "longitude": 107.0422414714283,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_a239a24a92b0a1aa",
+      "type": "space",
+      "name": "Quầy thủ tục 04 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774193748023219,
+        "longitude": 107.04223260163808,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_91b31c468694a31a",
+      "type": "space",
+      "name": "Quầy thủ tục 05 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774210955967975,
+        "longitude": 107.04222369399795,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_57111fa16dd2e5b1",
+      "type": "space",
+      "name": "Quầy thủ tục 06 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774228116071843,
+        "longitude": 107.04221485047866,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_718212508f5003f6",
+      "type": "space",
+      "name": "Quầy thủ tục 07 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774245366056446,
+        "longitude": 107.0422060619621,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_30a2195fb935b9f4",
+      "type": "space",
+      "name": "Quầy thủ tục 08 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774262622771314,
+        "longitude": 107.04219716129809,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_92b6ce6d312cdeb7",
+      "type": "space",
+      "name": "Quầy thủ tục 09 - Đảo J",
+      "coordinate": {
+        "latitude": 10.77427985411507,
+        "longitude": 107.04218828165811,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d2d55bce7413893a",
+      "type": "space",
+      "name": "Quầy thủ tục 10 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774297038718872,
+        "longitude": 107.04217943806498,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_1b3de0548fbc2b75",
+      "type": "space",
+      "name": "Quầy thủ tục 11 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774314235679574,
+        "longitude": 107.04217053246029,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_450372eeaa3d7f03",
+      "type": "space",
+      "name": "Quầy thủ tục 12 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774331630966778,
+        "longitude": 107.04216173053987,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_4bd340195b48dca3",
+      "type": "space",
+      "name": "Quầy thủ tục 13 - Đảo J",
+      "coordinate": {
+        "latitude": 10.774348846191051,
+        "longitude": 107.04215280406135,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_c67688f2947bc036",
+      "type": "space",
+      "name": "Hải quan",
+      "coordinate": {
+        "latitude": 10.772999558649788,
+        "longitude": 107.04020664421864,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "s_c045feea4d6d94d3",
+      "type": "space",
+      "name": "Hải quan",
+      "coordinate": {
+        "latitude": 10.773721838981354,
+        "longitude": 107.04121657510673,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "s_e692c931573fc81a",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc tế",
+      "coordinate": {
+        "latitude": 10.772011588352171,
+        "longitude": 107.0352772389476,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "s_a537e3760f77178c",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc tế",
+      "coordinate": {
+        "latitude": 10.777320012293544,
+        "longitude": 107.03758120134164,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "s_14e49bd8315b2faf",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc tế",
+      "coordinate": {
+        "latitude": 10.774641162138348,
+        "longitude": 107.04058158542183,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "s_a4c97c46927327b8",
+      "type": "space",
+      "name": "Phòng chờ ga đi quốc tế",
+      "coordinate": {
+        "latitude": 10.777957104507289,
+        "longitude": 107.04345086030567,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "s_0e26ebb825ec04a8",
+      "type": "space",
+      "name": "Điểm nối chuyến quốc tế - quốc tế",
+      "coordinate": {
+        "latitude": 10.774749434919308,
+        "longitude": 107.04096028057326,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "ar_79d95c2608967e12",
+      "type": "area",
+      "name": "Phòng chờ ga đi quốc tế",
+      "coordinate": {
+        "latitude": 10.774849277806144,
+        "longitude": 107.0413459868942,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "ar_2a51ee46891780fd",
+      "type": "area",
+      "name": "Khu vực xuất cảnh",
+      "coordinate": {
+        "latitude": 10.773708256077114,
+        "longitude": 107.0403267128004,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "ar_3ba366e7feebc88d",
+      "type": "area",
+      "name": "Khu vực nhập cảnh",
+      "coordinate": {
+        "latitude": 10.77358756638782,
+        "longitude": 107.03983503508702,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "ar_f41a24d9d20ee6f0",
+      "type": "area",
+      "name": "Khu vực nhập cảnh",
+      "coordinate": {
+        "latitude": 10.774099222233742,
+        "longitude": 107.04052823047324,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "ar_1cb78b6697bde842",
+      "type": "area",
+      "name": "Khu vực nhập cảnh",
+      "coordinate": {
+        "latitude": 10.773256849431665,
+        "longitude": 107.03943629134001,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "ar_ca875a9a6cc93da0",
+      "type": "area",
+      "name": "Khu vực nhập cảnh",
+      "coordinate": {
+        "latitude": 10.774408604738653,
+        "longitude": 107.04101118627815,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_dfee8687506f9f9d",
+      "type": "object",
+      "name": "Đảo nhận hành lý 1",
+      "coordinate": {
+        "latitude": 10.772354445190382,
+        "longitude": 107.0390107515765,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_f595d20279e712bf",
+      "type": "object",
+      "name": "Đảo nhận hành lý 2",
+      "coordinate": {
+        "latitude": 10.772520247014869,
+        "longitude": 107.03917761299685,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_846861bd51bd3919",
+      "type": "object",
+      "name": "Đảo nhận hành lý 3",
+      "coordinate": {
+        "latitude": 10.772682909775488,
+        "longitude": 107.03934072916927,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_48cb47a860f146d9",
+      "type": "object",
+      "name": "Đảo nhận hành lý 4",
+      "coordinate": {
+        "latitude": 10.772842824100847,
+        "longitude": 107.03951119758233,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_23fae977c537b43f",
+      "type": "object",
+      "name": "Đảo nhận hành lý 5",
+      "coordinate": {
+        "latitude": 10.773000564724082,
+        "longitude": 107.03968527347253,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_02a76ab45a96fc75",
+      "type": "object",
+      "name": "Đảo nhận hành lý 6",
+      "coordinate": {
+        "latitude": 10.77315149286613,
+        "longitude": 107.0398598985023,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_929db1cf3ebd2a02",
+      "type": "object",
+      "name": "Đảo nhận hành lý 7",
+      "coordinate": {
+        "latitude": 10.7733001066591,
+        "longitude": 107.04004019886153,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_67d37527b9d97e31",
+      "type": "object",
+      "name": "Đảo nhận hành lý 8",
+      "coordinate": {
+        "latitude": 10.773444959796104,
+        "longitude": 107.04022399908098,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_c4146b08a9d538c7",
+      "type": "object",
+      "name": "Đảo nhận hành lý 9",
+      "coordinate": {
+        "latitude": 10.773721016699552,
+        "longitude": 107.04060070429536,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_4095790ebe31cb9f",
+      "type": "object",
+      "name": "Đảo nhận hành lý 10",
+      "coordinate": {
+        "latitude": 10.773850989850732,
+        "longitude": 107.04079489048667,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_78c1c00b8adcd793",
+      "type": "object",
+      "name": "Đảo nhận hành lý 11",
+      "coordinate": {
+        "latitude": 10.77397878673605,
+        "longitude": 107.04099197279692,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_916e1ffc29127b27",
+      "type": "object",
+      "name": "Đảo nhận hành lý 12",
+      "coordinate": {
+        "latitude": 10.774100506838609,
+        "longitude": 107.0411898754755,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_332e39d70a910a9e",
+      "type": "object",
+      "name": "Đảo nhận hành lý 13",
+      "coordinate": {
+        "latitude": 10.774220536394628,
+        "longitude": 107.04139184814449,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_c5d03decb4add923",
+      "type": "object",
+      "name": "Đảo nhận hành lý 14",
+      "coordinate": {
+        "latitude": 10.774333718887359,
+        "longitude": 107.04159694804319,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_692c423f04ea46a3",
+      "type": "object",
+      "name": "Đảo nhận hành lý 15",
+      "coordinate": {
+        "latitude": 10.774441480020116,
+        "longitude": 107.0418048757409,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "o_e7fa147ad32a7f93",
+      "type": "object",
+      "name": "Đảo nhận hành lý 16",
+      "coordinate": {
+        "latitude": 10.77454705085792,
+        "longitude": 107.04201546386862,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "s_d3e768ad2c0abcb9",
+      "type": "point-of-interest",
+      "name": "Sảnh đến",
+      "coordinate": {
+        "latitude": 10.77309529768295,
+        "longitude": 107.04073018085646,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "s_4ace75481f12c846",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục A",
+      "coordinate": {
+        "latitude": 10.772039187769835,
+        "longitude": 107.0391726082048,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_aa01e1492cc1352d",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục B",
+      "coordinate": {
+        "latitude": 10.772291014410323,
+        "longitude": 107.039411635439,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_baa7214112d9754f",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục C",
+      "coordinate": {
+        "latitude": 10.77260395590186,
+        "longitude": 107.03973798440602,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_5fd9b8cdd8d1ff13",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục D",
+      "coordinate": {
+        "latitude": 10.772901219117152,
+        "longitude": 107.04007620681769,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_0a3f5e4dbd3475d3",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục E",
+      "coordinate": {
+        "latitude": 10.773120776262003,
+        "longitude": 107.04035069137663,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_d42850b9ec1a34c8",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục F",
+      "coordinate": {
+        "latitude": 10.773506766823287,
+        "longitude": 107.04088066512983,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_02ac0546ab304b0f",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục G",
+      "coordinate": {
+        "latitude": 10.773704123631056,
+        "longitude": 107.04116920770042,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_1e0794afa8b002af",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục H",
+      "coordinate": {
+        "latitude": 10.773936911241087,
+        "longitude": 107.04156176855885,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_4930c5f8ec28cdb0",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục I",
+      "coordinate": {
+        "latitude": 10.774146871752608,
+        "longitude": 107.04196197540539,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "s_5e6f6f47b71f143c",
+      "type": "point-of-interest",
+      "name": "Đảo làm thủ tục J",
+      "coordinate": {
+        "latitude": 10.774305702407897,
+        "longitude": 107.04227556280976,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_526ae0f4146d9a93",
+      "type": "door",
+      "name": "Cửa ra vào sảnh A1",
+      "coordinate": {
+        "latitude": 10.772050754675663,
+        "longitude": 107.03973633049624,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_c00cbde4ee9fc417",
+      "type": "door",
+      "name": "Cửa ra vào sảnh A3",
+      "coordinate": {
+        "latitude": 10.772974132324391,
+        "longitude": 107.04081253431315,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_2c21bde269b0c433",
+      "type": "door",
+      "name": "Cửa ra vào sảnh A4",
+      "coordinate": {
+        "latitude": 10.773032135200229,
+        "longitude": 107.04089252574411,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_ca6ffbeb3ce36b08",
+      "type": "door",
+      "name": "Cửa ra vào sảnh A6",
+      "coordinate": {
+        "latitude": 10.773778772662245,
+        "longitude": 107.04210297076918,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_b827a9a63872f1bc",
+      "type": "door",
+      "name": "Cửa ra tàu bay 21",
+      "coordinate": {
+        "latitude": 10.775443532274366,
+        "longitude": 107.0388434579869,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_1277e6948a3b43be",
+      "type": "door",
+      "name": "Cửa ra tàu bay 22",
+      "coordinate": {
+        "latitude": 10.775573477872838,
+        "longitude": 107.0390686394,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_e5ecd84f77bfb5a5",
+      "type": "door",
+      "name": "Cửa ra tàu bay 20",
+      "coordinate": {
+        "latitude": 10.775411306413655,
+        "longitude": 107.03886786392897,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_ffa8785fbbf8f380",
+      "type": "door",
+      "name": "Cửa ra tàu bay 18",
+      "coordinate": {
+        "latitude": 10.775136236251516,
+        "longitude": 107.03926187817127,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_c5f8906f747bcd04",
+      "type": "door",
+      "name": "Cửa ra tàu bay 19",
+      "coordinate": {
+        "latitude": 10.775112204078379,
+        "longitude": 107.03922869690717,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_61fb2f9333e9f6eb",
+      "type": "door",
+      "name": "Cửa ra tàu bay 2",
+      "coordinate": {
+        "latitude": 10.77190302632694,
+        "longitude": 107.03774056169947,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_1ac11b3beb89c85f",
+      "type": "door",
+      "name": "Cửa ra tàu bay 1",
+      "coordinate": {
+        "latitude": 10.7719384110978,
+        "longitude": 107.03800982005687,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_5b7fcc203470b674",
+      "type": "door",
+      "name": "Cửa ra vào sảnh A5",
+      "coordinate": {
+        "latitude": 10.773345480454303,
+        "longitude": 107.04134957888022,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_110b3ce338784074",
+      "type": "door",
+      "name": "Cửa ra vào sảnh A2",
+      "coordinate": {
+        "latitude": 10.772634354945453,
+        "longitude": 107.04037711475273,
+        "floorId": "m_dae8f26a40f6017f"
+      },
+      "floorId": "m_dae8f26a40f6017f"
+    },
+    {
+      "id": "e_39744365a4936660",
+      "type": "door",
+      "name": "Cửa ra tàu bay 49",
+      "coordinate": {
+        "latitude": 10.77569931377177,
+        "longitude": 107.04287554366553,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_a6a7b6af8c9ecf1f",
+      "type": "door",
+      "name": "Cửa ra tàu bay 42",
+      "coordinate": {
+        "latitude": 10.77821323590844,
+        "longitude": 107.04344413152486,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_894f67b3a32032b9",
+      "type": "door",
+      "name": "Cửa ra tàu bay 27",
+      "coordinate": {
+        "latitude": 10.77710530900517,
+        "longitude": 107.0375143662678,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_74ca31d4531c6d6a",
+      "type": "door",
+      "name": "Cửa ra tàu bay 8",
+      "coordinate": {
+        "latitude": 10.77192762292816,
+        "longitude": 107.03503341282526,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_e681da287ebe96a3",
+      "type": "door",
+      "name": "Cửa ra tàu bay 11",
+      "coordinate": {
+        "latitude": 10.772195933087378,
+        "longitude": 107.03529358936024,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_f6528c75e2c48e0e",
+      "type": "door",
+      "name": "Cửa ra tàu bay 12",
+      "coordinate": {
+        "latitude": 10.772163078856558,
+        "longitude": 107.0360765853372,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_e77d795c7f628af8",
+      "type": "door",
+      "name": "Cửa ra tàu bay 14",
+      "coordinate": {
+        "latitude": 10.77217283337967,
+        "longitude": 107.0368755814211,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_e961428ffac2460d",
+      "type": "door",
+      "name": "Cửa ra tàu bay 15",
+      "coordinate": {
+        "latitude": 10.772244986050183,
+        "longitude": 107.03779685544096,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_41b667de73ff5f68",
+      "type": "door",
+      "name": "Cửa ra tàu bay 16",
+      "coordinate": {
+        "latitude": 10.773003063846968,
+        "longitude": 107.03878766650726,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_fd2266a8940436b3",
+      "type": "door",
+      "name": "Cửa ra tàu bay 23",
+      "coordinate": {
+        "latitude": 10.775275846906723,
+        "longitude": 107.03893696335055,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_75bffd60111a7856",
+      "type": "door",
+      "name": "Cửa ra tàu bay 25",
+      "coordinate": {
+        "latitude": 10.775905331029676,
+        "longitude": 107.03846109915253,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_5cfad2051c807706",
+      "type": "door",
+      "name": "Cửa ra tàu bay 26",
+      "coordinate": {
+        "latitude": 10.77650691480384,
+        "longitude": 107.03800414924166,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_62e13fd6e65b0b4e",
+      "type": "door",
+      "name": "Cửa ra tàu bay 29",
+      "coordinate": {
+        "latitude": 10.777306537801294,
+        "longitude": 107.0378266907671,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_569030868efdaba1",
+      "type": "door",
+      "name": "Cửa ra tàu bay 30",
+      "coordinate": {
+        "latitude": 10.776672336484431,
+        "longitude": 107.03826946316462,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_a56ff4b0b5721dca",
+      "type": "door",
+      "name": "Cửa ra tàu bay 32",
+      "coordinate": {
+        "latitude": 10.776043718933133,
+        "longitude": 107.03874596050834,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_c8994b95e6c7d155",
+      "type": "door",
+      "name": "Cửa ra tàu bay 33",
+      "coordinate": {
+        "latitude": 10.775441780329412,
+        "longitude": 107.03920269768574,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_a2dcd3b27cce4abe",
+      "type": "door",
+      "name": "Cửa ra tàu bay 35",
+      "coordinate": {
+        "latitude": 10.774955544295711,
+        "longitude": 107.04146872627842,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_ad2a2377ee6d8fcc",
+      "type": "door",
+      "name": "Cửa ra tàu bay 36",
+      "coordinate": {
+        "latitude": 10.775339273706594,
+        "longitude": 107.0421595535633,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_3a70aa8cffba5caa",
+      "type": "door",
+      "name": "Cửa ra tàu bay 38",
+      "coordinate": {
+        "latitude": 10.776563010402093,
+        "longitude": 107.04282396134803,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_cffa76b459e46155",
+      "type": "door",
+      "name": "Cửa ra tàu bay 39",
+      "coordinate": {
+        "latitude": 10.77727728134214,
+        "longitude": 107.04305289378257,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_a361fddaf0bdc04f",
+      "type": "door",
+      "name": "Cửa ra tàu bay 40",
+      "coordinate": {
+        "latitude": 10.778025099350952,
+        "longitude": 107.04323913404014,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_320595d43c403272",
+      "type": "door",
+      "name": "Cửa ra tàu bay 45",
+      "coordinate": {
+        "latitude": 10.77788247584676,
+        "longitude": 107.04362789075515,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_a354f045df51b29b",
+      "type": "door",
+      "name": "Cửa ra tàu bay 46",
+      "coordinate": {
+        "latitude": 10.777162246164316,
+        "longitude": 107.04335003969416,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_a3739fe057dc0511",
+      "type": "door",
+      "name": "Cửa ra tàu bay 48",
+      "coordinate": {
+        "latitude": 10.776415013207544,
+        "longitude": 107.04310663203243,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_fb0e081301f71004",
+      "type": "door",
+      "name": "Cửa ra tàu bay 3",
+      "coordinate": {
+        "latitude": 10.771864931623936,
+        "longitude": 107.0368396592657,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_31460eb86c4d84d9",
+      "type": "door",
+      "name": "Cửa ra tàu bay 5",
+      "coordinate": {
+        "latitude": 10.771851881008342,
+        "longitude": 107.03604135530215,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_2117909396ec0190",
+      "type": "door",
+      "name": "Cửa ra tàu bay 6",
+      "coordinate": {
+        "latitude": 10.771791891313455,
+        "longitude": 107.0352781205753,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_525e06d73d11d262",
+      "type": "door",
+      "name": "Cửa ra tàu bay 7",
+      "coordinate": {
+        "latitude": 10.771876339757405,
+        "longitude": 107.03504068786734,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_2925f2597ff24f05",
+      "type": "door",
+      "name": "Cửa ra tàu bay 4",
+      "coordinate": {
+        "latitude": 10.771852981863546,
+        "longitude": 107.03609798829424,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_796eab58fdaf1228",
+      "type": "door",
+      "name": "Cửa ra tàu bay 13",
+      "coordinate": {
+        "latitude": 10.772172027859334,
+        "longitude": 107.03681746729416,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_ddb5e2820b329406",
+      "type": "door",
+      "name": "Cửa ra tàu bay 24",
+      "coordinate": {
+        "latitude": 10.775859846172208,
+        "longitude": 107.03849538046778,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_aac022dd7dcec3de",
+      "type": "door",
+      "name": "Cửa ra tàu bay 31",
+      "coordinate": {
+        "latitude": 10.776088828276876,
+        "longitude": 107.03871176723928,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_cacdcc070863603f",
+      "type": "door",
+      "name": "Cửa ra tàu bay 37",
+      "coordinate": {
+        "latitude": 10.776508370289989,
+        "longitude": 107.04280640958837,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_5d06dca6b300b505",
+      "type": "door",
+      "name": "Cửa ra tàu bay 41",
+      "coordinate": {
+        "latitude": 10.778221579293916,
+        "longitude": 107.0434030549439,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_aa3d5bd0cea5dc25",
+      "type": "door",
+      "name": "Cửa ra tàu bay 47",
+      "coordinate": {
+        "latitude": 10.776468229324504,
+        "longitude": 107.04312381469984,
+        "floorId": "m_d4b5674c0b15e099"
+      },
+      "floorId": "m_d4b5674c0b15e099"
+    },
+    {
+      "id": "e_b6633eb9e6392483",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D10",
+      "coordinate": {
+        "latitude": 10.773989471147418,
+        "longitude": 107.04253799620767,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_308a05efcdfc0481",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D9",
+      "coordinate": {
+        "latitude": 10.77380067804004,
+        "longitude": 107.04214619451884,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_b185bad6510d7217",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D8",
+      "coordinate": {
+        "latitude": 10.773590519070677,
+        "longitude": 107.04176556538525,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_5c83e5d9a0fa1d14",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D7",
+      "coordinate": {
+        "latitude": 10.77337189779061,
+        "longitude": 107.04138894832151,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_a943b1d4b7f5ff6a",
+      "type": "door",
+      "name": "CỬa ra vào sảnh D5",
+      "coordinate": {
+        "latitude": 10.772975858380356,
+        "longitude": 107.04081189195324,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_897a826aae9f7ee8",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D4",
+      "coordinate": {
+        "latitude": 10.772603791405174,
+        "longitude": 107.04033818179283,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_bd6b5364f38f6643",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D3",
+      "coordinate": {
+        "latitude": 10.772316104533777,
+        "longitude": 107.0400128071092,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_3f36895d615a1fe5",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D1",
+      "coordinate": {
+        "latitude": 10.771702331859338,
+        "longitude": 107.03940269651167,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_f4f3e426eb72a4e1",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D2",
+      "coordinate": {
+        "latitude": 10.772016067203776,
+        "longitude": 107.03970110344854,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_6938bbc0c93fef92",
+      "type": "door",
+      "name": "Cửa ra vào sảnh D6",
+      "coordinate": {
+        "latitude": 10.773033114631602,
+        "longitude": 107.0408900135176,
+        "floorId": "m_1523f7dcde647c40"
+      },
+      "floorId": "m_1523f7dcde647c40"
+    },
+    {
+      "id": "e_e201f5c1ff9af27d",
+      "type": "door",
+      "name": "Cửa ra sảnh công cộng B",
+      "coordinate": {
+        "latitude": 10.772862172997016,
+        "longitude": 107.04018692730284,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_0ea29bfd17e10b6c",
+      "type": "door",
+      "name": "Cửa ra sảnh công cộng C",
+      "coordinate": {
+        "latitude": 10.77358772379312,
+        "longitude": 107.04118061807378,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_cd618fb378a43519",
+      "type": "door",
+      "name": "Cửa ra sảnh công cộng D",
+      "coordinate": {
+        "latitude": 10.774064783769248,
+        "longitude": 107.04194127628745,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_e04b3f938f59714f",
+      "type": "door",
+      "name": "Cửa ra sảnh công cộng A",
+      "coordinate": {
+        "latitude": 10.772276824745113,
+        "longitude": 107.03950616891052,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_264d05d9b03b7ffd",
+      "type": "door",
+      "name": "Cửa ra tàu bay 10",
+      "coordinate": {
+        "latitude": 10.772101459151802,
+        "longitude": 107.03503276739175,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_45720d12643f044d",
+      "type": "door",
+      "name": "Cửa ra tàu bay 9",
+      "coordinate": {
+        "latitude": 10.772060995681858,
+        "longitude": 107.03503017007108,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_555f18b114a2be4d",
+      "type": "door",
+      "name": "Cửa ra tàu bay 17",
+      "coordinate": {
+        "latitude": 10.77378297254333,
+        "longitude": 107.03926550041791,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_08e68594ce9240df",
+      "type": "door",
+      "name": "Cửa ra tàu bay 34",
+      "coordinate": {
+        "latitude": 10.774701825934812,
+        "longitude": 107.04023034268192,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_dd79261777557273",
+      "type": "door",
+      "name": "Cửa ra tàu bay 44",
+      "coordinate": {
+        "latitude": 10.77815223482171,
+        "longitude": 107.04361415409906,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_d5d955ef7ce15cf6",
+      "type": "door",
+      "name": "Cửa ra tàu bay 28",
+      "coordinate": {
+        "latitude": 10.77753203423218,
+        "longitude": 107.0374222384705,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "e_a8815b8fec2a357a",
+      "type": "door",
+      "name": "Cửa ra tàu bay 43",
+      "coordinate": {
+        "latitude": 10.778167534640854,
+        "longitude": 107.0435780282637,
+        "floorId": "m_41a38d6d0411d397"
+      },
+      "floorId": "m_41a38d6d0411d397"
+    },
+    {
+      "id": "c_d55688b2c432044c",
+      "type": "connection",
+      "name": "Thang cuốn",
+      "nodes": [
+        {
+          "latitude": 10.7734199,
+          "longitude": 107.0414013,
+          "floorId": "m_dae8f26a40f6017f"
+        },
+        {
+          "latitude": 10.7735406,
+          "longitude": 107.0415166,
+          "floorId": "m_1523f7dcde647c40"
+        },
+        {
+          "latitude": 10.7736318,
+          "longitude": 107.0417113,
+          "floorId": "m_41a38d6d0411d397"
+        }
+      ]
+    },
+    {
+      "id": "c_82cdbbce15f60298",
+      "type": "connection",
+      "name": "Thang cuốn",
+      "nodes": [
+        {
+          "latitude": 10.7748262,
+          "longitude": 107.0411799,
+          "floorId": "m_d4b5674c0b15e099"
+        },
+        {
+          "latitude": 10.7747909,
+          "longitude": 107.0410647,
+          "floorId": "m_41a38d6d0411d397"
+        }
+      ]
+    },
+    {
+      "id": "c_368a0e2234019f9c",
+      "type": "connection",
+      "name": "Thang cuốn",
+      "nodes": [
+        {
+          "latitude": 10.7720108,
+          "longitude": 107.0381403,
+          "floorId": "m_d4b5674c0b15e099"
+        },
+        {
+          "latitude": 10.7720125,
+          "longitude": 107.0382734,
+          "floorId": "m_1523f7dcde647c40"
+        }
+      ]
+    },
+    {
+      "id": "c_c9d0b23eb004ca9f",
+      "type": "connection",
+      "name": "Thang cuốn",
+      "nodes": [
+        {
+          "latitude": 10.7741579,
+          "longitude": 107.0400553,
+          "floorId": "m_d4b5674c0b15e099"
+        },
+        {
+          "latitude": 10.7740356,
+          "longitude": 107.0401469,
+          "floorId": "m_1523f7dcde647c40"
+        }
+      ]
+    }
+  ]
+}

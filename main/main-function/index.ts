@@ -3,6 +3,13 @@ import { markerCoordinatesForFloor } from '../../src/map/aviationMarkerPolicy.js
 import { prepareAccessRoadVisuals, installAccessRoadMarkings } from '../../src/map/accessRoadVisuals.mjs';
 import { prepareRoofAppearance, installRoofAppearance } from '../../src/map/roofAppearance.mjs';
 import { createAirportMarkerController } from '../../src/map/airportMarkerController.js';
+import {
+  SELF_BAG_DROP_AREA_COLOR,
+  isSelfBagDropLocation,
+  prepareSelfBagDropLettering,
+  installSelfBagDropTextLabels
+} from '../../src/map/selfBagDropPresentation.js';
+import selfBagDropBoldFont from '../../Model3D/flb/font/helvetiker_bold.typeface.json';
 import bundledAirportOperations from '../../src/config/airportOperations.json';
 let airportOperations: any = bundledAirportOperations;
 let airportOperationsAvailable = false;
@@ -3458,6 +3465,12 @@ async function init() {
   }
 
   const allMapObjects = getAllMapObjects();
+  const selfBagDropLettering = prepareSelfBagDropLettering((mapData as any).internal.mvf, TranslationManager.data.locations, selfBagDropBoldFont);
+  const selfBagDropText = installSelfBagDropTextLabels({
+    mapView,
+    mapData,
+    plan: selfBagDropLettering
+  });
   const getColorRenderObjects = () => {
     const mergedObjects = new Map<string, any>();
     allMapObjects.forEach((obj: any) => {
@@ -4996,13 +5009,15 @@ async function init() {
     // Phân loại theo Master Token System (áp dụng cho TẤT CẢ tầng)
     const zoneType = classifyZone(name);
     const palette = MASTER_PALETTE[zoneType] || MASTER_PALETTE['public'];
-    let bgColor = palette.fill;
+    const locationData = TranslationManager.data.locations?.[obj.id] || TranslationManager.data.locations?.[obj.mappedinId];
+    let bgColor = isSelfBagDropLocation(locationData) ? SELF_BAG_DROP_AREA_COLOR : palette.fill;
     let hoverColor = palette.fill; // KHÓA HOVER: Gán hoverColor bằng chính màu nền tĩnh
 
     const areaColorOverride = getAreaColorOverride(obj.id);
     if (areaColorOverride) {
       bgColor = areaColorOverride;
     }
+    if (isSelfBagDropLocation(locationData)) hoverColor = bgColor;
 
     // Hàm hỗ trợ làm sạch mã màu (loại bỏ Alpha) để tránh Warning Three.js
     const cleanColor = (color: string): string => {
@@ -5037,6 +5052,7 @@ async function init() {
     const currentFloorId = mapView.currentFloor?.id;
     refreshAccessRoadVisuals();
     roofAppearance.refresh();
+    selfBagDropText.refresh();
     // Synthetic overview surfaces have no location; refresh them by their real source ID.
     for (const [visualId, sourceId] of Object.entries(accessRoadVisuals.paintSources)) {
       const space = mapData.getById('space', visualId);

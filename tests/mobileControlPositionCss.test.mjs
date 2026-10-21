@@ -6,19 +6,19 @@ const responsiveCss = readFileSync(new URL('../main/css/responsive.css', import.
 const appCss = readFileSync(new URL('../main/css/styles.css', import.meta.url), 'utf8');
 const css = `${responsiveCss}\n${appCss}`;
 
-function getRuleBlock(selector, startIndex = 0) {
-  const selectorIndex = css.indexOf(selector, startIndex);
+function getRuleBlock(selector, startIndex = 0, source = css) {
+  const selectorIndex = source.indexOf(selector, startIndex);
   assert.notEqual(selectorIndex, -1, `Missing selector: ${selector}`);
 
-  const blockStart = css.indexOf('{', selectorIndex);
+  const blockStart = source.indexOf('{', selectorIndex);
   assert.notEqual(blockStart, -1, `Missing block start for: ${selector}`);
 
   let depth = 0;
-  for (let i = blockStart; i < css.length; i += 1) {
-    if (css[i] === '{') depth += 1;
-    if (css[i] === '}') depth -= 1;
+  for (let i = blockStart; i < source.length; i += 1) {
+    if (source[i] === '{') depth += 1;
+    if (source[i] === '}') depth -= 1;
     if (depth === 0) {
-      return css.slice(blockStart + 1, i);
+      return source.slice(blockStart + 1, i);
     }
   }
 
@@ -74,8 +74,17 @@ test('pro dropdown item typography matches toggle typography across breakpoints'
   const narrowTabletFloorItemBlock = getRuleBlock('#floor-options .pro-dropdown-item,', narrowTabletIndex);
   assert.match(narrowTabletFloorItemBlock, /font-size:\s*12px/);
 
-  const mobileIndex = css.lastIndexOf('@media (max-width: 768px)');
-  const mobileItemBlock = getRuleBlock('.pro-dropdown-item', mobileIndex);
+  // Later mobile queries may style unrelated widgets. Find the last query
+  // that actually declares dropdown typography instead of the last query overall.
+  const mobileQuery = '@media (max-width: 768px)';
+  let mobileIndex = 0, mobileItemBlock = '';
+  while ((mobileIndex = css.indexOf(mobileQuery, mobileIndex)) !== -1) {
+    const mediaBlock = getRuleBlock(mobileQuery, mobileIndex);
+    if (mediaBlock.includes('.pro-dropdown-item')) {
+      mobileItemBlock = getRuleBlock('.pro-dropdown-item', 0, mediaBlock);
+    }
+    mobileIndex += mobileQuery.length;
+  }
   assert.match(mobileItemBlock, /font-size:\s*12px\s*!important/);
 });
 
