@@ -29,8 +29,24 @@ function harness(t,objects,{zoom=17,floorId='f',locations={},markerStyles={}}={}
  const flush=()=>{const pending=[...frames.values()];frames.clear();for(const fn of pending)fn();};
  const camera=value=>{mapView.Camera.zoomLevel=value;listeners['camera-change']();};
  const click=(index=0)=>listeners.click({target:[...elements.values()][index],clientX:90,clientY:34,preventDefault(){},stopPropagation(){}});
- return {controller,mapView,markerIdToObject,frames,dialogs,selected,removed,markers,camera,flush,click,markups:()=>[...elements.values()].map(e=>e.html),stats:()=>({adds,nameReads,labelClears})};
+ const clickSurface=()=>{
+  const event={target:{closest:()=>null},prevented:false,stopped:false,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;}};
+  listeners.click(event);return event;
+ };
+ return {controller,mapView,markerIdToObject,frames,dialogs,selected,removed,markers,camera,flush,click,clickSurface,markups:()=>[...elements.values()].map(e=>e.html),stats:()=>({adds,nameReads,labelClears})};
 }
+
+test('raised icons use DOM clicks without leaving SDK hit boxes on the original map surfaces',t=>{
+ const objects=[point('s_sbd','A1'),point('s_checkin','A5',30),point('s_sup','SUP Desk',60),point('s_wc','WC',90)];
+ const locations=Object.fromEntries(objects.map((obj,i)=>[obj.id,{subCategoryId:[7951,88,7950,101][i]}]));
+ const h=harness(t,objects,{zoom:21.5,locations});h.controller.refresh();
+ for(const marker of h.markers)assert.equal(marker.options.interactive,false,'SDK wrapper must pass surface clicks through; visible children own DOM clicks');
+ const surfaceClick=h.clickSurface();
+ assert.equal(surfaceClick.prevented,false);assert.equal(surfaceClick.stopped,false);
+ assert.equal(h.selected.length,0,'surface clicks continue to the SDK area handler');
+ for(let i=0;i<objects.length;i++)h.click(i);
+ assert.deepEqual(new Set(h.selected.map(item=>item.obj)),new Set(objects),'raised icons still select their real routing objects');
+});
 
 test('public and restricted icons stay visible throughout Transit zoom and leave with the layout',t=>{
  const floorId='m_ac310838cf2c457c';

@@ -108,7 +108,10 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
       const html = markerPresentation({name, icon, policy, sourceFloorId,
         ownershipKey: key, memberCount: members.length,
         checkinIsland: entry.checkin?.island || '', showLabel: zoom >= 17, zoom});
-      const options = {interactive: 'pointer-events-auto', rank: policy.rank,
+      // The SDK wrapper stays at the geographic anchor while CSS lifts its child.
+      // Pass clicks through that empty wrapper; the visible .airport-poi-marker
+      // keeps pointer-events:auto and is handled by our delegated DOM listener.
+      const options = {interactive: false, rank: policy.rank,
         occlude: policy.occlude, dynamicResize: policy.dynamicResize,
         placement: ['center'], lowPriorityPin: {enabled: false}};
       const signature = JSON.stringify([html, coordinate.latitude, coordinate.longitude,

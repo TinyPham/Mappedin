@@ -1829,7 +1829,7 @@ body.placing-mode #mappedin-map {
   --airport-poi-label-size:12px;
   --airport-poi-gap:3px;
   display:flex;flex-direction:column;align-items:center;gap:var(--airport-poi-gap);pointer-events:auto;
-  transform:translateY(-50px);
+  transform:none;
 }
 .airport-poi-marker.airport-poi-zoom-medium {
   --airport-poi-circle-size:35px;
@@ -1842,14 +1842,15 @@ body.placing-mode #mappedin-map {
   --airport-poi-icon-size:40px;
   --airport-poi-label-size:13px;
   --airport-poi-gap:3.5px;
+  transform:translateY(-50px);
 }
 /* Check-in counters keep a compact 30/25 marker at every zoom level. */
 .airport-poi-marker[data-checkin-island]:not([data-checkin-island=""]) {
   --airport-poi-circle-size:30px;
   --airport-poi-icon-size:25px;
 }
-/* Lift check-in, Self Bag Drop and SUP icons together with their labels. */
-.airport-poi-marker.airport-poi-counter {
+/* Lift check-in, Self Bag Drop and SUP icons with their labels only at zoom >= 19. */
+.airport-poi-marker.airport-poi-zoom-near.airport-poi-counter {
   transform: translateY(-70px);
 }
 /* Keep far-zoom vertical-connection styling subtle without changing its requested size. */
