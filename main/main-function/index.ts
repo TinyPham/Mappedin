@@ -3,6 +3,7 @@ import { markerCoordinatesForFloor } from '../../src/map/aviationMarkerPolicy.js
 import { prepareAccessRoadVisuals, installAccessRoadMarkings } from '../../src/map/accessRoadVisuals.mjs';
 import { prepareRoofAppearance, installRoofAppearance } from '../../src/map/roofAppearance.mjs';
 import { createAirportMarkerController } from '../../src/map/airportMarkerController.js';
+import { isAdminPortalPath } from '../../src/config/viteRootEntry.mjs';
 import {
   SELF_BAG_DROP_AREA_COLOR,
   isSelfBagDropLocation,
@@ -265,7 +266,8 @@ function shouldKeepAggregatedNavigationInstruction(
 
 const isAdminLoginRequested = (() => {
   try {
-    return new URLSearchParams(window.location.search).get('admin') === 'true';
+    return isAdminPortalPath(window.location.pathname) ||
+      new URLSearchParams(window.location.search).get('admin') === 'true';
   } catch {
     return false;
   }
@@ -6819,6 +6821,7 @@ async function init() {
         : getLocationId(selectedSpace);
       const departureId = getLocationId(wayfindingOrigin);
       const fullURL = buildMapUrl(window.location.search, {
+        adminPortal: isAdminPortalPath(window.location.pathname),
         lang,
         mapId: MAP_ID,
         hasDirections: Boolean(wayfindingDirections) &&

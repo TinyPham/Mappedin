@@ -159,8 +159,8 @@ export function buildMapUrl(currentUrlOrSearch, state) {
   if (state.locationId) params.set('location', state.locationId);
   if (state.departureId) params.set('departure', state.departureId);
 
-  let path = `/${state.lang}/${state.mapId}`;
-  if (state.hasDirections) path += '/directions';
+  let path = state.adminPortal ? '/admin' : `/${state.lang}/${state.mapId}`;
+  if (state.hasDirections && !state.adminPortal) path += '/directions';
 
   const queryString = params.toString();
   return path + (queryString ? `?${queryString}` : '');

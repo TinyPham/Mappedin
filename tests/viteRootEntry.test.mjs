@@ -28,6 +28,13 @@ test('localized map routes are rewritten to the main HTML entry on browser refre
   );
 });
 
+test('admin URLs load the authenticated map entry while preserving query state', () => {
+  for (const url of ['/admin', '/admin/']) assert.equal(rewriteRootRequestUrl(url), MAIN_HTML_PATH);
+  assert.equal(rewriteRootRequestUrl('/admin?lang=en&floor=3F'), `${MAIN_HTML_PATH}?lang=en&floor=3F`);
+  assert.equal(rewriteRootRequestUrl('/administrator'), '/administrator');
+  assert.equal(rewriteRootRequestUrl('/api/admin/kiosks'), '/api/admin/kiosks');
+});
+
 test('non-root requests and invalid request values remain unchanged', () => {
   assert.equal(rewriteRootRequestUrl('/main/html/admin.html'), '/main/html/admin.html');
   assert.equal(rewriteRootRequestUrl('/assets/main.js'), '/assets/main.js');
@@ -48,5 +55,8 @@ test('plugin installs the same rewrite for dev and preview servers', () => {
     middleware(request, {}, () => { nextCalled = true; });
     assert.equal(request.url, `${MAIN_HTML_PATH}?admin=true`);
     assert.equal(nextCalled, true);
+    const adminRequest = { url: '/admin/?lang=vn' };
+    middleware(adminRequest, {}, () => {});
+    assert.equal(adminRequest.url, `${MAIN_HTML_PATH}?lang=vn`);
   }
 });

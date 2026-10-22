@@ -137,6 +137,14 @@ test('copyStickyUrlParams does not overwrite values already set on target', () =
   assert.equal(target.get('floor'), 'f_target');
 });
 
+test('admin portal retains /admin through floor and location URL updates', () => {
+  const url = buildMapUrl('?lang=vn', {
+    lang: 'en', mapId: 'map-1', adminPortal: true, hasDirections: true,
+    floorId: 'floor-3', locationId: 'counter-a1'
+  });
+  assert.equal(url, '/admin?lang=en&floor=floor-3&location=counter-a1');
+});
+
 test('buildMapUrl uses current app language for both path and query', () => {
   const fullURL = buildMapUrl(
     '?mode=kiosk&kioskId=LT-01&lang=en&admin=true&floor=old-floor&location=old-location',

@@ -10,6 +10,12 @@ test('admin query parameter opens login but does not disable viewer mode by itse
   assert.doesNotMatch(source, /if\s*\(\s*hasAdminParam\s*\)\s*return\s+false/);
 });
 
+test('the /admin entry requests login and preserves the portal path without granting admin rights', () => {
+  assert.match(source, /isAdminPortalPath\(window\.location\.pathname\)\s*\|\|/);
+  assert.match(source, /adminPortal:\s*isAdminPortalPath\(window\.location\.pathname\)/);
+  assert.match(source, /let\s+isViewOnly\s*=\s*true/);
+});
+
 test('frontend checks admin session through cookie-backed auth endpoint', () => {
   assert.match(source, /\/auth\/me/);
   assert.match(source, /\/auth\/logout/);
