@@ -10,9 +10,10 @@ test('admin query parameter opens login but does not disable viewer mode by itse
   assert.doesNotMatch(source, /if\s*\(\s*hasAdminParam\s*\)\s*return\s+false/);
 });
 
-test('the /admin entry requests login and preserves the portal path without granting admin rights', () => {
-  assert.match(source, /isAdminPortalPath\(window\.location\.pathname\)\s*\|\|/);
-  assert.match(source, /adminPortal:\s*isAdminPortalPath\(window\.location\.pathname\)/);
+test('the map editor requests login through the dedicated portal without granting admin rights', () => {
+  assert.match(source, /isAdminMapPath\(window\.location\.pathname\)/);
+  assert.match(source, /adminMap:\s*isAdminMapRoute/);
+  assert.match(source, /window\.location\.replace\(`\/admin\?next=\$\{encodeURIComponent\(next\)\}`\)/);
   assert.match(source, /let\s+isViewOnly\s*=\s*true/);
 });
 

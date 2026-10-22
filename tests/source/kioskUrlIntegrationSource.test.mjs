@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../../main/main-function/index.ts', import.
 test('map runtime imports the map URL builder', () => {
   assert.match(
     source,
-    /import\s*\{\s*buildMapUrl\s*\}\s*from\s*["']\.\.\/\.\.\/src\/kiosk\/kioskMode\.js["']/
+    /import\s*\{[^}]*\bbuildKioskLaunchUrl\b[^}]*\bbuildMapUrl\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/src\/kiosk\/kioskMode\.js["']/
   );
 });
 

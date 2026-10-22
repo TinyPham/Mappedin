@@ -1,9 +1,21 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
+import {
+    adminUserStoreAvailable,
+    changeAdminPassword,
+    ensureLegacyAdminBootstrap,
+    getAdminUserById,
+    getAdminUserByUsername,
+    recordAdminLoginFailure,
+    recordAdminLoginSuccess,
+    type AdminUserRecord
+} from './adminUserRepository';
 
 export type AdminJwtPayload = {
     sub: string;
     role: 'admin';
+    uid?: number;
+    ver?: number;
     iat: number;
     exp: number;
 };
@@ -16,12 +28,22 @@ export type AdminCookieOptions = {
     maxAge: number;
 };
 
+type ResolvedAdminSession = {
+    payload: AdminJwtPayload;
+    account: AdminUserRecord | null;
+    authMode: 'database' | 'legacy';
+};
+
 const AUTH_COOKIE_NAME = 'admin_access_token';
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 const SCRYPT_KEY_LENGTH = 64;
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MINUTES = 15;
+const MIN_ADMIN_PASSWORD_LENGTH = 12;
+const MAX_ADMIN_PASSWORD_LENGTH = 128;
 
 function base64UrlEncode(value: Buffer | string): string {
     return Buffer.from(value)
@@ -83,6 +105,21 @@ export async function verifyPassword(password: string, storedHash: string | unde
     return safeEqual(base64UrlEncode(actual), expectedRaw);
 }
 
+export function validateNewAdminPassword(password: unknown, username = ''): string | null {
+    if (typeof password !== 'string') return 'Password is required';
+    if (password.length < MIN_ADMIN_PASSWORD_LENGTH) {
+        return `Password must contain at least ${MIN_ADMIN_PASSWORD_LENGTH} characters`;
+    }
+    if (password.length > MAX_ADMIN_PASSWORD_LENGTH) {
+        return `Password must contain at most ${MAX_ADMIN_PASSWORD_LENGTH} characters`;
+    }
+    const normalizedUsername = username.trim().toLocaleLowerCase();
+    if (normalizedUsername.length >= 3 && password.toLocaleLowerCase().includes(normalizedUsername)) {
+        return 'Password must not contain the username';
+    }
+    return null;
+}
+
 function signJwtPart(unsignedToken: string, secret: string): string {
     return base64UrlEncode(crypto.createHmac('sha256', secret).update(unsignedToken).digest());
 }
@@ -90,6 +127,8 @@ function signJwtPart(unsignedToken: string, secret: string): string {
 export function createAdminJwt(options: {
     username: string;
     secret: string;
+    userId?: number;
+    tokenVersion?: number;
     expiresInSeconds?: number;
     nowSeconds?: number;
 }): string {
@@ -99,6 +138,8 @@ export function createAdminJwt(options: {
     const payload: AdminJwtPayload = {
         sub: options.username,
         role: 'admin',
+        ...(options.userId === undefined ? {} : { uid: options.userId }),
+        ...(options.tokenVersion === undefined ? {} : { ver: options.tokenVersion }),
         iat: nowSeconds,
         exp: nowSeconds + expiresInSeconds
     };
@@ -124,10 +165,24 @@ export function verifyAdminJwt(token: string | undefined | null, secret: string,
 
         const payload = JSON.parse(base64UrlDecode(payloadRaw).toString('utf8')) as AdminJwtPayload;
         if (payload.role !== 'admin' || !payload.sub || !payload.exp || nowSeconds >= payload.exp) return null;
+        if (payload.uid !== undefined && (!Number.isInteger(payload.uid) || payload.uid <= 0)) return null;
+        if (payload.ver !== undefined && (!Number.isInteger(payload.ver) || payload.ver <= 0)) return null;
+        if ((payload.uid === undefined) !== (payload.ver === undefined)) return null;
         return payload;
     } catch {
         return null;
     }
+}
+
+export function isAdminJwtCurrentForAccount(
+    payload: AdminJwtPayload | null,
+    account: Pick<AdminUserRecord, 'id' | 'username' | 'role' | 'isActive' | 'tokenVersion'> | null
+): boolean {
+    if (!payload || !account || !account.isActive || account.role !== 'admin') return false;
+    return payload.uid === account.id
+        && payload.ver === account.tokenVersion
+        && payload.sub === account.username
+        && payload.role === 'admin';
 }
 
 export function buildAdminCookieOptions(nodeEnv = process.env.NODE_ENV || 'development'): AdminCookieOptions {
@@ -162,15 +217,8 @@ export function getAdminAuthConfig() {
     const jwtSecret = process.env.JWT_ACCESS_SECRET || (nodeEnv === 'production' ? '' : 'local-development-jwt-secret-change-me');
 
     if (nodeEnv === 'production') {
-        const missing = [
-            ['ADMIN_USERNAME', username],
-            ['ADMIN_PASSWORD_HASH', passwordHash],
-            ['JWT_ACCESS_SECRET', jwtSecret]
-        ].filter(([, value]) => !value).map(([key]) => key);
-
-        if (missing.length > 0) {
-            throw new Error(`Missing required admin auth environment variables: ${missing.join(', ')}`);
-        }
+        if (!jwtSecret) throw new Error('Missing required admin auth environment variable: JWT_ACCESS_SECRET');
+        if (jwtSecret.length < 32) throw new Error('JWT_ACCESS_SECRET must contain at least 32 characters in production');
     }
 
     return {
@@ -182,45 +230,135 @@ export function getAdminAuthConfig() {
     };
 }
 
-export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+async function resolveAdminSession(req: Request): Promise<ResolvedAdminSession | null> {
     const config = getAdminAuthConfig();
     const token = getCookieValue(req, config.cookieName);
     const payload = verifyAdminJwt(token, config.jwtSecret);
+    if (!payload) return null;
 
-    if (!payload) {
-        return res.status(401).json({ error: 'Admin authentication required' });
+    if (payload.uid !== undefined && payload.ver !== undefined) {
+        const account = await getAdminUserById(payload.uid);
+        if (!isAdminJwtCurrentForAccount(payload, account)) return null;
+        return { payload, account, authMode: 'database' };
     }
 
-    (req as any).admin = payload;
-    return next();
+    if (await adminUserStoreAvailable()) return null;
+    return { payload, account: null, authMode: 'legacy' };
+}
+
+function publicSessionPayload(session: ResolvedAdminSession) {
+    return {
+        authenticated: true,
+        role: 'admin',
+        username: session.payload.sub,
+        mustChangePassword: Boolean(session.account?.mustChangePassword),
+        authMode: session.authMode
+    };
+}
+
+function setAdminCookie(res: Response, config: ReturnType<typeof getAdminAuthConfig>, token: string) {
+    res.cookie(config.cookieName, token, buildAdminCookieOptions(config.nodeEnv));
+}
+
+export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+    try {
+        const session = await resolveAdminSession(req);
+        if (!session) return res.status(401).json({ error: 'Admin authentication required' });
+        (req as any).admin = session.payload;
+        (req as any).adminAccount = session.account;
+        (req as any).adminAuthMode = session.authMode;
+        return next();
+    } catch (error) {
+        console.error('Admin session validation error:', error);
+        return res.status(503).json({ error: 'Admin authentication service unavailable' });
+    }
+}
+
+async function loginWithDatabase(username: string, password: string) {
+    const account = await getAdminUserByUsername(username);
+    if (!account || !account.isActive) return { status: 401 as const, account: null };
+
+    const now = Date.now();
+    const lockoutEndMs = account.lockoutEnd ? new Date(account.lockoutEnd).getTime() : 0;
+    if (lockoutEndMs > now) {
+        return { status: 429 as const, account, lockoutEnd: account.lockoutEnd };
+    }
+
+    const validPassword = await verifyPassword(password, account.passwordHash);
+    if (!validPassword) {
+        const updated = await recordAdminLoginFailure(account.id, MAX_FAILED_LOGIN_ATTEMPTS, LOGIN_LOCKOUT_MINUTES);
+        const updatedLockoutMs = updated?.lockoutEnd ? new Date(updated.lockoutEnd).getTime() : 0;
+        if (updatedLockoutMs > now) {
+            return { status: 429 as const, account: updated, lockoutEnd: updated?.lockoutEnd ?? null };
+        }
+        return { status: 401 as const, account: updated };
+    }
+
+    const updated = await recordAdminLoginSuccess(account.id);
+    return { status: 200 as const, account: updated ?? account };
 }
 
 export function registerAuthRoutes(app: { post: Function; get: Function }) {
     app.post('/api/auth/login', async (req: Request, res: Response) => {
         try {
             const config = getAdminAuthConfig();
+            const { username, password } = req.body || {};
+            if (typeof username !== 'string' || typeof password !== 'string') {
+                return res.status(401).json({ error: 'Invalid credentials' });
+            }
+
+            const databaseAuthAvailable = await adminUserStoreAvailable();
+            if (databaseAuthAvailable) {
+                await ensureLegacyAdminBootstrap(config.username, config.passwordHash);
+                const login = await loginWithDatabase(username.trim(), password);
+                if (login.status === 429) {
+                    return res.status(429).json({
+                        error: 'Too many failed login attempts',
+                        lockedUntil: login.lockoutEnd ?? null
+                    });
+                }
+                if (login.status !== 200 || !login.account) {
+                    return res.status(401).json({ error: 'Invalid credentials' });
+                }
+
+                const token = createAdminJwt({
+                    username: login.account.username,
+                    userId: login.account.id,
+                    tokenVersion: login.account.tokenVersion,
+                    secret: config.jwtSecret
+                });
+                setAdminCookie(res, config, token);
+                return res.json({
+                    authenticated: true,
+                    role: 'admin',
+                    username: login.account.username,
+                    mustChangePassword: login.account.mustChangePassword,
+                    authMode: 'database'
+                });
+            }
+
             if (!config.passwordHash) {
                 return res.status(503).json({ error: 'Admin login is not configured' });
             }
 
-            const { username, password } = req.body || {};
-            const validUsername = typeof username === 'string' && username === config.username;
-            const validPassword = typeof password === 'string' && await verifyPassword(password, config.passwordHash);
-
+            const validUsername = username.trim() === config.username;
+            const validPassword = await verifyPassword(password, config.passwordHash);
             if (!validUsername || !validPassword) {
                 return res.status(401).json({ error: 'Invalid credentials' });
             }
 
-            const token = createAdminJwt({
+            const token = createAdminJwt({ username: config.username, secret: config.jwtSecret });
+            setAdminCookie(res, config, token);
+            return res.json({
+                authenticated: true,
+                role: 'admin',
                 username: config.username,
-                secret: config.jwtSecret
+                mustChangePassword: false,
+                authMode: 'legacy'
             });
-
-            res.cookie(config.cookieName, token, buildAdminCookieOptions(config.nodeEnv));
-            return res.json({ authenticated: true, role: 'admin' });
         } catch (err: any) {
             console.error('Admin login error:', err.message || err);
-            return res.status(500).json({ error: 'Login failed' });
+            return res.status(503).json({ error: 'Login service unavailable' });
         }
     });
 
@@ -234,11 +372,60 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
         return res.json({ authenticated: false });
     });
 
-    app.get('/api/auth/me', (req: Request, res: Response) => {
-        const config = getAdminAuthConfig();
-        const token = getCookieValue(req, config.cookieName);
-        const payload = verifyAdminJwt(token, config.jwtSecret);
-        if (!payload) return res.status(401).json({ authenticated: false });
-        return res.json({ authenticated: true, role: 'admin' });
+    app.get('/api/auth/me', async (req: Request, res: Response) => {
+        try {
+            const session = await resolveAdminSession(req);
+            if (!session) return res.status(401).json({ authenticated: false });
+            return res.json(publicSessionPayload(session));
+        } catch (error) {
+            console.error('Admin session lookup error:', error);
+            return res.status(503).json({ error: 'Admin authentication service unavailable' });
+        }
+    });
+
+    app.post('/api/auth/change-password', requireAdmin, async (req: Request, res: Response) => {
+        try {
+            const sessionMode = (req as any).adminAuthMode;
+            const account = (req as any).adminAccount as AdminUserRecord | null;
+            if (sessionMode !== 'database' || !account) {
+                return res.status(409).json({ error: 'Database-backed admin account is required to change password' });
+            }
+
+            const { currentPassword, newPassword } = req.body || {};
+            if (typeof currentPassword !== 'string') {
+                return res.status(400).json({ error: 'Current password is required' });
+            }
+            const passwordError = validateNewAdminPassword(newPassword, account.username);
+            if (passwordError) return res.status(400).json({ error: passwordError });
+            if (!await verifyPassword(currentPassword, account.passwordHash)) {
+                return res.status(401).json({ error: 'Current password is incorrect' });
+            }
+            if (await verifyPassword(newPassword, account.passwordHash)) {
+                return res.status(400).json({ error: 'New password must be different from the current password' });
+            }
+
+            const updated = await changeAdminPassword(account.id, createScryptPasswordHash(newPassword));
+            if (!updated) return res.status(404).json({ error: 'Admin account no longer exists' });
+
+            const config = getAdminAuthConfig();
+            const token = createAdminJwt({
+                username: updated.username,
+                userId: updated.id,
+                tokenVersion: updated.tokenVersion,
+                secret: config.jwtSecret
+            });
+            setAdminCookie(res, config, token);
+            return res.json({
+                changed: true,
+                authenticated: true,
+                username: updated.username,
+                role: 'admin',
+                mustChangePassword: false,
+                authMode: 'database'
+            });
+        } catch (error) {
+            console.error('Admin password change error:', error);
+            return res.status(503).json({ error: 'Password change service unavailable' });
+        }
     });
 }

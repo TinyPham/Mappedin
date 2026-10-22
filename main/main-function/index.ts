@@ -3,7 +3,7 @@ import { markerCoordinatesForFloor } from '../../src/map/aviationMarkerPolicy.js
 import { prepareAccessRoadVisuals, installAccessRoadMarkings } from '../../src/map/accessRoadVisuals.mjs';
 import { prepareRoofAppearance, installRoofAppearance } from '../../src/map/roofAppearance.mjs';
 import { createAirportMarkerController } from '../../src/map/airportMarkerController.js';
-import { isAdminPortalPath } from '../../src/config/viteRootEntry.mjs';
+import { isAdminMapPath } from '../../src/config/viteRootEntry.mjs';
 import {
   SELF_BAG_DROP_AREA_COLOR,
   isSelfBagDropLocation,
@@ -49,7 +49,7 @@ import {
   buildFlightWayfindingPlan,
   shouldRenderFlightNavigationActions
 } from "../../src/navigation/flightNavigationActions.js";
-import { buildMapUrl } from "../../src/kiosk/kioskMode.js";
+import { buildKioskLaunchUrl, buildMapUrl } from "../../src/kiosk/kioskMode.js";
 import {
   escapeHtmlAttribute,
   getEffectiveWayfindingOrigin,
@@ -264,9 +264,11 @@ function shouldKeepAggregatedNavigationInstruction(
   return structuralActionTypes.includes(actionType) || shouldRenderInstruction(instruction);
 }
 
+const isAdminMapRoute = isAdminMapPath(window.location.pathname);
+
 const isAdminLoginRequested = (() => {
   try {
-    return isAdminPortalPath(window.location.pathname) ||
+    return isAdminMapRoute ||
       new URLSearchParams(window.location.search).get('admin') === 'true';
   } catch {
     return false;
@@ -316,6 +318,10 @@ function setAdminAuthenticated(authenticated: boolean) {
     startAdminPolling();
   } else {
     stopAdminPolling();
+    if (isAdminMapRoute) {
+      const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.location.replace(`/admin?next=${encodeURIComponent(next)}`);
+    }
   }
 }
 
@@ -6813,6 +6819,13 @@ async function init() {
   // ============================================
   const syncURL = (forceReplace = false) => {
     try {
+      if (kioskRuntime.isKioskMode && kioskRuntime.kioskId) {
+        const kioskURL = buildKioskLaunchUrl(kioskRuntime.kioskId);
+        if (window.location.pathname + window.location.search !== kioskURL) {
+          window.history.replaceState({ path: kioskURL }, '', kioskURL);
+        }
+        return;
+      }
       const lang = (TranslationManager.currentLang || 'vn').toLowerCase();
       const floorId = mapView.currentFloor?.id;
       const getLocationId = (obj: any) => obj?.mappedinId || obj?.id || "";
@@ -6821,7 +6834,7 @@ async function init() {
         : getLocationId(selectedSpace);
       const departureId = getLocationId(wayfindingOrigin);
       const fullURL = buildMapUrl(window.location.search, {
-        adminPortal: isAdminPortalPath(window.location.pathname),
+        adminMap: isAdminMapRoute,
         lang,
         mapId: MAP_ID,
         hasDirections: Boolean(wayfindingDirections) &&

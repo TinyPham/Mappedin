@@ -54,6 +54,18 @@ export function normalizeKioskId(value) {
 }
 
 export function parseKioskModeFromUrl(url) {
+  if (url instanceof URL || (typeof url === 'string' && !url.startsWith('?') && (url.startsWith('/') || /^[A-Za-z][A-Za-z\d+.-]*:/.test(url)))) {
+    const pathname = new URL(url, 'https://kiosk.local').pathname;
+    const match = pathname.match(/^\/kiosk\/([^/]+)\/?$/i);
+    if (match) {
+      let rawId = match[1];
+      try { rawId = decodeURIComponent(rawId); } catch { /* invalid encoding is rejected below */ }
+      const kioskId = normalizeKioskId(rawId);
+      return kioskId
+        ? { status: 'valid', isKioskMode: true, kioskId, error: null }
+        : { status: 'invalid', isKioskMode: true, kioskId: null, error: 'invalid_kiosk_id' };
+    }
+  }
   const params = getSearchParams(url);
   if (params.get('mode') !== 'kiosk') {
     return { status: 'website', isKioskMode: false, kioskId: null, error: null };
@@ -70,6 +82,12 @@ export function parseKioskModeFromUrl(url) {
   }
 
   return { status: 'valid', isKioskMode: true, kioskId, error: null };
+}
+
+export function buildKioskLaunchUrl(value) {
+  const kioskId = normalizeKioskId(value);
+  if (!kioskId) throw new Error('Invalid kiosk ID');
+  return `/kiosk/${encodeURIComponent(kioskId)}`;
 }
 
 export function isKioskConfigValid(config) {
@@ -159,8 +177,8 @@ export function buildMapUrl(currentUrlOrSearch, state) {
   if (state.locationId) params.set('location', state.locationId);
   if (state.departureId) params.set('departure', state.departureId);
 
-  let path = state.adminPortal ? '/admin' : `/${state.lang}/${state.mapId}`;
-  if (state.hasDirections && !state.adminPortal) path += '/directions';
+  let path = state.adminMap ? '/admin/map' : `/${state.lang}/${state.mapId}`;
+  if (state.hasDirections && !state.adminMap) path += '/directions';
 
   const queryString = params.toString();
   return path + (queryString ? `?${queryString}` : '');

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
+  buildKioskLaunchUrl,
   buildMapUrl,
   copyStickyUrlParams,
   isKioskConfigValid,
@@ -24,6 +25,17 @@ const mappedinConfig = {
   defaultZoom: null,
   isActive: true
 };
+
+test('portal kiosk launch paths resolve to the same runtime ID as legacy URLs', () => {
+  const path = buildKioskLaunchUrl(' lt-dep-001 ');
+  assert.equal(path, '/kiosk/LT-DEP-001');
+  assert.deepEqual(parseKioskModeFromUrl(path), parseKioskModeFromUrl('?mode=kiosk&kioskId=LT-DEP-001'));
+  assert.equal(parseKioskModeFromUrl(`https://map.example${path}/?floor=3`).kioskId, 'LT-DEP-001');
+  for (const path of ['/kiosk/A%2FB', '/kiosk/%ZZ', `/kiosk/${'A'.repeat(101)}`]) {
+    assert.equal(parseKioskModeFromUrl(path).error, 'invalid_kiosk_id');
+  }
+  assert.throws(() => buildKioskLaunchUrl('bad/id'), /Invalid kiosk ID/);
+});
 
 const coordinateConfig = {
   kioskId: 'LT-KIOSK-02',
@@ -137,12 +149,12 @@ test('copyStickyUrlParams does not overwrite values already set on target', () =
   assert.equal(target.get('floor'), 'f_target');
 });
 
-test('admin portal retains /admin through floor and location URL updates', () => {
+test('map editor retains /admin/map through floor and location URL updates', () => {
   const url = buildMapUrl('?lang=vn', {
-    lang: 'en', mapId: 'map-1', adminPortal: true, hasDirections: true,
+    lang: 'en', mapId: 'map-1', adminMap: true, hasDirections: true,
     floorId: 'floor-3', locationId: 'counter-a1'
   });
-  assert.equal(url, '/admin?lang=en&floor=floor-3&location=counter-a1');
+  assert.equal(url, '/admin/map?lang=en&floor=floor-3&location=counter-a1');
 });
 
 test('buildMapUrl uses current app language for both path and query', () => {

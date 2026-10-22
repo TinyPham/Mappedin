@@ -817,21 +817,21 @@ app.post('/api/admin/locations', requireAdmin, async (req, res) => {
 
 // CATCH-ALL ROUTE: Hỗ trợ SPA (Sửa lỗi 404 khi truy cập /vn/...)
 // Chặn cuối cùng để nếu không khớp API hay file tĩnh thì mới trả về index.html
-app.get('*', (req, res) => {
-    const indexCandidates = [
-        path.join(FRONTEND_DIST, 'main', 'html', 'index.html'),
-        path.join(FRONTEND_DIST, 'index.html'),
-        path.join(ROOT_DIR, 'main', 'html', 'index.html'),
-        path.join(ROOT_DIR, 'index.html')
+function sendFrontendEntry(res: express.Response, fileName: 'index.html' | 'admin.html') {
+    const candidates = [
+        path.join(FRONTEND_DIST, 'main', 'html', fileName),
+        path.join(FRONTEND_DIST, fileName),
+        path.join(ROOT_DIR, 'main', 'html', fileName),
+        path.join(ROOT_DIR, fileName)
     ];
-    const indexPath = indexCandidates.find(candidate => fs.existsSync(candidate));
+    const entryPath = candidates.find(candidate => fs.existsSync(candidate));
+    if (entryPath) return res.sendFile(entryPath);
+    return res.status(404).send('Not Found');
+}
 
-    if (indexPath) {
-        res.sendFile(indexPath);
-    } else {
-        res.status(404).send('Not Found');
-    }
-});
+app.get('/admin/map', (_req, res) => sendFrontendEntry(res, 'index.html'));
+app.get(['/admin', '/admin/*'], (_req, res) => sendFrontendEntry(res, 'admin.html'));
+app.get('*', (_req, res) => sendFrontendEntry(res, 'index.html'));
 
 // =============================================
 // START SERVER

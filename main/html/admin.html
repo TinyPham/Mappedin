@@ -2,172 +2,393 @@
 <html lang="vi">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mappedin CMS Admin</title>
-    <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body {
-            background-color: #f8f9fa;
-        }
-
-        .location-row {
-            cursor: pointer;
-        }
-
-        .location-row:hover {
-            background-color: #e9ecef;
-        }
-
-        .lang-tab-content {
-            padding: 20px;
-            border: 1px solid #dee2e6;
-            border-top: none;
-            background: white;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>LTIA Map Admin</title>
+  <link rel="stylesheet" href="/main/css/admin.css">
 </head>
 
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="#">Mappedin Admin</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
+  <main id="admin-login-view" class="login-shell">
+    <section class="login-card" aria-labelledby="admin-login-title">
+      <img class="login-brand-logo" src="/LTIA-logo.png" alt="Cảng Hàng không Quốc tế Long Thành - Long Thanh International Airport">
+      <h1 id="admin-login-title">Map Administration</h1>
+      <p class="login-copy">Đăng nhập để quản trị kiosk, nội dung bản đồ và tài khoản vận hành.</p>
+
+      <form id="admin-login-form" class="stack-form">
+        <label>
+          <span>Tên đăng nhập</span>
+          <input id="admin-login-username" name="username" autocomplete="username" required>
+        </label>
+        <label>
+          <span>Mật khẩu</span>
+          <div class="password-field">
+            <input id="admin-login-password" name="password" type="password" autocomplete="current-password" required>
+            <button class="ghost-icon password-toggle" id="admin-login-password-toggle" type="button" aria-label="Hiện mật khẩu" aria-pressed="false">
+              <svg data-password-icon="show" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path>
+                <circle cx="12" cy="12" r="2.75"></circle>
+              </svg>
+              <svg data-password-icon="hide" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                <path d="M3 3l18 18"></path>
+                <path d="M10.6 6.15A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a15.5 15.5 0 0 1-2.05 2.65"></path>
+                <path d="M6.1 6.1C3.8 7.75 2.5 12 2.5 12s3.5 6 9.5 6a9.8 9.8 0 0 0 3.05-.48"></path>
+                <path d="M9.95 9.95a2.9 2.9 0 0 0 4.1 4.1"></path>
+              </svg>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="/">Back to Map</a>
-                    </li>
-                </ul>
+          </div>
+        </label>
+        <p id="admin-login-error" class="form-message error" role="alert"></p>
+        <button id="admin-login-submit" class="primary-button" type="submit">Đăng nhập</button>
+      </form>
+      <a class="back-link" href="/">
+        <span class="back-link-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M19 12H5"></path>
+            <path d="m10 17-5-5 5-5"></path>
+          </svg>
+        </span>
+        <span>Trở về bản đồ</span>
+      </a>
+    </section>
+  </main>
+
+  <div id="admin-portal-view" class="portal-shell" hidden>
+    <aside class="portal-sidebar">
+      <div class="portal-brand">
+        <div class="brand-mark small">LT</div>
+        <div>
+          <strong>LTIA Map Admin</strong>
+          <span>Operations Portal</span>
+        </div>
+      </div>
+
+      <nav class="portal-nav" aria-label="Điều hướng quản trị">
+        <button type="button" class="nav-item active" data-admin-section="dashboard">Tổng quan</button>
+        <button type="button" class="nav-item" data-admin-section="kiosks">Kiosk</button>
+        <button type="button" class="nav-item" data-admin-section="locations">Khu vực & POI</button>
+        <button type="button" class="nav-item" data-admin-section="models">Model 3D</button>
+        <button type="button" class="nav-item" data-admin-section="account">Tài khoản</button>
+      </nav>
+
+      <div class="sidebar-actions">
+        <a class="secondary-link" href="/admin/map">Mở trình biên tập bản đồ</a>
+        <button id="admin-logout" type="button" class="danger-link">Đăng xuất</button>
+      </div>
+    </aside>
+
+    <section class="portal-content">
+      <header class="portal-header">
+        <div>
+          <p class="eyebrow">Administration</p>
+          <h1 id="portal-page-title">Tổng quan</h1>
+        </div>
+        <div class="session-chip">
+          <span id="admin-current-user">—</span>
+          <small id="admin-auth-mode">—</small>
+        </div>
+      </header>
+
+      <div id="portal-global-message" class="banner" hidden></div>
+
+      <section class="admin-section active" id="section-dashboard" data-section-panel="dashboard">
+        <div class="metric-grid">
+          <article class="metric-card">
+            <span>Kiosk đã cấu hình</span>
+            <strong id="dashboard-kiosk-count">—</strong>
+          </article>
+          <article class="metric-card">
+            <span>Khu vực / POI</span>
+            <strong id="dashboard-location-count">—</strong>
+          </article>
+          <article class="metric-card">
+            <span>Model 3D</span>
+            <strong id="dashboard-model-count">—</strong>
+          </article>
+        </div>
+
+        <div class="panel-grid two-columns">
+          <article class="panel-card">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Kiosk runtime</p>
+                <h2>URL triển khai vật lý</h2>
+              </div>
             </div>
-        </div>
-    </nav>
+            <p>Mỗi kiosk dùng một URL ổn định dạng <code>/kiosk/LT-DEP-001</code>. Tầng, vị trí gốc, heading và zoom được tải từ database.</p>
+            <button type="button" class="secondary-button" data-admin-section="kiosks">Quản lý kiosk</button>
+          </article>
 
-    <div class="container mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>Location Management</h2>
-            <button class="btn btn-primary" onclick="openModal()">+ Add New Location</button>
-        </div>
-
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <div class="row mb-3">
-                    <div class="col-md-4">
-                        <input type="text" id="searchInput" class="form-control" placeholder="Search locations...">
-                    </div>
-                    <div class="col-md-3">
-                        <select id="categoryFilter" class="form-select">
-                            <option value="">All Categories</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Logo</th>
-                                <th>Mappedin ID</th>
-                                <th>Categories</th>
-                                <th>Default Name (Display)</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="locationTableBody">
-                            <!-- Rows loaded via JS -->
-                        </tbody>
-                    </table>
-                </div>
+          <article class="panel-card">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Map editor</p>
+                <h2>Chỉnh sửa trực tiếp trên bản đồ</h2>
+              </div>
             </div>
+            <p>Dùng trình biên tập bản đồ khi cần chọn tọa độ trực quan, đặt model 3D hoặc chỉnh màu khu vực.</p>
+            <a class="primary-link" href="/admin/map">Mở Map Editor</a>
+          </article>
         </div>
-    </div>
+      </section>
 
-    <!-- Edit Modal -->
-    <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="modalTitle">Edit Location</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <form id="editForm">
-                        <div class="row">
-                            <!-- Master Data Column -->
-                            <div class="col-md-4 border-end">
-                                <h6 class="text-muted mb-3">Master Data (All Languages)</h6>
+      <section class="admin-section" id="section-kiosks" data-section-panel="kiosks">
+        <div class="section-toolbar">
+          <div>
+            <p class="eyebrow">Device management</p>
+            <h2>Quản lý kiosk</h2>
+          </div>
+          <button id="kiosk-new" type="button" class="primary-button compact">+ Kiosk mới</button>
+        </div>
 
-                                <div class="mb-3">
-                                    <label class="form-label">Mappedin ID *</label>
-                                    <input type="text" class="form-control" id="mappedinId" required>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Category</label>
-                                    <select class="form-select" id="categoryId">
-                                        <!-- Loaded dynamically -->
-                                    </select>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Slug Key</label>
-                                    <input type="text" class="form-control" id="slugKey">
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Logo URL</label>
-                                    <input type="text" class="form-control" id="logoUrl">
-                                    <img id="logoPreview" src="" class="mt-2" style="max-height: 50px; display: none;">
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Cover Image URL</label>
-                                    <input type="text" class="form-control" id="coverImageUrl">
-                                    <img id="coverPreview" src="" class="mt-2"
-                                        style="max-height: 100px; display: none;">
-                                </div>
-
-                                <h6 class="text-muted mt-4">Contact Info</h6>
-                                <div class="mb-3">
-                                    <label class="form-label">Phone</label>
-                                    <input type="text" class="form-control" id="phoneNumber">
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Website</label>
-                                    <input type="text" class="form-control" id="websiteLink">
-                                </div>
-                            </div>
-
-                            <!-- Translation Column -->
-                            <div class="col-md-8">
-                                <h6 class="text-muted mb-3">Translations</h6>
-
-                                <ul class="nav nav-tabs" id="langTabs" role="tablist">
-                                    <!-- Tabs generated dynamically: vi, en, zh... -->
-                                </ul>
-
-                                <div class="tab-content" id="langTabContent">
-                                    <!-- Content generated dynamically -->
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-primary" id="btnSave">Save Changes</button>
-                </div>
+        <div class="workspace-grid">
+          <article class="panel-card list-pane">
+            <div class="list-toolbar">
+              <input id="kiosk-search" type="search" placeholder="Tìm mã hoặc tên kiosk">
+              <button id="kiosk-refresh" class="secondary-button compact" type="button">Tải lại</button>
             </div>
-        </div>
-    </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kiosk</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="kiosk-admin-list"></tbody>
+              </table>
+            </div>
+            <p id="kiosk-list-empty" class="empty-state" hidden>Chưa có kiosk phù hợp.</p>
+          </article>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Admin Logic -->
-    <script type="module" src="../main-function/admin.ts"></script>
+          <article class="panel-card form-pane">
+            <form id="kiosk-admin-form" class="stack-form">
+              <div class="form-title-row">
+                <div>
+                  <p class="eyebrow">Configuration</p>
+                  <h3 id="kiosk-form-title">Kiosk mới</h3>
+                </div>
+                <span id="kiosk-launch-url" class="mono-chip"></span>
+              </div>
+
+              <div class="form-grid two">
+                <label>
+                  <span>Mã kiosk</span>
+                  <input id="kiosk-id" maxlength="100" required>
+                </label>
+                <label>
+                  <span>Tên hiển thị</span>
+                  <input id="kiosk-display-name" maxlength="200" required>
+                </label>
+              </div>
+
+              <label>
+                <span>Mô tả</span>
+                <textarea id="kiosk-description" rows="2" maxlength="500"></textarea>
+              </label>
+
+              <div class="form-grid two">
+                <label>
+                  <span>Kiểu vị trí gốc</span>
+                  <select id="kiosk-origin-type">
+                    <option value="mappedinObject">Mappedin object</option>
+                    <option value="coordinate">Tọa độ</option>
+                  </select>
+                </label>
+                <label class="toggle-line">
+                  <input id="kiosk-is-active" type="checkbox" checked>
+                  <span>Kiosk đang hoạt động</span>
+                </label>
+              </div>
+
+              <div id="kiosk-origin-object-fields">
+                <label>
+                  <span>Mappedin Object ID</span>
+                  <input id="kiosk-origin-mappedin-id">
+                </label>
+              </div>
+
+              <div id="kiosk-origin-coordinate-fields" hidden>
+                <div class="form-grid three">
+                  <label>
+                    <span>Floor ID</span>
+                    <input id="kiosk-floor-id">
+                  </label>
+                  <label>
+                    <span>Latitude</span>
+                    <input id="kiosk-latitude" type="number" step="any">
+                  </label>
+                  <label>
+                    <span>Longitude</span>
+                    <input id="kiosk-longitude" type="number" step="any">
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-grid two">
+                <label>
+                  <span>Heading (0–359.999)</span>
+                  <input id="kiosk-heading" type="number" min="0" max="359.9999" step="0.0001">
+                </label>
+                <label>
+                  <span>Zoom mặc định (1–30)</span>
+                  <input id="kiosk-default-zoom" type="number" min="1" max="30" step="0.1">
+                </label>
+              </div>
+
+              <p id="kiosk-form-message" class="form-message" role="status"></p>
+              <div class="form-actions">
+                <button id="kiosk-save" class="primary-button" type="submit">Lưu cấu hình</button>
+                <a id="kiosk-open-link" class="secondary-link" href="#" target="_blank" rel="noopener">Mở URL kiosk</a>
+              </div>
+            </form>
+          </article>
+        </div>
+      </section>
+
+      <section class="admin-section" id="section-locations" data-section-panel="locations">
+        <div class="section-toolbar">
+          <div>
+            <p class="eyebrow">Map content</p>
+            <h2>Khu vực & POI</h2>
+          </div>
+          <button id="location-new" type="button" class="primary-button compact">+ Thêm khu vực</button>
+        </div>
+        <article class="panel-card">
+          <div class="list-toolbar">
+            <input type="search" id="searchInput" placeholder="Tìm theo tên hoặc Mappedin ID">
+            <select id="categoryFilter">
+              <option value="">Tất cả danh mục</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mappedin ID</th>
+                  <th>Danh mục</th>
+                  <th>Tên hiển thị</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="locationTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="admin-section" id="section-models" data-section-panel="models">
+        <div class="section-toolbar">
+          <div>
+            <p class="eyebrow">3D assets</p>
+            <h2>Model 3D</h2>
+          </div>
+          <a class="primary-link" href="/admin/map">Thêm / đặt model trên bản đồ</a>
+        </div>
+        <article class="panel-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>UUID</th>
+                  <th>Tên</th>
+                  <th>Floor</th>
+                  <th>Model URL</th>
+                </tr>
+              </thead>
+              <tbody id="model-admin-list"></tbody>
+            </table>
+          </div>
+          <p id="model-list-empty" class="empty-state" hidden>Chưa có model 3D.</p>
+        </article>
+      </section>
+
+      <section class="admin-section" id="section-account" data-section-panel="account">
+        <div class="section-toolbar">
+          <div>
+            <p class="eyebrow">Security</p>
+            <h2>Tài khoản quản trị</h2>
+          </div>
+        </div>
+        <div class="panel-grid two-columns">
+          <article class="panel-card">
+            <h3>Phiên hiện tại</h3>
+            <dl class="definition-list">
+              <div><dt>Username</dt><dd id="account-username">—</dd></div>
+              <div><dt>Role</dt><dd>admin</dd></div>
+              <div><dt>Nguồn tài khoản</dt><dd id="account-auth-mode">—</dd></div>
+            </dl>
+          </article>
+
+          <article class="panel-card">
+            <h3>Đổi mật khẩu</h3>
+            <form id="change-password-form" class="stack-form">
+              <label>
+                <span>Mật khẩu hiện tại</span>
+                <input id="current-password" type="password" autocomplete="current-password" required>
+              </label>
+              <label>
+                <span>Mật khẩu mới</span>
+                <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+              </label>
+              <label>
+                <span>Nhập lại mật khẩu mới</span>
+                <input id="confirm-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+              </label>
+              <p class="field-help">Tối thiểu 12 ký tự và không chứa username.</p>
+              <p id="change-password-message" class="form-message" role="status"></p>
+              <button class="primary-button" type="submit">Đổi mật khẩu</button>
+            </form>
+          </article>
+        </div>
+      </section>
+    </section>
+  </div>
+
+  <dialog id="location-dialog" class="admin-dialog">
+    <form id="location-form" method="dialog" class="dialog-card">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">Map content</p>
+          <h2 id="location-dialog-title">Chỉnh sửa khu vực</h2>
+        </div>
+        <button id="location-dialog-close" class="ghost-icon" type="button">Đóng</button>
+      </div>
+
+      <div class="form-grid two">
+        <label>
+          <span>Mappedin ID</span>
+          <input id="mappedinId" required>
+        </label>
+        <label>
+          <span>Danh mục</span>
+          <select id="categoryId"></select>
+        </label>
+      </div>
+      <div class="form-grid two">
+        <label><span>Slug</span><input id="slugKey"></label>
+        <label><span>Số điện thoại</span><input id="phoneNumber"></label>
+      </div>
+      <label><span>Website</span><input id="websiteLink"></label>
+      <div class="form-grid two">
+        <label><span>Logo URL</span><input id="logoUrl"></label>
+        <label><span>Cover Image URL</span><input id="coverImageUrl"></label>
+      </div>
+
+      <div class="translation-box">
+        <div class="translation-tabs" id="langTabs"></div>
+        <div id="langTabContent"></div>
+      </div>
+
+      <p id="location-form-message" class="form-message" role="status"></p>
+      <div class="form-actions end">
+        <button id="btnSave" class="primary-button" type="button">Lưu thay đổi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/main/main-function/admin.ts"></script>
 </body>
 
 </html>
