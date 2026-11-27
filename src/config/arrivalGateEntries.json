@@ -1,0 +1,14 @@
+{
+  "arrivalFloorId": "m_41a38d6d0411d397",
+  "departureFloorId": "m_d4b5674c0b15e099",
+  "entries": {
+    "e_ad2a2377ee6d8fcc": {
+      "gateNo": 36,
+      "latitude": 10.775302402423856,
+      "longitude": 107.04216843034624,
+      "floorId": "m_41a38d6d0411d397",
+      "source": "user-confirmed-mappedin-pin-2026-11-05",
+      "sourceUrl": "https://app.mappedin.com/map/693687f4f176dd000ba13a3b/directions?floor=m_41a38d6d0411d397&location=o_332e39d70a910a9e&departure=10.775302402423856%2C107.04216843034624%2Cm_41a38d6d0411d397"
+    }
+  }
+}

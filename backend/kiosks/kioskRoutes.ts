@@ -26,6 +26,7 @@ type KioskRouteApp = {
 type RegisterKioskRoutesDependencies = {
     requireAdmin: RequestHandler;
     repository?: KioskRepository;
+    publicConfigRequiresAdmin?: boolean;
 };
 
 const defaultRepository: KioskRepository = {
@@ -67,7 +68,7 @@ function sendKioskError(res: Response, error: unknown, operation: string) {
 export function registerKioskRoutes(app: KioskRouteApp, dependencies: RegisterKioskRoutesDependencies) {
     const repository = dependencies.repository ?? defaultRepository;
 
-    app.get('/api/kiosks/:kioskId/config', async (req, res) => {
+    app.get('/api/kiosks/:kioskId/config', ...(dependencies.publicConfigRequiresAdmin ? [dependencies.requireAdmin] : []), async (req, res) => {
         try {
             const kioskId = normalizeKioskId(req.params.kioskId);
             const config = await repository.getKioskConfig(kioskId);

@@ -1,3 +1,5 @@
+import { resolvePortalRoute } from '../admin/portalRoutes.js';
+
 export const MAIN_HTML_PATH = '/main/html/index.html';
 export const ADMIN_HTML_PATH = '/main/html/admin.html';
 const MAP_ROUTE_PATTERN = /^\/(?:vn|en|zh|ja|ko)\/[^/]+(?:\/directions)?\/?$/i;
@@ -8,7 +10,7 @@ export function isAdminMapPath(pathname) {
 }
 
 export function isAdminPortalPath(pathname) {
-  return typeof pathname === 'string' && /^\/admin(?:\/(?:kiosks|locations|models|account))?\/?$/i.test(pathname);
+  return resolvePortalRoute(pathname)?.kind === 'portal';
 }
 
 export function rewriteRootRequestUrl(requestUrl) {

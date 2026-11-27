@@ -1,3 +1,4 @@
+import {registerAcisFlightRoutes} from './flights/acisFlightRoutes';
 // =============================================
 // Backend API for 3D Models - Node.js + Express + SQL Server
 // =============================================
@@ -28,14 +29,26 @@ import { syncMappedinAreas } from './areaSyncRepository';
 import { syncAvailableModel } from './availableModelSyncRepository';
 import { assignSubCategoryAreas } from './categoryAssignmentRepository';
 import { syncCategoryDirectory } from './categorySyncRepository';
-import { buildAreaInformationPayloadFromAdminLocation } from './adminLocationRepository';
-import { upsertAreaInformation } from './areaInfoRepository';
+import { getAdminLocation, patchAdminLocation, LocationError } from './locations/locationRepository';
+import { getPublishedPlace, resolveLegacyMappedin, listPublishedFloors, PlaceReadError } from './places/placeRepository';
+import { registerPlaceInventoryRoutes } from './places/placeRoutes';
+import { registerPlaceContentRoutes } from './places/placeContentRoutes';
+import { registerPlaceProfileReportRoutes } from './places/placeProfileReport';
+import { registerPlaceProfileRegistryRoutes } from './places/placeProfileRegistryRoutes';
+import { registerPlaceContentWorkflowRoutes } from './places/placeContentWorkflow';
+import { registerPlaceImpactRoutes } from './mapping/placeImpact';
+import { registerFloorPlanningRoutes } from './floors/floorPlanningRoutes';
+import { registerReleaseRoutes, startReleaseOutbox } from './releases/releaseRoutes';
+import { registerProviderProbePlanRoutes } from './providers/providerProbeRoutes';
 import { parseOverviewFloorSyncPayload } from './overviewFloorSync';
 import {
     getFlightNavigationTargets,
     getFlights
 } from './flights/flightRepository';
 import { getInitialData } from './initDataRepository';
+import {getFlightPath} from './flights/flightPathProvider';
+import {getPublishedFlightPath} from './flights/publishedFlightPath';
+import {flightPathConfig} from './config/flightPathConfig';
 import {
     deleteModel,
     getAllModels,
@@ -46,9 +59,11 @@ import {
     upsertModels
 } from './modelRepository';
 import { registerAuthRoutes, requireAdmin } from './auth';
+import { createModelEditorCommitHandler, ModelEditorError } from './modelEditorRepository';
 import { buildUniqueUploadName, parseImageDataUrl } from './uploads';
 import { registerKioskRoutes } from './kiosks/kioskRoutes';
 import { registerAirportOperationsRoutes } from './airportOperations/operationsRoutes';
+import { registerTomtomTileRoutes } from './maps/tomtomTiles';
 
 const app = express();
 
@@ -63,6 +78,7 @@ if (fs.existsSync(appSettingsPath)) {
 }
 
 const PORT = process.env.PORT || appSettings.AppSettings?.Port || 3002;
+const HOST = process.env.HOST || '0.0.0.0';
 
 // Determine root and dist directories
 const ROOT_DIR = __filename.endsWith('.js')
@@ -105,6 +121,7 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 registerAuthRoutes(app);
 registerKioskRoutes(app, { requireAdmin });
 registerAirportOperationsRoutes(app);
+registerTomtomTileRoutes(app);
 
 
 
@@ -177,19 +194,8 @@ app.post('/api/translate', async (req, res) => {
 
 // POST: Update Area Information
 app.post('/api/update-area-info', requireAdmin, async (req, res) => {
-    try {
-        if (!req.body?.id) return res.status(400).json({ error: 'Missing ID' });
-
-        const db = await getDbConnection();
-        if (!db) return res.status(503).json({ error: 'Database connection currently unavailable' });
-
-        await upsertAreaInformation(db, sql, req.body);
-
-        res.json({ success: true });
-    } catch (err: any) {
-        console.error('Update error:', err);
-        res.status(500).json({ error: 'Internal server error' });
-    }
+    // Prevent legacy full-object writes from erasing fields that the form did not load.
+    res.status(428).json({ code: 'REVISION_REQUIRED', error: 'Use GET and PATCH /api/admin/locations/:mappedinId with expectedRevision.' });
 });
 
 app.post('/api/area-colors', requireAdmin, async (req, res) => {
@@ -262,6 +268,8 @@ app.post('/api/models/sync-overview-floor', requireAdmin, async (req, res) => {
     }
 });
 
+registerAcisFlightRoutes(app);
+
 app.get('/api/flights', async (req, res) => {
     const startedAt = Date.now();
 
@@ -296,6 +304,26 @@ app.get('/api/flights', async (req, res) => {
             code: 'FLIGHT_DATA_UNAVAILABLE',
             error: 'Flight data is currently unavailable'
         });
+    }
+});
+
+app.get('/api/flights/:id/path', async (req,res) => {
+    res.setHeader('Cache-Control','no-store');
+    const flightId=Number(req.params.id);
+    if(!Number.isSafeInteger(flightId)||flightId<=0)return res.status(400).json({error:'Invalid flight id'});
+    try {
+        const {flight}=await getFlightNavigationTargets(flightId);
+        if(!flight)return res.status(404).json({error:'Flight not found'});
+        if(!flight.FlightNo||!flight.FlightDate)return res.json({flightId,path:{source:flightPathConfig.mode==='auto'?'flightradar24':flightPathConfig.mode,
+            geometryKind:flightPathConfig.mode==='published-network'?'published-reference':'observed-track',
+            status:'unavailable',segments:[],reason:'FLIGHT_IDENTITY_INCOMPLETE',provenance:{}}});
+        // Source selection, credentials and limits live in flightPathConfig.ts.
+        // The browser cannot override provider mode or receive the API token.
+        const path=await getFlightPath({...flight,FlightNo:flight.FlightNo,FlightDate:flight.FlightDate},
+            {publishedProvider:getPublishedFlightPath});
+        return res.json({flightId,path});
+    } catch {
+        return res.status(503).json({code:'FLIGHT_PATH_UNAVAILABLE',error:'Flight path data is currently unavailable'});
     }
 });
 
@@ -341,6 +369,8 @@ app.get('/api/models/:uuid', async (req, res) => {
     }
 });
 
+app.post('/api/model-editor/commit', requireAdmin, createModelEditorCommitHandler({ getDbConnection, sql }));
+
 // POST/PUT - Create or Update model
 app.post('/api/models', requireAdmin, async (req, res) => {
     try {
@@ -360,7 +390,7 @@ app.post('/api/models', requireAdmin, async (req, res) => {
 
 
         // Validation
-        if (!uuid || !url || !latitude || !longitude) {
+        if (!uuid || !url || latitude == null || longitude == null) {
             return res.status(400).json({
                 error: 'Missing required fields: uuid, url, latitude, longitude'
             });
@@ -375,6 +405,9 @@ app.post('/api/models', requireAdmin, async (req, res) => {
 
         res.json({ success: true, message: 'Model saved successfully' });
     } catch (err: any) {
+        if (err instanceof ModelEditorError) {
+            return res.status(err.status).json({ error: err.message, code: err.code, ...(err.uuid ? { uuid: err.uuid } : {}) });
+        }
         console.error('Error saving model:', err);
         res.status(500).json({ error: 'Internal server error' });
     }
@@ -392,6 +425,9 @@ app.delete('/api/models/:uuid', requireAdmin, async (req, res) => {
 
         res.json({ success: true, message: 'Model deleted successfully' });
     } catch (err: any) {
+        if (err instanceof ModelEditorError) {
+            return res.status(err.status).json({ error: err.message, code: err.code, ...(err.uuid ? { uuid: err.uuid } : {}) });
+        }
         console.error('Error deleting model:', err);
         res.status(500).json({ error: 'Internal server error' });
     }
@@ -416,6 +452,9 @@ app.post('/api/models/batch', requireAdmin, async (req, res) => {
             message: `Successfully saved ${models.length} models`
         });
     } catch (err: any) {
+        if (err instanceof ModelEditorError) {
+            return res.status(err.status).json({ error: err.message, code: err.code, ...(err.uuid ? { uuid: err.uuid } : {}) });
+        }
         console.error('Error batch saving models:', err);
         res.status(500).json({ error: 'Internal server error' });
     }
@@ -791,10 +830,11 @@ app.get('/api/init-data', async (req, res) => {
                 subcategories: [],
                 floors: [],
                 locations: {},
-                areaColors: {}
+                areaColors: {},
+                portalCapabilities: { legacyLocationWrites: false, versionedLocationWrites: false, stagingWorkflows: false }
             });
         }
-        res.json(await getInitialData(db));
+        res.json({ ...await getInitialData(db), portalCapabilities: { legacyLocationWrites: true, versionedLocationWrites: false, stagingWorkflows: false } });
 
     } catch (err: any) {
         console.error('Error fetching init data:', err);
@@ -802,17 +842,80 @@ app.get('/api/init-data', async (req, res) => {
     }
 });
 
-// ADMIN: CREATE/UPDATE LOCATION
-app.post('/api/admin/locations', requireAdmin, async (req, res) => {
+// ADMIN: Edit the same canonical source row selected by the map inventory.
+function adminLocationFailure(res: express.Response, error: unknown) {
+    if (error instanceof LocationError) return res.status(error.status).json({ code: error.code, error: error.message, details: error.details });
+    console.error('Admin location error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+}
+
+app.get('/api/admin/locations/:mappedinId', requireAdmin, async (req, res) => {
     try {
         const db = await getDbConnection();
         if (!db) return res.status(503).json({ error: 'Database connection currently unavailable' });
-        await upsertAreaInformation(db, sql, buildAreaInformationPayloadFromAdminLocation(req.body));
-        res.json({ success: true });
-    } catch (err: any) {
-        console.error('Error saving location:', err);
-        res.status(500).json({ error: err.message });
+        res.json(await getAdminLocation(db, sql, req.params.mappedinId, { selectCanonical: true }));
+    } catch (error) { adminLocationFailure(res, error); }
+});
+
+app.patch('/api/admin/locations/:mappedinId', requireAdmin, async (req, res) => {
+    try {
+        const db = await getDbConnection();
+        if (!db) return res.status(503).json({ error: 'Database connection currently unavailable' });
+        res.json(await patchAdminLocation(db, sql, req.params.mappedinId, req.body?.expectedRevision, req.body?.patch, { selectCanonical: true }));
+    } catch (error) { adminLocationFailure(res, error); }
+});
+
+// Compatibility: reject obsolete unversioned POST writes instead of choosing an ambiguous row.
+app.post('/api/admin/locations', requireAdmin, async (req, res) => {
+    res.status(428).json({ code: 'REVISION_REQUIRED', error: 'Use GET and PATCH /api/admin/locations/:mappedinId with expectedRevision.' });
+});
+
+// WP03 staging preview: explicit source artifact scope, stable IDs and shadow
+// comparison. All routes are admin-only and the repository rejects non-STG DBs.
+function adminPlaceFailure(res: express.Response, error: unknown) {
+    if (error instanceof PlaceReadError) {
+        return res.status(error.status).json({ code: error.code, error: error.message, details: error.details });
     }
+    console.error('WP03 staging place read error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+}
+
+registerPlaceInventoryRoutes(app, {requireAdmin, getDbConnection, sql});
+registerPlaceContentRoutes(app, {requireAdmin, getDbConnection, sql,
+    enabled:()=>process.env.WP06_STAGING_ENABLED==='1'});
+registerPlaceProfileReportRoutes(app, {requireAdmin,getDbConnection,sql,enabled:()=>process.env.WP06_STAGING_ENABLED==='1'});
+registerPlaceProfileRegistryRoutes(app, {requireAdmin,getDbConnection,sql,enabled:()=>process.env.WP06_STAGING_ENABLED==='1'});
+registerPlaceContentWorkflowRoutes(app, {requireAdmin,getDbConnection,sql,enabled:()=>process.env.WP06_STAGING_ENABLED==='1'});
+registerPlaceImpactRoutes(app, {requireAdmin,getDbConnection,sql,enabled:()=>process.env.WP06_STAGING_ENABLED==='1'});
+const wp05Dependencies={requireAdmin,getDbConnection,sql,enabled:()=>process.env.WP05_STAGING_ENABLED==='1'};
+registerReleaseRoutes(app,wp05Dependencies);
+registerFloorPlanningRoutes(app,wp05Dependencies);
+registerProviderProbePlanRoutes(app, {requireAdmin,
+    enabled:()=>process.env.WP14_STAGING_ENABLED==='1' && process.env.NODE_ENV!=='production'});
+startReleaseOutbox(wp05Dependencies);
+
+app.get('/api/admin/places/resolve-legacy/:mappedinId', requireAdmin, async (req, res) => {
+    try {
+        const db = await getDbConnection();
+        if (!db) return res.status(503).json({ error: 'Database connection currently unavailable' });
+        res.json(await resolveLegacyMappedin(db, sql, req.params.mappedinId, req.query.sourceKey));
+    } catch (error) { adminPlaceFailure(res, error); }
+});
+
+app.get('/api/admin/places/:placeId', requireAdmin, async (req, res) => {
+    try {
+        const db = await getDbConnection();
+        if (!db) return res.status(503).json({ error: 'Database connection currently unavailable' });
+        res.json(await getPublishedPlace(db, sql, req.params.placeId, req.query.sourceKey));
+    } catch (error) { adminPlaceFailure(res, error); }
+});
+
+app.get('/api/admin/floors', requireAdmin, async (req, res) => {
+    try {
+        const db = await getDbConnection();
+        if (!db) return res.status(503).json({ error: 'Database connection currently unavailable' });
+        res.json(await listPublishedFloors(db, sql, req.query.sourceKey));
+    } catch (error) { adminPlaceFailure(res, error); }
 });
 
 // CATCH-ALL ROUTE: Hỗ trợ SPA (Sửa lỗi 404 khi truy cập /vn/...)
@@ -836,8 +939,8 @@ app.get('*', (_req, res) => sendFrontendEntry(res, 'index.html'));
 // =============================================
 // START SERVER
 // =============================================
-app.listen(Number(PORT), '0.0.0.0', async () => {
-    console.log(`🚀 Server is flying at http://0.0.0.0:${PORT}`);
+app.listen(Number(PORT), HOST, async () => {
+    console.log(`🚀 Server is flying at http://${HOST}:${PORT}`);
     console.log(`📊 API Base URL: /api`);
 
     // 1. Khởi tạo Database
@@ -848,7 +951,7 @@ app.listen(Number(PORT), '0.0.0.0', async () => {
             console.log("✅ Database connection established.");
 
             // 2. Chạy việc đồng bộ file (Categories & Models) ở chế độ chạy ngầm
-            start().then(() => {
+            if (process.env.STARTUP_CATALOG_SYNC === '1') start().then(() => {
                 console.log("✅ Background synchronization (Categories & Models) completed.");
             }).catch(err => {
                 console.error("❌ Error during background sync:", err);

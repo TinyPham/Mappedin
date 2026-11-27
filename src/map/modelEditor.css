@@ -1,0 +1,184 @@
+.model-placement-editor{position:fixed;z-index:1800;right:76px;bottom:24px;width:365px;max-height:80vh;overflow:auto;background:#fff;border:1px solid #cddcf4;border-radius:14px;box-shadow:0 8px 32px #153c6d38;padding:16px;color:#1c2940;font:13px/1.45 system-ui,sans-serif}.model-placement-editor[hidden]{display:none}.model-placement-editor header{display:flex;justify-content:space-between;gap:8px;font-size:16px}.model-placement-editor p{margin:10px 0}.model-editor-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.model-editor-fields label{display:flex;flex-direction:column;gap:4px}.model-placement-editor input,.model-placement-editor select{box-sizing:border-box;min-width:0;width:100%;border:1px solid #bacbe4;border-radius:6px;padding:7px;background:#fff;color:inherit}.model-placement-editor button{border:1px solid #bbcee9;border-radius:7px;background:#eff5ff;padding:8px;color:#214d9c;cursor:pointer;font:inherit}.model-placement-editor button:disabled{opacity:.5;cursor:wait}.model-editor-actions,.model-editor-nudges{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.model-editor-actions .primary{background:#244fad;color:#fff;flex:1}.model-editor-nudges button{padding:7px 10px}.model-editor-check{display:flex;gap:8px;margin-top:8px}.model-editor-check input{width:auto}#model-editor-error{color:#b21e2c;white-space:pre-wrap}#model-editor-size{background:#edf5ff;border-radius:7px;padding:8px}#model-save-status{position:fixed;right:82px;top:74px;z-index:1801;background:#fff;border:1px solid #cddcf4;border-radius:8px;padding:8px 12px;box-shadow:0 3px 12px #18375920;font:13px system-ui}#model-save-status[data-state=error]{color:#b21e2c;border-color:#e1a7af}#model-save-status button{margin-left:8px;cursor:pointer}.model-editor-draft-notice{position:fixed;right:90px;bottom:20px;z-index:1801;border:1px solid #bacae4;border-radius:8px;background:#fff;padding:12px;color:#244fad}@media(max-width:600px){.model-placement-editor{right:10px;bottom:12px;width:calc(100vw - 52px);max-height:65vh}}
+
+/* Authenticated admin: reserve the camera rail and session footer. */
+body:has(#admin-session-bar) {
+  --admin-editor-right: 152px;
+  --admin-editor-top: 124px;
+  --admin-editor-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+body:has(#admin-session-bar) :is(#model-controls-panel, #model-placement-editor) {
+  position: fixed;
+  box-sizing: border-box;
+  top: auto;
+  right: var(--admin-editor-right);
+  bottom: var(--admin-editor-bottom);
+  max-width: calc(100vw - var(--admin-editor-right) - 12px);
+  max-height: calc(100vh - var(--admin-editor-top) - var(--admin-editor-bottom));
+  max-height: calc(100dvh - var(--admin-editor-top) - var(--admin-editor-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+body:has(#admin-session-bar) #model-controls-panel {
+  width: 312px;
+}
+
+body:has(#admin-session-bar) #model-placement-editor {
+  width: 399px;
+}
+
+body:has(#admin-session-bar) #model-controls-panel .controls-header-row {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body:has(#admin-session-bar) #model-controls-panel .control-scroll-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+body:has(#admin-session-bar) .model-editor-draft-notice {
+  box-sizing: border-box;
+  right: var(--admin-editor-right);
+  bottom: var(--admin-editor-bottom);
+  max-width: calc(100vw - var(--admin-editor-right) - 12px);
+}
+
+body:has(#admin-session-bar) #model-save-status {
+  box-sizing: border-box;
+  right: var(--admin-editor-right);
+  max-width: calc(100vw - var(--admin-editor-right) - 12px);
+  max-height: 40px;
+  overflow: auto;
+}
+
+body:has(#admin-session-bar) #admin-session-bar {
+  /* The session bar's position is inline; only its safe-area offsets override it. */
+  right: max(16px, env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+body:has(#admin-session-bar) #camera-controls {
+  position: fixed;
+  right: 16px;
+  bottom: var(--admin-editor-bottom);
+}
+
+body:has(#admin-session-bar) #nav-cross-container {
+  margin-right: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+@media (min-width: 769px) {
+  body:has(#admin-session-bar) #camera-actions {
+    /* Keep the vertical buttons above the raised 125px camera pad. */
+    position: fixed;
+    top: 64px;
+    bottom: calc(var(--admin-editor-bottom) + 145px);
+    transform: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  body:has(#admin-session-bar) #camera-actions .camera-control-group {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  body:has(#admin-session-bar) {
+    --admin-editor-right: 76px;
+  }
+
+  body:has(#admin-session-bar) :is(#model-controls-panel, #model-placement-editor) {
+    padding: 12px;
+  }
+
+  body:has(#admin-session-bar) #camera-controls {
+    /* Bound the mobile stack too, so short screens can scroll above Logout. */
+    top: var(--admin-editor-top) !important;
+    bottom: var(--admin-editor-bottom) !important;
+    transform: none !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  body:has(#admin-session-bar) #mobile-camera-stack {
+    flex-shrink: 0;
+  }
+}
+
+/* Bounded admin model save status. */
+body:has(#admin-session-bar) #model-save-status {
+  position: fixed;
+  box-sizing: border-box;
+  top: auto;
+  right: max(168px, calc(152px + env(safe-area-inset-right, 0px)));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 9000;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(360px, calc(100vw - max(168px, calc(152px + env(safe-area-inset-right, 0px))) - max(12px, env(safe-area-inset-left, 0px))));
+  height: 32px;
+  max-height: 32px;
+  padding: 4px 9px;
+  overflow: hidden;
+  border: 1px solid #d3dce8;
+  border-radius: 999px;
+  background: #fff;
+  color: #475569;
+  box-shadow: 0 2px 8px #18375914;
+  font: 12px/20px system-ui, sans-serif;
+  white-space: nowrap;
+  animation: none;
+  transition: none;
+}
+
+body:has(#admin-session-bar) #model-save-status[hidden],
+body:has(#admin-session-bar) #model-save-status button[hidden] {
+  display: none;
+}
+
+body:has(#admin-session-bar) #model-save-status > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body:has(#admin-session-bar) #model-save-status[data-state='saved'] {
+  color: #28613c;
+  border-color: #c6ddce;
+}
+
+body:has(#admin-session-bar) #model-save-status[data-state='error'] {
+  color: #a42635;
+  border-color: #e5bac0;
+  background: #fff7f8;
+}
+
+body:has(#admin-session-bar) #model-save-status button {
+  flex: 0 0 auto;
+  height: 22px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+body:has(#admin-session-bar) #model-save-status button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

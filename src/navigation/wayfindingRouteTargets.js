@@ -410,8 +410,14 @@ export function getIntermediateWayfindingRouteTargetCandidates(obj, previous, ne
     const coordinate = candidate.coordinate;
     const latitude = coordinate?.latitude ?? coordinate?.lat;
     const longitude = coordinate?.longitude ?? coordinate?.lng;
-    const key = candidate.target?.id ||
-      `${candidate.floorId || ''}:${Number(latitude).toFixed(10)}:${Number(longitude).toFixed(10)}`;
+    // The SDK creates a fresh ID every time a coordinate is instantiated.
+    // Use physical position for coordinate targets while preserving the IDs
+    // of actual doors/nodes, even when they share a location.
+    const targetType = String(candidate.target?.__type || candidate.target?.type || '').toLowerCase();
+    const isCoordinateTarget = targetType === 'coordinate' || !candidate.target?.id;
+    const key = isCoordinateTarget && Number.isFinite(latitude) && Number.isFinite(longitude)
+      ? `${candidate.floorId || ''}:${Number(latitude).toFixed(10)}:${Number(longitude).toFixed(10)}`
+      : candidate.target?.id;
     if (seenKeys.has(key)) continue;
     seenTargets.add(candidate.target);
     seenKeys.add(key);
@@ -469,11 +475,13 @@ export function resolveWayfindingRouteTarget(obj, opposite, options) {
   return chosen?.target || obj;
 }
 
-export function getWayfindingRouteCalculationPolicy(routeLegCount) {
+export function getWayfindingRouteCalculationPolicy(routeLegCount, mobility = 'standard') {
   const isMultiLegRoute = Number(routeLegCount) > 1;
   return {
     refineObjectTargets: !isMultiLegRoute,
-    compareAccessibleRoutes: !isMultiLegRoute,
+    // Accessibility constrains eligible connections, independently of stops.
+    // Standard walking may use escalators; accessible routes must exclude them.
+    accessible: mobility === 'accessible',
     primarySmoothing: isMultiLegRoute
       ? {
           enabled: true,

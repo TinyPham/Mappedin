@@ -361,7 +361,7 @@
       "mappedinId": "e_320595d43c403272",
       "floorId": "m_d4b5674c0b15e099",
       "accessRole": "departure",
-      "trafficClass": null,
+      "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
@@ -369,7 +369,7 @@
       "mappedinId": "e_a354f045df51b29b",
       "floorId": "m_d4b5674c0b15e099",
       "accessRole": "departure",
-      "trafficClass": null,
+      "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
@@ -377,7 +377,7 @@
       "mappedinId": "e_aa3d5bd0cea5dc25",
       "floorId": "m_d4b5674c0b15e099",
       "accessRole": "departure",
-      "trafficClass": null,
+      "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
@@ -385,7 +385,7 @@
       "mappedinId": "e_a3739fe057dc0511",
       "floorId": "m_d4b5674c0b15e099",
       "accessRole": "departure",
-      "trafficClass": null,
+      "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
@@ -393,7 +393,7 @@
       "mappedinId": "e_39744365a4936660",
       "floorId": "m_d4b5674c0b15e099",
       "accessRole": "departure",
-      "trafficClass": null,
+      "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     }
   ],
@@ -2644,7 +2644,12 @@
         41,
         42,
         43,
-        44
+        44,
+        45,
+        46,
+        47,
+        48,
+        49
       ],
       "openIslands": [
         "A",

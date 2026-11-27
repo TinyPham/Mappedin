@@ -354,6 +354,47 @@
       border-radius: 8px;
     }
 
+    #area-v3-gallery .place-gallery-image {
+      height: 200px;
+    }
+
+    #area-v3-gallery figcaption,
+    #area-v3-gallery .place-gallery-controls {
+      padding: 0 15px;
+    }
+
+    #area-v3-campaigns .campaign-display {
+      display: grid;
+      gap: 8px;
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+    }
+
+    #area-v3-campaigns .campaign-display__item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      padding: 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    #area-v3-campaigns .campaign-display__image {
+      width: 36px;
+      height: 36px;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+
+    #area-v3-campaigns .campaign-display__kind,
+    #area-v3-campaigns .campaign-display__sponsor {
+      color: #475569;
+      font-size: 12px;
+    }
+
     #info-popup #directions-btn,
     #sidebar-info-panel #directions-btn {
       width: 100%;
@@ -1089,6 +1130,10 @@
       gap: 8px;
     }
 
+    #main-sidebar-left:has(#tab-directions.active) #pwa-install-container {
+      display: none !important;
+    }
+
     /* Modern Scrollbar */
     .modern-sidebar-content::-webkit-scrollbar,
     #search-results::-webkit-scrollbar,
@@ -1332,7 +1377,7 @@
 
   <div id="layout">
     <!-- Left Sidebar -->
-    <div id="main-sidebar-left" class="modern-sidebar sidebar-collapsed">
+    <div id="main-sidebar-left" class="modern-sidebar sidebar-collapsed journey-sidebar">
       <div id="sidebar-header" style="padding: 24px 24px 12px 24px; display: flex; flex-direction: column; gap: 16px;">
         <!-- Sidebar Tabs (Incheon style) -->
         <div class="sidebar-tabs" style="display: flex; gap: 8px;">
@@ -1437,6 +1482,7 @@
           <div class="popup-header" style="position: relative; margin-bottom: 15px; width: 100%;">
             <img id="area-image" src="" alt=""
               style="width: 100%; height: 200px; object-fit: cover; border-radius: 0; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+            <div id="area-v3-gallery" hidden></div>
 
             <button class="close-btn" onclick="hideInfo()" style="
             position: absolute; 
@@ -1489,7 +1535,7 @@
                   </span>
                   <div style="display: flex; align-items: center; gap: 8px;">
                     <span id="meta-status" style="color: #3b82f6; font-weight: 500;">Open</span>
-                    <span style="color: #cbd5e1;">|</span>
+                    <span id="meta-hours-separator" style="color: #cbd5e1;">|</span>
                     <span id="meta-hours" style="color: #334155;">00:00 ~ 24:00</span>
                   </div>
                 </div>
@@ -1523,6 +1569,7 @@
                 </div>
               </div>
 
+              <div id="area-v3-campaigns" hidden></div>
               <div id="routing-actions" style="display:none; gap: 10px; margin-top: 20px;">
                 <button id="btn-route-start" data-i18n="route_start"
                   style="flex:1; padding: 10px 0; border:none; border-radius:30px; background: #214ca6; color: white; font-weight: 700; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(33,76,166,0.25); transition: all 0.2s;">Start</button>
@@ -1561,9 +1608,6 @@
               <div class="wayfinding-status" id="wayfinding-status"
                 style="margin-top:8px; font-size:12px; color:#666; text-align:center; padding: 0 15px;"></div>
 
-              <!-- Bảng hướng dẫn từng bước -->
-              <div id="instructions-list" style="margin-top:0; padding: 0;">
-              </div>
             </div>
           </div>
         </div>
@@ -1585,7 +1629,8 @@
           </div>
 
           <!-- Directions Content -->
-          <div id="directions-tab-content" style="display: none;">
+          <div id="directions-tab-content" class="journey-sidebar-content" style="display: none;">
+            <div id="journey-flight-details" class="journey-flight-details"></div>
             <div id="directions-empty-state"
               style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; text-align: center;">
               <h2 data-i18n="need_directions"
@@ -1598,6 +1643,73 @@
 
             <!-- Route Summary area (Time/Distance) -->
             <div id="wayfinding-summary-container" style="display: none; background: white;"></div>
+            <div id="journey-preview-controls" hidden></div>
+
+            <!-- Unified journey modes and road guidance; routing stays in the controller. -->
+            <section id="full-journey-panel" class="full-journey-panel journey-sidebar-panel" hidden aria-hidden="true"
+              aria-label="Hành trình ngoài trời và trong nhà ga">
+              <!-- Retained for controller/API compatibility; unified nodes supply the endpoint. -->
+              <div class="full-journey-header" hidden>
+                <strong>Toàn trình · Mappedin 3D</strong>
+                <button id="full-journey-toggle" type="button" hidden aria-expanded="false" aria-controls="full-journey-fields">Thu gọn</button>
+                <button id="full-journey-close" type="button" hidden aria-label="Đóng toàn trình, giữ tuyến trong nhà ga">×</button>
+              </div>
+              <div id="full-journey-fields" class="journey-legacy-controls" hidden>
+                <form id="full-journey-form">
+                  <label id="full-journey-endpoint-label" for="full-journey-endpoint">Điểm ngoài sân bay</label>
+                  <input id="full-journey-endpoint" type="text" placeholder="Tên nhà, địa chỉ, địa danh hoặc tọa độ"
+                    autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                    aria-controls="full-journey-suggestions" required>
+                  <div id="full-journey-suggestions" class="full-journey-suggestions" role="listbox"
+                    aria-label="Gợi ý địa điểm ngoài sân bay" hidden></div>
+                  <div class="full-journey-input-actions">
+                    <button id="full-journey-submit" type="submit">Tính toàn trình</button>
+                    <button id="full-journey-gps" type="button">Vị trí của tôi</button>
+                  </div>
+                </form>
+                <p class="full-journey-provider">Nền và nhà ga: Mappedin · Đường bộ: TomTom</p>
+              </div>
+              <p id="full-journey-summary" class="full-journey-summary"></p>
+              <span id="journey-map-modes-label" class="journey-selector-label">CHẾ ĐỘ BẢN ĐỒ</span>
+              <div id="journey-map-modes" class="journey-map-modes full-journey-focus-actions" role="group"
+                aria-labelledby="journey-map-modes-label">
+                <button type="button" data-journey-focus="all" aria-label="Bản đồ toàn trình" aria-pressed="true">
+                  <svg class="journey-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="m12 3 10 5-10 5L2 8Z M2 12l10 5 10-5 M2 16l10 5 10-5"></path>
+                  </svg>
+                  <span>Toàn trình</span>
+                </button>
+                <button type="button" data-journey-focus="road" aria-label="Bản đồ ngoài nhà ga" aria-pressed="false">
+                  <svg class="journey-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="m5 8 1.5-4h11L19 8 M5 8h14l2 4v6H3v-6Z M3 14h18 M5 18v2 M19 18v2 M7 11h.01 M17 11h.01"></path>
+                  </svg>
+                  <span>Ngoài nhà ga</span>
+                </button>
+                <button type="button" data-journey-focus="indoor" aria-label="Bản đồ trong nhà ga" aria-pressed="false">
+                  <svg class="journey-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M4 16v-2.4C4 10.5 5.4 8 7 8s3 2.5 3 5.6V16Z M4 20a3 3 0 0 0 6 0 M14 8V5.6C14 2.5 15.4 1 17 1s3 1.5 3 4.6V8Z M14 12a3 3 0 0 0 6 0"></path>
+                  </svg>
+                  <span>Trong nhà ga</span>
+                </button>
+              </div>
+              <div id="full-journey-status" class="full-journey-status" role="status" aria-live="polite"></div>
+              <button class="journey-legacy-controls" type="button" data-journey-focus="gap" hidden>Điểm chưa nối</button>
+              <section id="full-journey-directions" class="full-journey-directions journey-guidance" aria-label="Chỉ dẫn từng bước của hành trình" hidden>
+                <ol id="full-journey-steps" class="journey-guidance-list"></ol>
+                <p id="full-journey-directions-note" class="full-journey-directions-note"></p>
+              </section>
+              <div class="full-journey-legend" hidden>
+                <span><i class="full-journey-line full-journey-line-outdoor"></i>Ngoài trời</span>
+                <span><i class="full-journey-line full-journey-line-indoor"></i>Đoạn nối Mappedin</span>
+              </div>
+            </section>
+
+            <div id="directions-instructions-container" class="journey-guidance" style="overflow: visible; padding-bottom: 20px;">
+              <div id="instructions-list" class="journey-guidance-list" style="margin-top:0; padding: 0;"></div>
+            </div>
 
             <!-- Video Control Bar (Redesigned as Card) -->
             <div id="video-control-bar"
@@ -1638,9 +1750,18 @@
                       <div class="speed-item" data-value="2"
                         style="padding: 10px 15px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; transition: all 0.2s; border-bottom: 1px solid #f8f9fa;">
                         2x</div>
+                      <div class="speed-item" data-value="3"
+                        style="padding: 10px 15px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; transition: all 0.2s; border-bottom: 1px solid #f8f9fa;">
+                        3x</div>
                       <div class="speed-item" data-value="4"
-                        style="padding: 10px 15px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; transition: all 0.2s;">
+                        style="padding: 10px 15px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; transition: all 0.2s; border-bottom: 1px solid #f8f9fa;">
                         4x</div>
+                      <div class="speed-item" data-value="8"
+                        style="padding: 10px 15px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; transition: all 0.2s; border-bottom: 1px solid #f8f9fa;">
+                        8x</div>
+                      <div class="speed-item" data-value="10"
+                        style="padding: 10px 15px; font-size: 13px; font-weight: 700; color: #4a5568; cursor: pointer; transition: all 0.2s;">
+                        10x</div>
                     </div>
                   </div>
                 </div>
@@ -1649,9 +1770,9 @@
               <div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 12px;">
                 <div
                   style="font-family: monospace; font-size: 15px; font-weight: 800; color: #1a1a2e; letter-spacing: -0.5px;">
-                  <span id="video-time">0:00</span> <span
+                  <span id="video-time">00:00:00</span> <span
                     style="color:#adb5bd; font-weight: 400; margin: 0 4px;">/</span>
-                  <span id="video-duration" style="color: #6c757d;">0:00</span>
+                  <span id="video-duration" style="color: #6c757d;">00:00:00</span>
                 </div>
               </div>
 
@@ -1661,8 +1782,6 @@
               </div>
             </div>
 
-            <!-- Instructions List will be moved here when active -->
-            <div id="directions-instructions-container" style="overflow: visible; padding-bottom: 20px;"></div>
           </div>
         </div>
 
@@ -3005,9 +3124,8 @@
     const installContainer = document.getElementById('pwa-install-container');
     const installBtn = document.getElementById('pwa-install-btn');
     function shouldShowPwaInstallPrompt() {
-      const isMobileViewport = window.innerWidth <= 768;
-      const isMobileAgent = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-      return !isMobileViewport && !isMobileAgent;
+      // The browser supplies install eligibility independently of device or viewport size.
+      return Boolean(deferredPrompt);
     }
 
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -3026,8 +3144,8 @@
     });
 
     window.addEventListener('resize', () => {
-      if (!shouldShowPwaInstallPrompt() && installContainer) {
-        installContainer.style.display = 'none';
+      if (installContainer) {
+        installContainer.style.display = shouldShowPwaInstallPrompt() ? 'flex' : 'none';
       }
     });
 
@@ -3074,6 +3192,7 @@
     // Hide if already installed
     window.addEventListener('appinstalled', (evt) => {
       console.log('App was installed');
+      deferredPrompt = null;
       if (installContainer) installContainer.style.display = 'none';
     });
   </script>

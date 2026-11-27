@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "departureFloorId": "m_d4b5674c0b15e099",
+  "arrivalFloorId": "m_41a38d6d0411d397",
+  "displayFloorIds": ["m_41a38d6d0411d397", "m_8594d50bd499193b"],
+  "color": "#007bff"
+}

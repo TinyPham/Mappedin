@@ -1,5 +1,10 @@
 import {transitAccessAreaById} from './transitAccessAreas.mjs';
 import {frontageAreaById} from './frontageAreaMarkers.mjs';
+import arrivalBusGates from '../config/arrivalBusGates.json' with {type:'json'};
+
+// Dedicated catalogue: these arrival entrances never inherit the prominence of category 61.
+export const arrivalBusAreaById = new Map(arrivalBusGates.areas.flatMap(area =>
+ area.spaceIds.map(id => [id, area])));
 
 // Category IDs are stable database identities; display language never determines priority.
 const REQUIRED = new Set([60,61,62,63,86,87,88,92,95,96,98,101,104,124,125,126,127,128,129,130,131,132,133,135,136,137,138,139,167,176,177,178,208]);
@@ -12,9 +17,11 @@ export function getAviationMarkerPolicy(object={},location=null,{zoom=15,gate=nu
  const vertical=VERTICAL.has(category)||['elevator','escalator','stairway','stairs'].includes(String(object.type||'').toLowerCase());
  const accessArea=transitAccessAreaById.has(object.id);
  const frontageArea=frontageAreaById.has(object.id);
- const required=!vertical&&(accessArea||frontageArea||Boolean(gate)||REQUIRED.has(category)||requiredCategoryIds.includes(category)||requiredObjectIds.includes(object.id));
- return {required,accessArea,frontageArea,raiseCounter:[88,7950,7951].includes(category),rank:required?'always-visible':'low',occlude:!required,dynamicResize:vertical,iconSize:24,
-  showLabel:!vertical,iconOnly:vertical,label:gate?.gateNo!=null?`Gate ${Number(gate.gateNo)}`:null};
+ const arrivalBusArea=arrivalBusAreaById.get(object.id);
+ const markerMinZoom=arrivalBusArea?.markerMinZoom ?? 0;
+ const required=!arrivalBusArea&&!vertical&&(accessArea||frontageArea||Boolean(gate)||REQUIRED.has(category)||requiredCategoryIds.includes(category)||requiredObjectIds.includes(object.id));
+ return {required,accessArea,frontageArea,arrivalBusArea:Boolean(arrivalBusArea),markerMinZoom,visible:zoom>=markerMinZoom,raiseCounter:[88,7950,7951].includes(category),rank:required?'always-visible':'low',occlude:!required,dynamicResize:vertical,iconSize:24,
+  showLabel:!vertical,iconOnly:vertical,label:!arrivalBusArea&&gate?.gateNo!=null?`Gate ${Number(gate.gateNo)}`:null};
 }
 export function markerCoordinatesForFloor(object,currentFloorId,overviewFloorId){
  if(HIDDEN_AREA_MARKER_IDS.has(object?.id || object?.mappedinId || object?.MappedinID))return [];

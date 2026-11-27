@@ -6,8 +6,12 @@ const FLOOR_RANK_BY_ID = new Map([
   ['m_1523f7dcde647c40', 3]
 ]);
 
+function normalizeActionToken(value) {
+  return String(value || '').toLowerCase().replace(/[\s_-]+/g, '');
+}
+
 function actionTypeOf(instruction) {
-  return (instruction?.action?.type || '').toLowerCase();
+  return normalizeActionToken(instruction?.action?.type);
 }
 
 function copyDefinedProperty(target, key, value) {
@@ -21,6 +25,9 @@ function cloneActionShell(action) {
   copyDefinedProperty(clone, 'bearing', action.bearing);
   copyDefinedProperty(clone, 'instruction', action.instruction);
   copyDefinedProperty(clone, 'connection', action.connection);
+  for (const key of ['connectionType', 'fromFloor', 'toFloor', 'direction']) {
+    copyDefinedProperty(clone, key, action[key]);
+  }
   return clone;
 }
 
@@ -660,7 +667,7 @@ export function createInstructionFormatter(options) {
     return ` ${t('near', 'gan')} ${near}`;
   }
 
-  function format(instruction, allInstructions, currentIndex) {
+  function format(instruction, allInstructions = [], currentIndex = 0) {
     const actionType = actionTypeOf(instruction) || 'continue';
     const bearing = (instruction.action?.bearing || '').toLowerCase();
     const connection = instruction.action?.connection;

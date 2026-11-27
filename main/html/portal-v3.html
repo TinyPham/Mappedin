@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102c50">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Tra cứu địa điểm | Sân bay Long Thành</title>
+    <link rel="stylesheet" href="/src/portalV3/viewer.css">
+    <script type="module" src="/src/portalV3/viewer.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#noi-dung">Chuyển đến nội dung</a>
+    <header class="masthead">
+        <div class="viewer-shell masthead__inner">
+            <div>
+                <p class="masthead__site">Sân bay Long Thành <span>Bản xem thử</span></p>
+                <h1>Tra cứu địa điểm</h1>
+            </div>
+            <nav class="channel-nav" aria-label="Kênh hiển thị">
+                <a data-viewer-channel="web" href="?site=default&amp;channel=web">Trang web</a>
+                <a data-viewer-channel="kiosk" href="?site=default&amp;channel=kiosk">Kiosk</a>
+                <a data-viewer-channel="mobile" href="?site=default&amp;channel=mobile">Di động</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="noi-dung" class="viewer-shell">
+        <noscript><p class="notice">Cần bật JavaScript để tra cứu địa điểm.</p></noscript>
+        <p id="viewer-route" class="route-notice" hidden>Mô phỏng chỉ đường</p>
+        <div id="viewer-notice" class="notice" hidden>
+            <p id="viewer-notice-message" role="status"></p>
+            <button id="viewer-retry" class="button button--secondary" type="button" hidden>Tải lại</button>
+        </div>
+
+        <form id="viewer-search" role="search" aria-label="Tìm địa điểm" class="search-panel" hidden>
+            <div class="search-bar">
+                <div class="search-field">
+                    <label for="viewer-query">Tìm địa điểm</label>
+                    <input id="viewer-query" name="q" type="search" maxlength="160" placeholder="Nhập tên, dịch vụ hoặc mã địa điểm" enterkeyhint="search">
+                </div>
+                <button class="button" type="submit">Tìm kiếm</button>
+            </div>
+            <div class="search-filters">
+                <label>Loại địa điểm <select id="viewer-type" name="type"><option value="">Tất cả</option></select></label>
+                <label><input id="viewer-open" name="openNow" type="checkbox"> Đang mở cửa</label>
+                <label id="viewer-offer-label" hidden><input id="viewer-offer" name="offer" type="checkbox"> Có ưu đãi</label>
+                <label><input id="viewer-metrics-consent" type="checkbox"> Chia sẻ lượt tương tác ẩn danh</label>
+            </div>
+        </form>
+
+        <section id="viewer-campaigns" class="campaign-shelf" aria-labelledby="viewer-campaign-title" hidden>
+            <h2 id="viewer-campaign-title">Nổi bật và ưu đãi</h2>
+            <div id="viewer-campaign-list"></div>
+        </section>
+
+        <section id="viewer-services" class="campaign-shelf" aria-labelledby="viewer-service-title" hidden>
+            <h2 id="viewer-service-title">Dịch vụ sân bay</h2>
+            <div id="viewer-service-list"></div>
+        </section>
+
+        <div class="viewer-layout">
+            <section id="viewer-results" class="results" aria-labelledby="viewer-results-title" hidden>
+                <h2 id="viewer-results-title">Danh sách địa điểm</h2>
+                <p id="viewer-results-message" class="results__message" role="status"></p>
+                <ul id="viewer-items" class="place-list" aria-label="Địa điểm"></ul>
+                <button id="viewer-more" class="button button--secondary" type="button" hidden>Xem thêm</button>
+            </section>
+            <section id="viewer-details" class="detail-panel" aria-labelledby="viewer-detail-title" hidden>
+                <a id="viewer-back" class="back-link" href="?site=default&amp;channel=web">← Về danh sách địa điểm</a>
+                <h2 id="viewer-detail-title" tabindex="-1">Chi tiết địa điểm</h2>
+                <div id="viewer-detail-body"></div>
+            </section>
+        </div>
+    </main>
+</body>
+</html>

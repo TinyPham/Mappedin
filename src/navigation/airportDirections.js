@@ -1,9 +1,12 @@
 import {AirportPolicyError,createJourneyContext,resolveAirportPolicy} from './airportJourneyContext.js';
 import {validateAirportRoute} from './airportRouteValidator.js';
+import {assertGroundGateFlightRole} from './groundFloorGateRoles.js';
 export function createAirportDirections({mapData,config,getContext}){
  const floors=new Map(mapData.getByType('floor').map(f=>[f.id,f]));
  return async function airportDirections(from,to,options={}){
   const input=getContext();
+  assertGroundGateFlightRole({flight:input?.flightContext,
+   nodes:[input?.origin,...(input?.stopovers||[]),input?.destination,from,to],gates:config.gates});
   // Point-to-point navigation follows the Mappedin graph. Airport control-zone
   // constraints belong only to the separately validated procedure planner.
   if(input?.mode!=='procedure'){

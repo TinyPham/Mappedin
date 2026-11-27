@@ -1,0 +1,43 @@
+/* The application chrome is light; the theme picker changes outdoor map tiles.
+   Keep native inputs, date/select popups and autofill on that same palette,
+   including browsers that otherwise auto-darken pages. Preserve forced colors. */
+:root {
+  color-scheme: only light;
+}
+
+@media (max-width: 768px) {
+  /* The SVG and multiplication glyph otherwise define 20/23px hit areas. */
+  #mobile-category-toggle,
+  #search-clear-btn {
+    min-height: 40px;
+  }
+
+  #search-clear-btn {
+    color: #64748b !important;
+  }
+
+  .flight-search-box svg {
+    color: #64748b;
+  }
+
+  .journey-sidebar .journey-node-label {
+    color: #64748b !important;
+  }
+
+  .journey-sidebar input::placeholder,
+  .flight-modal-shell input::placeholder {
+    color: #5b6474;
+    opacity: 1;
+  }
+
+  /* The inline -10px offset puts the close control beyond the phone edge. */
+  #desktop-map-settings-close {
+    right: 0 !important;
+  }
+
+  /* 100vw/100vh plus the shell border overflows the full-screen modal. */
+  .flight-modal-shell {
+    box-sizing: border-box;
+    height: 100dvh !important;
+  }
+}

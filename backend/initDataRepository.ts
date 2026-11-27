@@ -1,4 +1,5 @@
 import type sql from 'mssql';
+import { measureDbRead } from './dbDiagnostics';
 import { fetchAreaColorMap } from './areaColorRepository';
 import { fetchAreaVisualStyles } from './areaVisualRepository';
 import { fetchRoofAppearances } from './roofAppearanceRepository';
@@ -49,10 +50,10 @@ function canonicalLocationRows(rows: any[]): any[] {
 }
 
 export async function getInitialData(db: sql.ConnectionPool) {
-    const result = await db.request().execute('SP_GetInitialData');
-    const areaColors = await fetchAreaColorMap(db);
-    const areaVisualStyles = await fetchAreaVisualStyles(db);
-    const roofAppearances = await fetchRoofAppearances(db);
+    const result = await measureDbRead(db, 'init-data.SP_GetInitialData', () => db.request().execute('SP_GetInitialData'));
+    const areaColors = await measureDbRead(db, 'init-data.area-colors', () => fetchAreaColorMap(db));
+    const areaVisualStyles = await measureDbRead(db, 'init-data.area-visual-styles', () => fetchAreaVisualStyles(db));
+    const roofAppearances = await measureDbRead(db, 'init-data.roof-appearances', () => fetchRoofAppearances(db));
 
     const languages = result.recordsets[0];
 

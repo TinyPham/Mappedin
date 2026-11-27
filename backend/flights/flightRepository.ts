@@ -1,8 +1,12 @@
+import {readAcisFlights,readAcisFlight,selectFlightSource} from './acisFlightRepository';
+import {readRemoteFlights,readRemoteFlight} from './remoteFlightFeed';
 import { getDbConnection, sql } from '../db';
 import fs from 'fs';
 import path from 'path';
-import { parseCheckInCounterSpec, pickRandomCheckInCounter } from './checkInCounterSpec';
+import { regularCheckInCounters, selectPrimaryMappedCheckIn } from './checkInCounterSpec';
 import type { FlightNavigationPayload, FlightRecord } from './flightModels';
+import { enrichFlightsWithAirportMetadata } from './flightAirportMetadata';
+import type { AirportCatalogRow } from './flightAirportMetadata';
 
 const DEFAULT_FLIGHT_DATABASE_NAME = 'LongThanhFlightBK';
 const DEFAULT_FLIGHT_SCHEMA = 'dbo';
@@ -106,7 +110,7 @@ function uniqueCounterPairs(flights: FlightRecord[]) {
   for (const flight of flights) {
     const island = String(flight.CheckInIsland || '').trim().toUpperCase();
     if (!island) continue;
-    for (const counterNo of parseCheckInCounterSpec(flight.CheckInCounterSpec)) {
+    for (const counterNo of regularCheckInCounters(island, flight.CheckInCounterSpec)) {
       pairs.set(`${island}:${counterNo}`, { island, counterNo });
     }
   }
@@ -201,17 +205,10 @@ function enrichFlightsWithNavigationMappings(
   checkInMap: Map<string, string>
 ) {
   return flights.map((flight) => {
-    const gateMappedinId = flight.Gate ? gateMap.get(flight.Gate) ?? null : null;
+    const assignedGate = mappedGateNumber(flight);
+    const gateMappedinId = assignedGate ? gateMap.get(assignedGate) ?? null : null;
     const beltMappedinId = flight.Belt ? beltMap.get(flight.Belt) ?? null : null;
-    const island = String(flight.CheckInIsland || '').trim().toUpperCase();
-    const mappedCounters = island
-      ? parseCheckInCounterSpec(flight.CheckInCounterSpec).filter((counterNo) => checkInMap.has(`${island}:${counterNo}`))
-      : [];
-    const primaryCounter = pickRandomCheckInCounter(
-      mappedCounters,
-      `${flight.FlightId}|${flight.FlightNo}|${flight.FlightDate}|${island}|${flight.CheckInCounterSpec || ''}`
-    );
-    const primaryCheckInMappedinId = primaryCounter && island ? checkInMap.get(`${island}:${primaryCounter}`) ?? null : null;
+    const primaryCheckInMappedinId = selectPrimaryMappedCheckIn(flight, checkInMap)?.mappedinId ?? null;
 
     return {
       ...flight,
@@ -225,17 +222,69 @@ function enrichFlightsWithNavigationMappings(
   });
 }
 
+// AGATE and DGATE are the flight-specific resources; Gate remains the legacy fallback.
+function mappedGateNumber(flight: Pick<FlightRecord, 'ArrDep' | 'AGATE' | 'DGATE' | 'Gate'>): number | null {
+  const value = flight.ArrDep === 'A' ? (flight.AGATE ?? flight.Gate)
+    : (flight.DGATE ?? flight.Gate);
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
+
+async function queryAirportCatalog(
+  db: Awaited<ReturnType<typeof getDbConnection>>,
+  codes: string[]
+): Promise<AirportCatalogRow[]> {
+  const request = db.request();
+  const parameters = codes.map((code, index) => {
+    request.input(`airport_${index}`, sql.Char(3), code);
+    return `@airport_${index}`;
+  });
+  const result = await request.query(`
+    SELECT [IATACode], [ICAOCode], [AirportName], [CityName], [Country], [Latitude], [Longitude]
+    FROM [ACISPLTH].[dbo].[ListAirport]
+    WHERE [IATACode] IN (${parameters.join(', ')});
+  `);
+  return result.recordset || [];
+}
+
+async function queryFlightDetails(
+  db: Awaited<ReturnType<typeof getDbConnection>>,
+  flightId: number
+): Promise<Partial<Pick<FlightRecord, 'FlightNo' | 'FlightDate' | 'Route' | 'Airline' | 'ScheduledTime' | 'EstimatedTime' | 'ActualTime'>>> {
+  try {
+    const settings = getFlightDataSettings();
+    assertSqlIdentifier(settings.databaseName, 'DatabaseName');
+    assertSqlIdentifier(settings.schema, 'Schema');
+    const result = await db.request().input('FlightId', sql.BigInt, flightId).query(`
+      SELECT [FlightNo], CONVERT(VARCHAR(10), [FlightDate], 23) AS [FlightDate], [Route], [Airline],
+        CONVERT(VARCHAR(8),[ScheduledTime],108) AS [ScheduledTime],
+        CONVERT(VARCHAR(8),[EstimatedTime],108) AS [EstimatedTime],
+        CONVERT(VARCHAR(8),[ActualTime],108) AS [ActualTime]
+      FROM [${settings.databaseName}].[${settings.schema}].[Flight]
+      WHERE [FlightId] = @FlightId;
+    `);
+    const row = result.recordset?.[0];
+    return row ? { FlightNo: row.FlightNo, FlightDate: row.FlightDate, Route: row.Route, Airline: row.Airline,
+      ScheduledTime:row.ScheduledTime,EstimatedTime:row.EstimatedTime,ActualTime:row.ActualTime } : {};
+  } catch {
+    // A supplemental SELECT must not take down the navigation resources from the procedure.
+    return {};
+  }
+}
+
 export async function getFlights(params: {
   date?: string | null;
   arrDep?: string | null;
   search?: string | null;
+  source?: string;
 }) {
   const db = await getDbConnection();
   if (!db) {
     throw new Error('Database connection currently unavailable');
   }
 
-  const result = await measureFlightStage('stored-procedure', () => db.request()
+  const source=selectFlightSource(params.source);
+  const result = source==='remote' ? {recordset:await readRemoteFlights({...params,arrDep:params.arrDep as 'A'|'D'|null})} : source==='acisplth' ? {recordset:await readAcisFlights(params)} : await measureFlightStage('stored-procedure', () => db.request()
     .input('FlightDate', sql.Date, params.date || null)
     .input('ArrDep', sql.Char(1), params.arrDep || null)
     .input('Search', sql.NVarChar(100), params.search || null)
@@ -245,7 +294,7 @@ export async function getFlights(params: {
   if (flights.length === 0) return flights;
 
   const gateMap = await measureFlightStage('gate-mapping', () =>
-    queryNumberToMappedinIdMap(db, GATE_MAPPING_TABLE, 'GateNo', uniqueNumbers(flights.map((flight) => flight.Gate)))
+    queryNumberToMappedinIdMap(db, GATE_MAPPING_TABLE, 'GateNo', uniqueNumbers(flights.map(mappedGateNumber)))
   );
   const beltMap = await measureFlightStage('belt-mapping', () =>
     queryNumberToMappedinIdMap(db, BELT_MAPPING_TABLE, 'BeltNo', uniqueNumbers(flights.map((flight) => flight.Belt)))
@@ -254,45 +303,60 @@ export async function getFlights(params: {
     queryCheckInMappings(db, uniqueCounterPairs(flights))
   );
 
-  return enrichFlightsWithNavigationMappings(flights, gateMap, beltMap, checkInMap);
+  return enrichFlightsWithAirportMetadata(
+    enrichFlightsWithNavigationMappings(flights, gateMap, beltMap, checkInMap),
+    codes => measureFlightStage('airport-catalog', () => queryAirportCatalog(db, codes))
+  );
 }
 
-export async function getFlightNavigationTargets(flightId: number): Promise<FlightNavigationPayload> {
+export async function getFlightNavigationTargets(flightId: number, options: {source?:string} = {}): Promise<FlightNavigationPayload> {
   const db = await getDbConnection();
   if (!db) {
     throw new Error('Database connection currently unavailable');
   }
 
-  const result = await db.request()
+  const source=selectFlightSource(options.source);
+  const acis=source!=='legacy';
+  const nativeFlight=source==='remote'?await readRemoteFlight(flightId):acis?await readAcisFlight(flightId):null;
+  const nativeCounters=nativeFlight?.CheckInIsland?regularCheckInCounters(nativeFlight.CheckInIsland,nativeFlight.CheckInCounterSpec).map(counterNo=>({FlightId:flightId,CheckInIsland:nativeFlight.CheckInIsland!,CounterNo:counterNo})):[];
+  const result = acis ? {recordsets:[[nativeFlight].filter(Boolean),nativeCounters]} : await db.request()
     .input('FlightId', sql.BigInt, flightId)
     .execute(flightProc('SP_GetFlightNavigationTargets'));
 
   const recordsets = result.recordsets || [];
-  const flight = ((recordsets[0]?.[0] || null) as FlightNavigationPayload['flight']);
+  const navigationFlight = ((recordsets[0]?.[0] || null) as FlightNavigationPayload['flight']);
   const counters = ((recordsets[1] || []) as FlightNavigationPayload['counters']).map((counter) => ({
     ...counter,
     CheckInIsland: String(counter.CheckInIsland || '').trim().toUpperCase()
-  }));
+  })).filter(counter => regularCheckInCounters(counter.CheckInIsland,String(counter.CounterNo)).length > 0);
 
-  if (!flight) {
+  if (!navigationFlight) {
     return { flight: null, counters: [] };
   }
 
-  const gateMap = await queryNumberToMappedinIdMap(db, GATE_MAPPING_TABLE, 'GateNo', uniqueNumbers([flight.Gate]));
+  const [flight] = await enrichFlightsWithAirportMetadata(
+    [{ ...navigationFlight, ...(acis ? {} : await queryFlightDetails(db, flightId)) }],
+    codes => queryAirportCatalog(db, codes)
+  );
+
+  const gateNumber = mappedGateNumber(flight);
+  const gateMap = await queryNumberToMappedinIdMap(db, GATE_MAPPING_TABLE, 'GateNo', uniqueNumbers([gateNumber]));
   const beltMap = await queryNumberToMappedinIdMap(db, BELT_MAPPING_TABLE, 'BeltNo', uniqueNumbers([flight.Belt]));
   const checkInMap = await queryCheckInMappings(
     db,
     counters.map((counter) => ({ island: counter.CheckInIsland, counterNo: counter.CounterNo }))
   );
+  const primaryCheckInMappedinId = selectPrimaryMappedCheckIn(flight, checkInMap)?.mappedinId ?? null;
 
   return {
     flight: {
       ...flight,
-      Gate_MappedinID: flight.Gate ? gateMap.get(flight.Gate) ?? null : null,
+      Gate_MappedinID: gateNumber ? gateMap.get(gateNumber) ?? null : null,
       Belt_MappedinID: flight.Belt ? beltMap.get(flight.Belt) ?? null : null,
-      HasGateNavigation: Boolean(flight.Gate ? gateMap.get(flight.Gate) ?? null : null),
+      PrimaryCheckIn_MappedinID: primaryCheckInMappedinId,
+      HasGateNavigation: Boolean(gateNumber ? gateMap.get(gateNumber) ?? null : null),
       HasBeltNavigation: Boolean(flight.Belt ? beltMap.get(flight.Belt) ?? null : null),
-      HasCheckInMapping: counters.some((counter) => Boolean(checkInMap.get(`${counter.CheckInIsland}:${counter.CounterNo}`)))
+      HasCheckInMapping: Boolean(primaryCheckInMappedinId)
     },
     counters: counters.map((counter) => ({
       ...counter,

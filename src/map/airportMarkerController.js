@@ -1,4 +1,4 @@
-import {getAviationMarkerPolicy, markerCoordinatesForFloor} from './aviationMarkerPolicy.js';
+import {getAviationMarkerPolicy, markerCoordinatesForFloor, arrivalBusAreaById} from './aviationMarkerPolicy.js';
 import {markerPresentation} from './markerPresentation.js';
 import {clusterAviationMarkers} from './aviationMarkerClustering.js';
 import {transitAccessAreaById} from './transitAccessAreas.mjs';
@@ -10,9 +10,57 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
   markerIdToObject, onSelect}) {
   const owned = new Map();
   let floorId = null, floorEntries = null, lastBucket = null, pendingFrame = null;
+  const pointers = new Map();
+  const pendingClicks = [];
+  let gestureMoved = false;
+  const isMapCanvas = target => target?.tagName === 'CANVAS' && target.closest?.('#mappedin-map');
+  // Labels let native wheel/touch events reach the canvas. Track movement only
+  // to distinguish an intentional tap from the click emitted after a gesture.
+  document.addEventListener('pointerdown', event => {
+    if (!isMapCanvas(event.target)) return;
+    if (!pointers.size) gestureMoved = false;
+    pointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
+    if (pointers.size > 1) gestureMoved = true;
+  }, {capture:true,passive:true});
+  const trackPointer = event => {
+    const start = pointers.get(event.pointerId);
+    if (start && Math.hypot(event.clientX-start.x,event.clientY-start.y)>8) gestureMoved = true;
+  };
+  document.addEventListener('pointermove', trackPointer, {capture:true,passive:true});
+  document.addEventListener('pointerup', event => {
+    trackPointer(event);
+    if(pointers.has(event.pointerId)&&pointers.size===1&&isMapCanvas(event.target)){
+      const element=markerAt(event),entry=element&&owned.get(element.dataset.airportKey),now=Date.now();
+      pendingClicks.push({x:event.clientX,y:event.clientY,time:now,
+        due:now+(event.pointerType==='touch'?300:0),gesture:gestureMoved,
+        object:entry?.obj||null,sourceFloorId:entry?.sourceFloorId});
+      if(pendingClicks.length>12)pendingClicks.shift();
+    }
+    pointers.delete(event.pointerId);
+  }, {capture:true,passive:true});
+  document.addEventListener('pointercancel', event => {
+    if (pointers.has(event.pointerId)) gestureMoved = true;
+    pointers.delete(event.pointerId);
+  }, {capture:true,passive:true});
+  const markerAt = event => {
+    if (!isMapCanvas(event.target) || gestureMoved ||
+      !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return null;
+    for (const element of document.querySelectorAll('.airport-poi-marker[data-airport-key]')) {
+      if (!owned.has(element.dataset.airportKey)) continue;
+      if (element.checkVisibility && !element.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})) continue;
+      const style=getComputedStyle(element),rect=element.getBoundingClientRect();
+      if (style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0) continue;
+      if (rect.width>0 && rect.height>0 && event.clientX>=rect.x && event.clientX<=rect.x+rect.width &&
+        event.clientY>=rect.y && event.clientY<=rect.y+rect.height) return element;
+    }
+    return null;
+  };
   // A distinct bucket at 17 guarantees the label threshold is exact.
-  const bucket = zoom => zoom < 17 ? 16 : zoom <= 17.5 ? 17.5 :
+  const presentationZoom = zoom => zoom < 17 ? 16 : zoom <= 17.5 ? 17.5 :
     zoom >= 21.5 ? 21.5 : Math.floor(zoom * 2) / 2;
+  // Include configured thresholds so even a fractional minZoom reconciles exactly.
+  const busAreas = [...new Set(arrivalBusAreaById.values())];
+  const bucket = zoom => `${presentationZoom(zoom)}:${busAreas.map(area => zoom >= area.markerMinZoom).join(',')}`;
 
   const choose = async (entry, event) => {
     if (entry.sourceFloorId !== mapView.currentFloor?.id) await mapView.setFloor(entry.sourceFloorId);
@@ -20,6 +68,8 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
     onSelect(entry.obj, null, event);
   };
   const pick = event => {
+    // Pointer taps are resolved once through the SDK's map-click pipeline.
+    // This DOM path is retained for focused markers and keyboard activation.
     const target = event.target.closest?.('.airport-poi-marker[data-airport-key]');
     const clicked = target && owned.get(target.dataset.airportKey);
     if (!clicked) return;
@@ -48,6 +98,9 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
   }
   function clear() {
     cancelPending();
+    pointers.clear();gestureMoved=false;
+    // A delayed SDK touch click may still arrive after navigation/floor cleanup.
+    for(const click of pendingClicks){click.object=null;click.gesture=true;}
     for (const [key, entry] of owned) remove(key, entry);
     floorEntries = null;
     floorId = null;
@@ -69,7 +122,8 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
     for (const obj of objects) {
       const accessArea = transitAccessAreaById.get(obj.id);
       const frontageArea = frontageAreaById.get(obj.id);
-      const area = accessArea || frontageArea;
+      const arrivalBusArea = arrivalBusAreaById.get(obj.id);
+      const area = accessArea || frontageArea || arrivalBusArea;
       if (area && area.floorId !== floorId) continue;
       let coordinates = markerCoordinatesForFloor(obj, floorId, overviewFloorId);
       if (!coordinates.length) continue;
@@ -83,13 +137,13 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
       const location = locations[obj.id] || locations[obj.mappedinId];
       const policy = getAviationMarkerPolicy(obj, location,
         {zoom: mapView.Camera.zoomLevel, gate: getGate(obj.id), requiredObjectIds});
-      const singleMarkerGroup = floorId === 'm_1523f7dcde647c40' &&
+      const singleMarkerGroup = arrivalBusArea?.id || (floorId === 'm_1523f7dcde647c40' &&
         Number(location?.subCategoryId ?? location?.SubCategoryID) === 135 &&
         String(obj.id || '').startsWith('o_')
         ? 'intl-security-customs-3f'
-        : null;
-      const iconPath = area ? (location?.uiImage || area.icon) :
-        (location?.subCategoryIcon || getImage(obj));
+        : null);
+      const iconPath = arrivalBusArea?.iconPath || (area ? (location?.uiImage || area.icon) :
+        (location?.subCategoryIcon || getImage(obj)));
       const icon = iconPath ? (iconPath.startsWith('/') || /^https?:/.test(iconPath) ?
         iconPath : `/icon-category/${iconPath}`) : null;
       for (const coordinate of coordinates) {
@@ -98,9 +152,11 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
     }
     return entries;
   }
-  function reconcile(zoom) {
-    lastBucket = zoom;
-    const clustered = clusterAviationMarkers(floorEntries || [], {zoom, floorId, overviewFloorId});
+  function reconcile(rawZoom) {
+    lastBucket = bucket(rawZoom);
+    const zoom = presentationZoom(rawZoom);
+    const visibleEntries = (floorEntries || []).filter(entry => rawZoom >= entry.policy.markerMinZoom);
+    const clustered = clusterAviationMarkers(visibleEntries, {zoom, floorId, overviewFloorId});
     const desired = new Map();
     for (const entry of clustered) {
       const {obj, name, icon, policy, coordinate, members, key} = entry;
@@ -109,8 +165,8 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
         ownershipKey: key, memberCount: members.length,
         checkinIsland: entry.checkin?.island || '', showLabel: zoom >= 17, zoom});
       // The SDK wrapper stays at the geographic anchor while CSS lifts its child.
-      // Pass clicks through that empty wrapper; the visible .airport-poi-marker
-      // keeps pointer-events:auto and is handled by our delegated DOM listener.
+      // Native gestures pass through the wrapper and visible marker. Our
+      // delegated click hit test retains selection at the raised label position.
       const options = {interactive: false, rank: policy.rank,
         occlude: policy.occlude, dynamicResize: policy.dynamicResize,
         placement: ['center'], lowPriorityPin: {enabled: false}};
@@ -144,7 +200,7 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
     cancelPending();
     syncFloor();
     floorEntries = collectFloorEntries();
-    reconcile(bucket(mapView.Camera.zoomLevel));
+    reconcile(mapView.Camera.zoomLevel);
   }
   mapView.on('camera-change', () => {
     const targetBucket = bucket(mapView.Camera.zoomLevel);
@@ -155,8 +211,38 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
       syncFloor();
       if (floorEntries === null) floorEntries = collectFloorEntries();
       const nextBucket = bucket(mapView.Camera.zoomLevel);
-      if (nextBucket !== lastBucket) reconcile(nextBucket);
+      if (nextBucket !== lastBucket) reconcile(mapView.Camera.zoomLevel);
     });
   });
-  return {refresh, clear, count: () => owned.size};
+  const resolveMapClick = event => {
+    // SDK 6.9 only retains {button}, not the DOM target or pointer coordinates.
+    // Match its scene hit back to the interaction captured at pointerup. Touch
+    // browsers can emit immediately or ~300ms later; retain the selected object
+    // across camera/LOD changes and consume compatibility callbacks only once.
+    const pointer=event?.originalEvent||event?.pointerEvent||event;
+    if(pointer?.target&&!isMapCanvas(pointer.target))return null;
+    let point=Number.isFinite(pointer?.clientX)?{x:pointer.clientX,y:pointer.clientY}:null;
+    if(!point&&event?.coordinate){
+      try{
+        const projected=mapView.getScreenCoordinateFromCoordinate(event.coordinate);
+        const rect=mapView.container.getBoundingClientRect();
+        point={x:projected.x+rect.left,y:projected.y+rect.top};
+      }catch{return null;}
+    }
+    if(!point)return null;
+    const now=Date.now();
+    const score=click=>Math.min(now-click.time,Math.abs(now-click.due))+(click.consumed?100:0);
+    const candidates=pendingClicks.map((click,index)=>({click,index})).filter(({click})=>
+      now-click.time<2000&&(now-click.time<80||click.due<=now+40)&&
+      (!click.gesture||now-click.time<80||Math.abs(now-click.due)<100)&&
+      Math.hypot(click.x-point.x,click.y-point.y)<12);
+    candidates.sort((a,b)=>score(a.click)-score(b.click)||Number(a.click.gesture)-Number(b.click.gesture));
+    const index=candidates[0]?.index??-1;
+    if(index<0)return null;
+    const click=pendingClicks[index];
+    if(click.consumed)return {gesture:true,object:null};
+    click.consumed=true;
+    return click;
+  };
+  return {refresh, clear, resolveMapClick, count: () => owned.size};
 }

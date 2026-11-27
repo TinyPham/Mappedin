@@ -8,7 +8,7 @@ import fs from 'fs';
 // - root/.env when running ts-node backend/server.ts
 // - root/.env when running node backend/dist/server.js
 // - current working directory .env for service managers launched from project root
-for (const envPath of [
+for (const envPath of process.env.PORTAL_ISOLATED_DB_CONFIG === '1' ? [] : [
     path.join(process.cwd(), '.env'),
     path.join(__dirname, '../.env'),
     path.join(__dirname, '../../.env')

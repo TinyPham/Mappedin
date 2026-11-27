@@ -1,0 +1,30 @@
+{
+  "mode": "simulation",
+  "usePublishedReferences": true,
+  "visualHeightRatio": 0.25,
+  "maxVisualHeightMeters": 400000,
+  "simulationCruiseSpeedMps": 190,
+  "estimatedBlockMinutes": 30,
+  "unsourcedDistanceFactor": 1.05,
+  "blockTimeProfiles": [
+    { "maxDistanceMeters": 800000, "cruiseSpeedMps": 180, "fixedMinutes": 25 },
+    { "maxDistanceMeters": 1800000, "cruiseSpeedMps": 205, "fixedMinutes": 30 },
+    { "maxDistanceMeters": 4000000, "cruiseSpeedMps": 225, "fixedMinutes": 35 },
+    { "maxDistanceMeters": null, "cruiseSpeedMps": 240, "fixedMinutes": 40 }
+  ],
+  "minIntervals": 192,
+  "networkMinIntervals": 512,
+  "minIntervalsPerSegment": 6,
+  "maxIntervalMeters": 10000,
+  "maxIntervals": 2048,
+  "boundaryReferenceCullMeters": 5000,
+  "boundaryReferenceLegRatio": 0.2,
+  "boundaryReferenceTurnDegrees": 120,
+  "arrows": true,
+  "arrowCycleSeconds": 18,
+  "sources": [
+    "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap5_section_1.html",
+    "https://ganpportal.icao.int/ASBU/KPI?IDs=4"
+  ],
+  "note": "Simulation for reference/missing geometry; available observed provider tracks retain their original sourced behavior. Published network vertices are retained except a near-airport boundary fix may remain provenance-only when forcing it into the illustrative connector would create a severe backtracking hairpin. Geographic links fill illustrative airport connections. Vertical arch height is a display effect, not aircraft altitude or operational clearance. Flight duration prefers a sourced provider block time when available; otherwise it uses distance-banded jet cruise profiles plus terminal/taxi overhead and an unsourced distance factor. The fallback is still an estimate, not a timetable or observed duration. Set mode to sourced-only to disable illustrative links; provider configuration remains in backend/config/flightPathConfig.ts."
+}

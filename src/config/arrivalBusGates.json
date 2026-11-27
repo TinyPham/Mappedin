@@ -1,0 +1,44 @@
+{
+  "database": "MappedIn3DModels",
+  "source": "T1 passenger-flow draft 20260710",
+  "areas": [
+    {
+      "id": "domestic-arrival-bus-gf",
+      "areaClass": "arrival-bus",
+      "trafficClass": "domestic",
+      "spaceIds": ["s_b90c9a7a0035b7bd", "s_1d1eecf364e37514"],
+      "areaListIds": [409, 410],
+      "doorIds": {"s_b90c9a7a0035b7bd": "e_6ee53dd14001e6bf", "s_1d1eecf364e37514": "e_c1990a73154beabe"},
+      "floorId": "m_dae8f26a40f6017f",
+      "floorName": "GF",
+      "iconPath": "Connection/entrance.png",
+      "markerMinZoom": 17,
+      "translations": {
+        "vn": {"name": "Gate đến xe buýt (Quốc nội)", "description": "Xe buýt từ vị trí đỗ tàu bay đưa khách đến khu vực phía tây tầng GF. Đi theo biển chỉ dẫn và cầu thang bộ, thang cuốn hoặc thang máy hiện có lên tầng 1F, vào hành lang khách đến nội địa, nhận hành lý rồi ra sảnh công cộng."},
+        "en": {"name": "Domestic bus arrivals gate", "description": "Buses from remote aircraft stands arrive at the west side of GF. Follow signs and the existing stairs, escalator or elevator to 1F, then the domestic arrivals corridor, baggage claim and public arrivals hall."},
+        "zh": {"name": "国内摆渡车到达口", "description": "远机位摆渡车在GF层西侧下客。请按指示通过现有楼梯、自动扶梯或电梯前往1F层，进入国内到达通道，提取行李后前往公共到达大厅。"},
+        "ja": {"name": "国内線バス到着ゲート", "description": "沖止め駐機場からのバスはGF階西側に到着します。案内に従い、既存の階段、エスカレーターまたはエレベーターで1F階へ上がり、国内線到着通路、手荷物受取所を経て一般到着ロビーへお進みください。"},
+        "ko": {"name": "국내선 버스 도착 게이트", "description": "원격 주기장에서 출발한 버스는 GF층 서쪽에 도착합니다. 안내 표지에 따라 기존 계단, 에스컬레이터 또는 엘리베이터로 1F층에 올라가 국내선 도착 통로와 수하물 수취 구역을 거쳐 일반 도착 홀로 이동하세요."}
+      }
+    },
+    {
+      "id": "international-arrival-bus-gf",
+      "areaClass": "arrival-bus",
+      "trafficClass": "international",
+      "spaceIds": ["s_b9e48319875b983d", "s_f7db17aa4d530a32"],
+      "areaListIds": [1559, 1560],
+      "doorIds": {"s_b9e48319875b983d": "e_c847f8f47bc891fa", "s_f7db17aa4d530a32": "e_97034057826db2db"},
+      "floorId": "m_dae8f26a40f6017f",
+      "floorName": "GF",
+      "iconPath": "Connection/entrance.png",
+      "markerMinZoom": 17,
+      "translations": {
+        "vn": {"name": "Gate đến xe buýt (Quốc tế)", "description": "Xe buýt từ vị trí đỗ tàu bay đưa khách đến khu vực phía bắc tầng GF. Đi theo biển chỉ dẫn và cầu thang bộ, thang cuốn hoặc thang máy hiện có lên tầng 1F, vào hành lang khách đến quốc tế, qua kiểm dịch y tế và nhập cảnh, nhận hành lý, qua hải quan rồi ra sảnh công cộng."},
+        "en": {"name": "International bus arrivals gate", "description": "Buses from remote aircraft stands arrive at the north side of GF. Follow signs and the existing stairs, escalator or elevator to 1F, then the international arrivals corridor, health screening and immigration, baggage claim, customs and public arrivals hall."},
+        "zh": {"name": "国际摆渡车到达口", "description": "远机位摆渡车在GF层北侧下客。请按指示通过现有楼梯、自动扶梯或电梯前往1F层，进入国际到达通道，依次通过卫生检疫和入境检查、行李提取及海关，然后前往公共到达大厅。"},
+        "ja": {"name": "国際線バス到着ゲート", "description": "沖止め駐機場からのバスはGF階北側に到着します。案内に従い、既存の階段、エスカレーターまたはエレベーターで1F階へ上がり、国際線到着通路、検疫・入国審査、手荷物受取所、税関を経て一般到着ロビーへお進みください。"},
+        "ko": {"name": "국제선 버스 도착 게이트", "description": "원격 주기장에서 출발한 버스는 GF층 북쪽에 도착합니다. 안내 표지에 따라 기존 계단, 에스컬레이터 또는 엘리베이터로 1F층에 올라가 국제선 도착 통로, 검역 및 입국 심사, 수하물 수취, 세관을 거쳐 일반 도착 홀로 이동하세요."}
+      }
+    }
+  ]
+}

@@ -13,7 +13,7 @@
   <main id="admin-login-view" class="login-shell">
     <section class="login-card" aria-labelledby="admin-login-title">
       <img class="login-brand-logo" src="/LTIA-logo.png" alt="Cảng Hàng không Quốc tế Long Thành - Long Thanh International Airport">
-      <h1 id="admin-login-title">Map Administration</h1>
+      <h1 id="admin-login-title">Quản trị bản đồ</h1>
       <p class="login-copy">Đăng nhập để quản trị kiosk, nội dung bản đồ và tài khoản vận hành.</p>
 
       <form id="admin-login-form" class="stack-form">
@@ -57,23 +57,33 @@
   <div id="admin-portal-view" class="portal-shell" hidden>
     <aside class="portal-sidebar">
       <div class="portal-brand">
-        <div class="brand-mark small">LT</div>
+        <div class="brand-mark small" aria-hidden="true">LT</div>
         <div>
-          <strong>LTIA Map Admin</strong>
-          <span>Operations Portal</span>
+          <strong>Bản đồ LTIA</strong>
+          <span>Quản trị vận hành</span>
         </div>
       </div>
 
       <nav class="portal-nav" aria-label="Điều hướng quản trị">
+        <span class="nav-group-label">Vận hành</span>
         <button type="button" class="nav-item active" data-admin-section="dashboard">Tổng quan</button>
         <button type="button" class="nav-item" data-admin-section="kiosks">Kiosk</button>
+        <span class="nav-group-label">Nội dung và dịch vụ</span>
         <button type="button" class="nav-item" data-admin-section="locations">Khu vực & POI</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="service" data-v3-only hidden>Dịch vụ sân bay</button>
+        <button type="button" class="nav-item" data-admin-section="categories">Danh mục</button>
+        <button type="button" class="nav-item" data-admin-section="floors">Tòa nhà và tầng</button>
+        <button type="button" class="nav-item" data-admin-section="assets">Thư viện tài nguyên</button>
         <button type="button" class="nav-item" data-admin-section="models">Model 3D</button>
+        <span class="nav-group-label">Hệ thống</span>
+        <button type="button" class="nav-item" data-admin-section="releases">Quản lý phát hành</button>
+        <button type="button" class="nav-item" data-admin-section="runtime-settings">Cấu hình hiển thị</button>
+        <button type="button" class="nav-item" data-admin-section="integrations">Tích hợp dữ liệu</button>
         <button type="button" class="nav-item" data-admin-section="account">Tài khoản</button>
       </nav>
 
       <div class="sidebar-actions">
-        <a class="secondary-link" href="/admin/map">Mở trình biên tập bản đồ</a>
+        <a class="secondary-link" href="/admin/map" data-map-editor-link hidden>Mở trình biên tập bản đồ</a>
         <button id="admin-logout" type="button" class="danger-link">Đăng xuất</button>
       </div>
     </aside>
@@ -81,8 +91,8 @@
     <section class="portal-content">
       <header class="portal-header">
         <div>
-          <p class="eyebrow">Administration</p>
           <h1 id="portal-page-title">Tổng quan</h1>
+          <small class="portal-environment" data-staging-content hidden>Môi trường kiểm thử</small>
         </div>
         <div class="session-chip">
           <span id="admin-current-user">—</span>
@@ -112,23 +122,21 @@
           <article class="panel-card">
             <div class="panel-heading">
               <div>
-                <p class="eyebrow">Kiosk runtime</p>
-                <h2>URL triển khai vật lý</h2>
+                <h2>Triển khai kiosk</h2>
               </div>
             </div>
-            <p>Mỗi kiosk dùng một URL ổn định dạng <code>/kiosk/LT-DEP-001</code>. Tầng, vị trí gốc, heading và zoom được tải từ database.</p>
+            <p>Mỗi kiosk có một đường dẫn riêng. Tầng, vị trí gốc, hướng nhìn và mức thu phóng được tải từ cơ sở dữ liệu.</p>
             <button type="button" class="secondary-button" data-admin-section="kiosks">Quản lý kiosk</button>
           </article>
 
-          <article class="panel-card">
+          <article class="panel-card" data-map-editor-card hidden>
             <div class="panel-heading">
               <div>
-                <p class="eyebrow">Map editor</p>
                 <h2>Chỉnh sửa trực tiếp trên bản đồ</h2>
               </div>
             </div>
             <p>Dùng trình biên tập bản đồ khi cần chọn tọa độ trực quan, đặt model 3D hoặc chỉnh màu khu vực.</p>
-            <a class="primary-link" href="/admin/map">Mở Map Editor</a>
+            <a class="primary-link" href="/admin/map" data-map-editor-link hidden>Mở trình biên tập</a>
           </article>
         </div>
       </section>
@@ -136,10 +144,9 @@
       <section class="admin-section" id="section-kiosks" data-section-panel="kiosks">
         <div class="section-toolbar">
           <div>
-            <p class="eyebrow">Device management</p>
             <h2>Quản lý kiosk</h2>
           </div>
-          <button id="kiosk-new" type="button" class="primary-button compact">+ Kiosk mới</button>
+          <button id="kiosk-new" type="button" class="primary-button compact" hidden>+ Kiosk mới</button>
         </div>
 
         <div class="workspace-grid">
@@ -164,9 +171,9 @@
 
           <article class="panel-card form-pane">
             <form id="kiosk-admin-form" class="stack-form">
+              <p id="kiosk-read-only" class="field-help" hidden>Chọn kiosk để xem cấu hình thiết bị.</p>
               <div class="form-title-row">
                 <div>
-                  <p class="eyebrow">Configuration</p>
                   <h3 id="kiosk-form-title">Kiosk mới</h3>
                 </div>
                 <span id="kiosk-launch-url" class="mono-chip"></span>
@@ -212,15 +219,15 @@
               <div id="kiosk-origin-coordinate-fields" hidden>
                 <div class="form-grid three">
                   <label>
-                    <span>Floor ID</span>
+                    <span>Mã tầng</span>
                     <input id="kiosk-floor-id">
                   </label>
                   <label>
-                    <span>Latitude</span>
+                    <span>Vĩ độ</span>
                     <input id="kiosk-latitude" type="number" step="any">
                   </label>
                   <label>
-                    <span>Longitude</span>
+                    <span>Kinh độ</span>
                     <input id="kiosk-longitude" type="number" step="any">
                   </label>
                 </div>
@@ -228,19 +235,19 @@
 
               <div class="form-grid two">
                 <label>
-                  <span>Heading (0–359.999)</span>
+                  <span>Hướng nhìn (0–359,999°)</span>
                   <input id="kiosk-heading" type="number" min="0" max="359.9999" step="0.0001">
                 </label>
                 <label>
-                  <span>Zoom mặc định (1–30)</span>
+                  <span>Thu phóng mặc định (1–30)</span>
                   <input id="kiosk-default-zoom" type="number" min="1" max="30" step="0.1">
                 </label>
               </div>
 
               <p id="kiosk-form-message" class="form-message" role="status"></p>
               <div class="form-actions">
-                <button id="kiosk-save" class="primary-button" type="submit">Lưu cấu hình</button>
-                <a id="kiosk-open-link" class="secondary-link" href="#" target="_blank" rel="noopener">Mở URL kiosk</a>
+                <button id="kiosk-save" class="primary-button" type="submit" hidden>Lưu cấu hình</button>
+                <a id="kiosk-open-link" class="secondary-link" href="#" target="_blank" rel="noopener" hidden>Mở URL kiosk</a>
               </div>
             </form>
           </article>
@@ -248,20 +255,25 @@
       </section>
 
       <section class="admin-section" id="section-locations" data-section-panel="locations">
+        <nav class="portal-subnav" data-staging-content aria-label="Quản lý khu vực">
+          <button type="button" data-admin-section="locations">Danh sách khu vực</button>
+          <button type="button" data-admin-section="places">Hồ sơ Place</button>
+          <button type="button" data-admin-section="place-management" data-v3-only hidden>Quản lý nội dung</button>
+        </nav>
         <div class="section-toolbar">
           <div>
-            <p class="eyebrow">Map content</p>
-            <h2>Khu vực & POI</h2>
+            <h2>Danh sách khu vực và điểm quan tâm</h2>
           </div>
-          <button id="location-new" type="button" class="primary-button compact">+ Thêm khu vực</button>
+          <span class="field-help">Khu vực mới được tạo qua quy trình đồng bộ nguồn đã xác thực.</span>
         </div>
         <article class="panel-card">
           <div class="list-toolbar">
-            <input type="search" id="searchInput" placeholder="Tìm theo tên hoặc Mappedin ID">
+            <input type="search" id="searchInput" placeholder="Tìm theo từ khóa, tên hoặc Mappedin ID">
             <select id="categoryFilter">
               <option value="">Tất cả danh mục</option>
             </select>
           </div>
+          <p id="location-list-count" class="field-help" role="status"></p>
           <div class="table-wrap">
             <table>
               <thead>
@@ -275,26 +287,560 @@
               <tbody id="locationTableBody"></tbody>
             </table>
           </div>
+          <p id="location-list-empty" class="empty-state" hidden>Không tìm thấy khu vực hoặc POI phù hợp.</p>
         </article>
+      </section>
+
+      <section class="admin-section" id="section-places" data-section-panel="places" aria-busy="false">
+        <nav class="portal-subnav" data-staging-content aria-label="Quản lý khu vực">
+          <button type="button" data-admin-section="locations">Danh sách khu vực</button>
+          <button type="button" data-admin-section="places">Hồ sơ Place</button>
+          <button type="button" data-admin-section="place-management" data-v3-only hidden>Quản lý nội dung</button>
+        </nav>
+        <div class="section-toolbar">
+          <div><h2>Hồ sơ từng khu vực</h2></div>
+          <span id="place-list-count" class="mono-chip">—</span>
+        </div>
+        <p class="field-help place-context">Danh mục và tầng giữ theo dữ liệu hiện tại. Khu vực có thể không cần gán danh mục.</p>
+        <article class="panel-card">
+          <form id="place-filter-form" class="place-filters">
+            <label class="place-search"><span>Tìm hồ sơ</span><input id="place-q" type="search" maxlength="200" placeholder="Tên, PlaceId, AreaListID hoặc MappedinID"></label>
+            <label><span>Tầng</span><select id="place-floor"><option value="">Tất cả tầng</option></select></label>
+            <label><span>Danh mục</span><select id="place-category"><option value="">Tất cả danh mục</option></select></label>
+            <label><span>Loại hồ sơ</span><select id="place-identityKind"><option value="">Tất cả loại</option><option value="legacy_unknown">Chưa phân loại</option><option value="physical">Khu vực vật lý</option><option value="service">Dịch vụ</option></select></label>
+            <label><span>Trạng thái</span><select id="place-lifecycle"><option value="">Tất cả trạng thái</option><option value="published">Đang sử dụng</option><option value="draft">Dự thảo</option><option value="retired">Ngừng sử dụng</option></select></label>
+            <label><span>Số dòng</span><select id="place-pageSize"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+            <button id="place-apply" type="submit" class="primary-button compact">Áp dụng</button>
+            <button id="place-refresh" type="button" class="secondary-button compact">Tải lại</button>
+          </form>
+          <p id="place-list-message" class="form-message" role="status" aria-live="polite"></p>
+          <div class="table-wrap"><table class="place-table">
+            <caption class="visually-hidden">Danh sách hồ sơ địa điểm hiện tại</caption>
+            <thead><tr><th scope="col">Tên khu vực</th><th scope="col">PlaceId</th><th scope="col">MappedinID</th><th scope="col">Tầng</th><th scope="col">Danh mục</th><th scope="col">Loại hồ sơ</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="place-list-body"></tbody>
+          </table></div>
+          <p id="place-list-empty" class="empty-state" hidden>Không có hồ sơ phù hợp với bộ lọc.</p>
+          <div class="place-pagination" aria-label="Phân trang hồ sơ">
+            <button id="place-previous" type="button" class="secondary-button compact" disabled>Trang trước</button>
+            <span id="place-page-label" role="status">—</span>
+            <button id="place-next" type="button" class="secondary-button compact" disabled>Trang sau</button>
+          </div>
+        </article>
+      </section>
+
+      <section class="admin-section" id="section-place-management" data-section-panel="place-management">
+        <nav class="portal-subnav" aria-label="Quản lý khu vực">
+          <button type="button" data-admin-section="locations">Danh sách khu vực</button>
+          <button type="button" data-admin-section="places">Hồ sơ Place</button>
+          <button type="button" data-admin-section="place-management">Quản lý nội dung</button>
+        </nav>
+        <div id="portal-v3-content"></div>
+      </section>
+
+      <section class="admin-section release-section" id="section-categories" data-section-panel="categories" aria-busy="false">
+        <div data-operational-content hidden class="panel-grid">
+          <article class="panel-card list-pane"><h2>Nhóm danh mục</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Tên</th></tr></thead><tbody id="operational-category-body"></tbody></table></div></article>
+          <article class="panel-card list-pane"><h2>Danh mục con</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Nhóm cha</th><th>Tên</th></tr></thead><tbody id="operational-subcategory-body"></tbody></table></div></article>
+        </div>
+        <div data-staging-content>
+        <div class="section-toolbar">
+          <div>
+            <p>Bản nháp danh mục. Dữ liệu legacy và gán Place chỉ dùng để tham chiếu.</p>
+            <p id="category-planning-revision"></p>
+          </div>
+          <button id="category-planning-refresh" type="button" class="secondary-button compact">Tải lại</button>
+        </div>
+        <p id="category-planning-message" class="form-message" role="status" aria-live="polite"></p>
+        <div class="panel-grid">
+          <article id="category-planning-editor" class="panel-card form-pane" hidden>
+            <form id="category-planning-form" class="stack-form">
+              <h2 id="category-planning-editor-title"></h2>
+              <p id="category-planning-edit-target" hidden></p>
+              <div id="category-planning-metadata" class="stack-form">
+                <div class="form-grid three">
+                  <label>Tên tiếng Việt<input id="category-planning-name-vi" maxlength="200" required></label>
+                  <label>Tên tiếng Anh<input id="category-planning-name-en" maxlength="200"></label>
+                  <label>Tên tiếng Trung<input id="category-planning-name-zh" maxlength="200"></label>
+                  <label>Tên tiếng Nhật<input id="category-planning-name-ja" maxlength="200"></label>
+                  <label>Tên tiếng Hàn<input id="category-planning-name-ko" maxlength="200"></label>
+                  <label>Thứ tự hiển thị<input id="category-planning-display-order" type="number" min="-2147483648" max="2147483647" step="1" required></label>
+                  <label>Đường dẫn biểu tượng<input id="category-planning-icon-ref" maxlength="500" placeholder="icons/ten-bieu-tuong.svg"></label>
+                </div>
+                <div id="category-planning-child-fields" class="stack-form" hidden>
+                  <label>Nhóm cha<select id="category-planning-parent" required></select></label>
+                  <div role="group" aria-labelledby="category-planning-template-heading">
+                    <h3 id="category-planning-template-heading">Trường tùy chỉnh của mẫu</h3>
+                    <div id="category-planning-template-fields" class="form-grid three"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button id="category-planning-preview" type="submit" class="secondary-button" disabled>Xem trước thay đổi</button>
+                <button id="category-planning-cancel" type="button" class="secondary-button">Hủy</button>
+              </div>
+              <div id="category-planning-review" class="table-wrap" hidden>
+                <h3>Kiểm tra thay đổi</h3>
+                <table>
+                  <thead><tr><th scope="col">Thuộc tính</th><th id="category-planning-review-before" scope="col">Bản nháp hiện tại</th><th scope="col">Đề xuất</th></tr></thead>
+                  <tbody id="category-planning-review-body"></tbody>
+                </table>
+              </div>
+              <div class="form-actions">
+                <button id="category-planning-apply" type="button" class="primary-button" hidden>Xác nhận áp dụng</button>
+                <button id="category-planning-retry" type="button" class="primary-button" hidden>Thử lại thao tác</button>
+              </div>
+            </form>
+          </article>
+          <article class="panel-card list-pane">
+            <div class="panel-heading">
+              <h2>Bản nháp danh mục</h2>
+              <div class="form-actions">
+                <button id="category-planning-new-group" type="button" class="secondary-button compact" disabled>Thêm nhóm</button>
+                <button id="category-planning-new-subcategory" type="button" class="secondary-button compact" disabled>Thêm danh mục con</button>
+              </div>
+            </div>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Loại</th><th scope="col">Nguồn legacy</th><th scope="col">Nhóm cha</th><th scope="col">VI</th><th scope="col">EN</th><th scope="col">ZH</th><th scope="col">JA</th><th scope="col">KO</th><th scope="col">Thứ tự</th><th scope="col">Biểu tượng</th><th scope="col">Trường của mẫu</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+              <tbody id="category-planning-drafts-body"></tbody>
+            </table></div>
+            <p id="category-planning-drafts-empty" class="empty-state" hidden>Chưa có bản nháp danh mục.</p>
+          </article>
+          <article class="panel-card list-pane">
+            <h2>Nhóm legacy</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">ID</th><th scope="col">VI</th><th scope="col">EN</th><th scope="col">ZH</th><th scope="col">JA</th><th scope="col">KO</th><th scope="col">Thứ tự</th><th scope="col">Biểu tượng</th><th scope="col">Số danh mục con</th><th scope="col">Thao tác bản nháp</th></tr></thead>
+              <tbody id="category-planning-legacy-groups-body"></tbody>
+            </table></div>
+            <p id="category-planning-legacy-groups-empty" class="empty-state" hidden>Chưa có nhóm legacy.</p>
+          </article>
+          <article class="panel-card list-pane">
+            <h2>Danh mục con legacy</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">ID</th><th scope="col">Nhóm cha</th><th scope="col">VI</th><th scope="col">EN</th><th scope="col">ZH</th><th scope="col">JA</th><th scope="col">KO</th><th scope="col">Thứ tự</th><th scope="col">Biểu tượng</th><th scope="col">Số Place</th><th scope="col">Thao tác bản nháp</th></tr></thead>
+              <tbody id="category-planning-legacy-subcategories-body"></tbody>
+            </table></div>
+            <p id="category-planning-legacy-subcategories-empty" class="empty-state" hidden>Chưa có danh mục con legacy.</p>
+          </article>
+        </div>
+        </div>
+      </section>
+
+      <section class="admin-section release-section" id="section-floors" data-section-panel="floors">
+        <article data-operational-content hidden class="panel-card list-pane"><h2>Tầng hiện tại</h2><div class="table-wrap"><table><thead><tr><th>Mã tầng</th><th>Tên</th><th>Mappedin ID</th></tr></thead><tbody id="operational-floor-body"></tbody></table></div></article>
+        <div data-staging-content>
+        <div class="section-toolbar">
+          <div>
+            <p>Chỉnh sửa quy hoạch. Dữ liệu này không được dùng cho hình học, dẫn đường hoặc bản đồ công khai.</p>
+            <p id="floor-planning-revision"></p>
+          </div>
+          <button id="floor-planning-refresh" type="button" class="secondary-button compact">Tải lại</button>
+        </div>
+        <p id="floor-planning-message" class="form-message" role="status" aria-live="polite"></p>
+        <div class="panel-grid">
+          <article class="panel-card list-pane">
+            <h2>Tầng legacy</h2>
+            <p>Tham chiếu chỉ đọc từ nguồn <code>legacy-import:v1</code>.</p>
+            <div class="table-wrap"><table>
+              <caption class="visually-hidden">Tầng legacy và số lượng tham chiếu</caption>
+              <thead><tr><th scope="col">Mã legacy</th><th scope="col">ID tầng</th><th scope="col">Vòng đời</th><th scope="col">Mã tầng nguồn</th><th scope="col">Liên kết</th><th scope="col">Bản dịch</th><th scope="col">Place</th><th scope="col">Model</th><th scope="col">Kiosk</th><th scope="col">Tài nguyên</th></tr></thead>
+              <tbody id="floor-planning-legacy-body"></tbody>
+            </table></div>
+            <p id="floor-planning-legacy-empty" class="empty-state" hidden>Chưa có tham chiếu tầng legacy.</p>
+          </article>
+          <article id="floor-planning-editor" class="panel-card form-pane" hidden>
+            <form id="floor-planning-form" class="stack-form">
+              <h2 id="floor-planning-editor-title"></h2>
+              <p id="floor-planning-edit-target" hidden></p>
+              <div id="floor-planning-metadata" class="form-grid three">
+                <label>Mã<input id="floor-planning-code" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" required></label>
+                <label>Tên tiếng Việt<input id="floor-planning-name-vi" maxlength="200" required></label>
+                <label>Tên tiếng Anh<input id="floor-planning-name-en" maxlength="200"></label>
+              </div>
+              <div id="floor-planning-floor-fields" class="stack-form" hidden>
+                <div class="form-grid three">
+                  <label>Tòa nhà<select id="floor-planning-building-id" required></select></label>
+                  <label>Loại tầng<select id="floor-planning-kind">
+                    <option value="standard">Thông thường</option><option value="mezzanine">Tầng lửng</option><option value="basement">Tầng hầm</option>
+                  </select></label>
+                  <label>Vai trò<select id="floor-planning-role">
+                    <option value="arrival">Đến</option><option value="departure">Đi</option><option value="transfer">Nối chuyến</option><option value="concourse">Sảnh</option><option value="service">Dịch vụ</option><option value="other">Khác</option>
+                  </select></label>
+                  <label>Thứ tự<input id="floor-planning-sort-order" type="number" min="0" max="9007199254740991" step="1" required></label>
+                  <label>Cao độ (m)<input id="floor-planning-elevation-meters" type="number" step="any"></label>
+                  <label class="toggle-line"><input id="floor-planning-visible-in-preview" type="checkbox">Hiện trong bản xem trước</label>
+                </div>
+                <div>
+                  <label class="toggle-line"><input id="floor-planning-camera-enabled" type="checkbox">Thiết lập camera xem trước</label>
+                  <div id="floor-planning-camera-fields" class="form-grid three" hidden>
+                    <label>Vĩ độ<input id="floor-planning-latitude" type="number" min="-90" max="90" step="any" required></label>
+                    <label>Kinh độ<input id="floor-planning-longitude" type="number" min="-180" max="180" step="any" required></label>
+                    <label>Zoom<input id="floor-planning-zoom" type="number" min="0" max="24" step="any" required></label>
+                    <label>Góc hướng (°)<input id="floor-planning-heading" type="number" min="0" step="any" required></label>
+                    <label>Góc nghiêng (°)<input id="floor-planning-pitch" type="number" min="0" max="85" step="any" required></label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button id="floor-planning-preview" type="submit" class="secondary-button" disabled>Xem trước thay đổi</button>
+                <button id="floor-planning-cancel" type="button" class="secondary-button">Hủy</button>
+              </div>
+              <div id="floor-planning-review" class="table-wrap" hidden>
+                <h3>Kiểm tra thay đổi</h3>
+                <table>
+                  <thead><tr><th scope="col">Thuộc tính</th><th scope="col">Trước</th><th scope="col">Sau</th></tr></thead>
+                  <tbody id="floor-planning-review-body"></tbody>
+                </table>
+              </div>
+              <div class="form-actions">
+                <button id="floor-planning-apply" type="button" class="primary-button" hidden>Xác nhận áp dụng</button>
+                <button id="floor-planning-retry" type="button" class="primary-button" hidden>Thử lại thao tác</button>
+              </div>
+            </form>
+          </article>
+          <article class="panel-card list-pane">
+            <div class="panel-heading">
+              <h2>Tòa nhà quy hoạch</h2>
+              <button id="floor-planning-new-building" type="button" class="secondary-button compact" disabled>Thêm tòa nhà</button>
+            </div>
+            <div class="table-wrap"><table>
+              <caption class="visually-hidden">Tòa nhà quy hoạch</caption>
+              <thead><tr><th scope="col">Mã</th><th scope="col">Tên tiếng Việt</th><th scope="col">Tên tiếng Anh</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+              <tbody id="floor-planning-buildings-body"></tbody>
+            </table></div>
+            <p id="floor-planning-buildings-empty" class="empty-state" hidden>Chưa có tòa nhà quy hoạch.</p>
+          </article>
+          <article class="panel-card list-pane">
+            <div class="panel-heading">
+              <h2>Tầng quy hoạch</h2>
+              <button id="floor-planning-new-floor" type="button" class="secondary-button compact" disabled>Thêm tầng</button>
+            </div>
+            <div class="table-wrap"><table>
+              <caption class="visually-hidden">Tầng quy hoạch</caption>
+              <thead><tr><th scope="col">Tòa nhà</th><th scope="col">Mã</th><th scope="col">Tên tiếng Việt</th><th scope="col">Tên tiếng Anh</th><th scope="col">Loại</th><th scope="col">Vai trò</th><th scope="col">Thứ tự</th><th scope="col">Cao độ (m)</th><th scope="col">Hiện khi xem trước</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+              <tbody id="floor-planning-floors-body"></tbody>
+            </table></div>
+            <p id="floor-planning-floors-empty" class="empty-state" hidden>Chưa có tầng quy hoạch.</p>
+          </article>
+        </div>
+        </div>
+      </section>
+
+      <section class="admin-section" id="section-assets" data-section-panel="assets">
+        <div class="section-toolbar">
+          <p>Thư viện ảnh dùng cho nội dung quản trị. Duyệt ảnh xác nhận phiên bản trong thư viện.</p>
+          <button id="asset-library-refresh" type="button" class="secondary-button compact" disabled>Tải lại</button>
+        </div>
+        <p id="asset-library-message" class="form-message" role="status"></p>
+        <button id="asset-library-retry" type="button" class="primary-button" hidden>Thử lại yêu cầu</button>
+        <div class="panel-grid">
+          <article class="panel-card">
+            <h2 id="asset-library-upload-heading">Tải lên tài nguyên mới</h2>
+            <form id="asset-library-upload-form" class="stack-form" aria-labelledby="asset-library-upload-heading">
+              <div class="form-grid two">
+                <label>Loại tài nguyên
+                  <select id="asset-library-kind" disabled>
+                    <option value="photo">Ảnh</option>
+                    <option value="icon">Biểu tượng</option>
+                    <option value="thumbnail">Ảnh thu nhỏ</option>
+                  </select>
+                </label>
+                <label>Tên tài nguyên<input id="asset-library-label" maxlength="160" required disabled></label>
+                <label>Bằng chứng quyền sử dụng<input id="asset-library-license" maxlength="500" required disabled></label>
+                <label>Mô tả ảnh (alt, không bắt buộc)<input id="asset-library-alt" maxlength="200" disabled></label>
+              </div>
+              <label>Tệp ảnh
+                <input id="asset-library-file" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="asset-library-file-help" required disabled>
+              </label>
+              <p id="asset-library-file-help" class="field-help">PNG, JPEG hoặc WebP tĩnh. Tối đa 5 MiB và 4096 px mỗi cạnh. Để trống mô tả với ảnh trang trí.</p>
+              <p id="asset-library-upload-target" hidden></p>
+              <div class="form-actions">
+                <button id="asset-library-upload" type="submit" class="primary-button" disabled>Tải lên</button>
+                <button id="asset-library-cancel-append" type="button" class="secondary-button" hidden>Hủy thêm phiên bản</button>
+              </div>
+            </form>
+          </article>
+          <article class="panel-card">
+            <h2>Phiên bản mới nhất</h2>
+            <div class="table-wrap">
+              <table aria-label="Phiên bản mới nhất của từng tài nguyên">
+                <thead><tr><th scope="col">Tài nguyên</th><th scope="col">Loại</th><th scope="col">Phiên bản</th><th scope="col">Trạng thái</th></tr></thead>
+                <tbody id="asset-library-list-body"></tbody>
+              </table>
+            </div>
+            <p id="asset-library-empty" class="empty-state" hidden>Chưa có tài nguyên.</p>
+            <div id="asset-library-pagination" class="place-pagination" hidden>
+              <button id="asset-library-prev" type="button" class="secondary-button compact">Trang trước</button>
+              <span id="asset-library-page"></span>
+              <button id="asset-library-next" type="button" class="secondary-button compact">Trang sau</button>
+            </div>
+          </article>
+          <article id="asset-library-detail" class="panel-card stack-form" hidden>
+            <div class="panel-heading">
+              <h2 id="asset-library-history-title">Lịch sử phiên bản</h2>
+              <button id="asset-library-append" type="button" class="secondary-button compact" disabled>Thêm phiên bản</button>
+            </div>
+            <div class="table-wrap">
+              <table aria-label="Lịch sử phiên bản">
+                <thead><tr><th scope="col">Phiên bản</th><th scope="col">Tên</th><th scope="col">Trạng thái</th><th scope="col">Ngày tải lên (UTC)</th></tr></thead>
+                <tbody id="asset-library-history-body"></tbody>
+              </table>
+            </div>
+            <h3 id="asset-library-revision-title"></h3>
+            <dl class="release-details" id="asset-library-revision-metadata"></dl>
+            <dl class="release-details"><div><dt>SHA-256 của ảnh đã xử lý</dt><dd><code id="asset-library-digest"></code></dd></div></dl>
+            <p id="asset-library-preview-status" class="field-help" role="status"></p>
+            <img id="asset-library-preview" alt="" hidden>
+            <div id="asset-library-review" class="stack-form" hidden>
+              <label>Ghi chú duyệt<input id="asset-library-review-note" maxlength="500" required disabled></label>
+              <div class="form-actions">
+                <button id="asset-library-approve" type="button" class="primary-button" disabled>Duyệt phiên bản</button>
+                <button id="asset-library-reject" type="button" class="secondary-button" disabled>Từ chối phiên bản</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="admin-section release-section" id="section-releases" data-section-panel="releases" aria-busy="false">
+        <nav class="portal-subnav" data-staging-content aria-label="Quản lý phát hành">
+          <button type="button" data-admin-section="releases">Bản phát hành</button>
+          <button type="button" data-admin-section="approvals">Duyệt và lên lịch</button>
+          <a class="secondary-link" href="/admin/place-management?panel=release" data-v3-only hidden>Phát hành nội dung</a>
+        </nav>
+        <div class="section-toolbar release-toolbar">
+          <div><h2>Bản phát hành</h2></div>
+          <button id="release-refresh" type="button" class="secondary-button compact">Tải lại</button>
+        </div>
+        <div class="release-context">
+          <p>Phát hành nội dung cho kênh nội bộ và kiểm thử. Mỗi snapshot là bản chụp bất biến, không thể chỉnh sửa sau khi tạo. Danh mục và tầng luôn lấy dữ liệu hiện tại làm nguồn có thẩm quyền.</p>
+          <p>Chỉ phát hành văn bản, danh mục và tầng; chưa chuyển bản đồ hoặc ứng dụng khách. Ảnh và biểu tượng không nằm trong bản chụp. Lớp phủ an toàn mới nhất vẫn áp dụng cho cả bản chụp cũ.</p>
+        </div>
+        <article class="panel-card release-controls">
+          <div class="release-channel-row">
+            <p class="release-site">Site cố định: <code>default</code></p>
+            <label><span>Kênh nội dung</span><select id="release-channel"><option value="staging">Xác minh nội dung</option><option value="internal-test">Nội bộ</option></select></label>
+          </div>
+          <div class="release-assignment-row">
+            <p id="release-assignment" class="release-assignment">Chưa tải bản phát hành đang được gán cho kênh.</p>
+            <button id="release-read-active" type="button" class="secondary-button compact" disabled>Xem bản đang gán</button>
+          </div>
+          <form id="release-create-form" class="release-create-form">
+            <label for="release-label"><span>Nhãn bản phát hành</span><input id="release-label" name="label" maxlength="200" required></label>
+            <button id="release-create" type="submit" class="primary-button" disabled>Tạo bản chụp nội dung</button>
+          </form>
+          <p id="release-message" class="form-message" role="status" aria-live="polite"></p>
+          <button id="release-resume" type="button" class="secondary-button" hidden>Tiếp tục kiểm tra thao tác chưa rõ kết quả</button>
+        </article>
+        <div class="release-workspace">
+          <article class="panel-card release-list">
+            <h3>Lịch sử bản phát hành</h3>
+            <div class="table-wrap release-table-wrap"><table class="release-table">
+              <caption class="visually-hidden">Các bản chụp nội dung bất biến</caption>
+              <thead><tr><th scope="col">Nhãn bản phát hành</th><th scope="col">Release ID</th><th scope="col">Ngày tạo</th><th scope="col">Số lượng nội dung</th><th scope="col">SHA-256 manifest</th><th scope="col">Thao tác</th></tr></thead>
+              <tbody id="release-list-body"></tbody>
+            </table></div>
+            <p id="release-list-empty" class="empty-state" hidden>Chưa có bản phát hành nội dung.</p>
+          </article>
+          <article id="release-detail" class="panel-card release-detail" aria-labelledby="release-detail-title">
+            <h3 id="release-detail-title">Chi tiết bản phát hành</h3>
+            <div class="form-actions release-actions">
+              <button id="release-publish" type="button" class="primary-button" disabled>Phát hành vào kênh</button>
+              <button id="release-rollback" type="button" class="secondary-button" disabled>Khôi phục thành bản mới</button>
+            </div>
+            <p class="release-help">Chọn một bản phát hành để xem manifest tóm tắt, hash và số lượng nội dung.</p>
+            <dl id="release-detail-content" class="release-details"></dl>
+            <p id="release-detail-message" class="form-message" role="status" aria-live="polite"></p>
+            <p class="release-help">Rollback tạo bản phát hành MỚI để khôi phục snapshot đã chọn, không viết lại lịch sử.</p>
+            <details class="release-preview portal-advanced" id="release-preview-tools">
+              <summary>Xác minh bản phát hành nội bộ</summary>
+              <p class="release-help">Kiểm tra tính toàn vẹn và độ ổn định của bản phát hành đang sử dụng.</p>
+              <button id="release-preview-adopt" type="button" class="secondary-button" disabled>Xác minh bản đang sử dụng</button>
+              <dl id="release-preview-content" class="release-details"></dl>
+              <p id="release-preview-message" class="form-message" role="status" aria-live="polite"></p>
+            </details>
+          </article>
+        </div>
+      </section>
+
+      <section class="admin-section" id="section-not-found" data-section-panel="not-found">
+        <article class="panel-card"><h2>Không tìm thấy trang quản trị</h2><p>Đường dẫn này chưa có trong portal.</p><button type="button" class="secondary-button" data-admin-section="dashboard">Về tổng quan</button></article>
       </section>
 
       <section class="admin-section" id="section-models" data-section-panel="models">
         <div class="section-toolbar">
           <div>
-            <p class="eyebrow">3D assets</p>
-            <h2>Model 3D</h2>
+            <h2>Quản lý mô hình</h2>
           </div>
-          <a class="primary-link" href="/admin/map">Thêm / đặt model trên bản đồ</a>
+          <a class="primary-link" href="/admin/map" data-map-editor-link hidden>Thêm / đặt model trên bản đồ</a>
         </div>
-        <article class="panel-card">
+        <nav class="portal-model-nav" aria-label="Nhóm quản lý mô hình">
+          <a href="#model-file-check-panel">Thư viện model</a>
+          <a href="#model-templates-panel" data-staging-content>Mẫu model</a>
+          <a href="#model-placements-panel">Model trên bản đồ</a>
+        </nav>
+        <article id="model-file-check-panel" class="panel-card model-catalog-panel stack-form">
+          <h2>Kiểm tra tệp GLB/glTF</h2>
+          <p class="field-help">Chọn tệp tối đa 8 MiB. Bản kiểm tra chạy trong trình duyệt và dùng ngưỡng tham khảo để rà soát trước khi thử trên kiosk.</p>
+          <label>Tệp model<input id="model-file-check-input" type="file" accept=".glb,.gltf"></label>
+          <div class="form-actions"><button id="model-file-check-run" type="button" class="secondary-button" disabled>Kiểm tra tệp</button></div>
+          <p id="model-file-check-status" class="form-message" role="status"></p>
+          <div id="model-file-check-result" class="table-wrap" hidden>
+            <table><caption class="visually-hidden">Kết quả kiểm tra tệp model</caption><tbody id="model-file-check-rows"></tbody></table>
+          </div>
+        </article>
+        <article id="model-assets-panel" data-staging-content class="panel-card model-catalog-panel stack-form">
+          <div class="panel-heading">
+            <h2>Thư viện tệp model</h2>
+            <button id="model-assets-refresh" class="secondary-button compact" type="button">Tải lại</button>
+          </div>
+          <p class="field-help">Dùng tệp đã chọn ở ô kiểm tra GLB/glTF phía trên. Tệp được lưu theo phiên bản và SHA-256, chỉ phiên bản đạt kiểm định mới có thể duyệt.</p>
+          <div class="form-grid two">
+            <label>Tên tệp model<input id="model-assets-label" maxlength="160" required></label>
+            <label>Ghi chú bản quyền / nguồn<input id="model-assets-license" maxlength="500" required></label>
+            <label>Tệp đã lưu<select id="model-assets-select"></select></label>
+            <label>Phiên bản<select id="model-assets-history"></select></label>
+          </div>
+          <p id="model-assets-summary" class="field-help"></p>
+          <div class="form-actions">
+            <button id="model-assets-upload-new" type="button" class="primary-button">Tải lên model mới</button>
+            <button id="model-assets-upload-revision" type="button" class="secondary-button">Tải phiên bản tiếp theo</button>
+          </div>
+          <label>Ghi chú duyệt<input id="model-assets-note" maxlength="500"></label>
+          <div class="form-actions">
+            <button id="model-assets-approve" type="button" class="secondary-button">Duyệt phiên bản</button>
+            <button id="model-assets-reject" type="button" class="secondary-button">Từ chối phiên bản</button>
+            <a id="model-assets-download" class="secondary-button" href="#" hidden>Tải file gốc</a>
+            <button id="model-assets-preview" type="button" class="secondary-button">Xem 3D</button>
+            <button id="model-assets-preview-published" type="button" class="secondary-button" disabled>Xem bản đã phát hành</button>
+            <a id="model-assets-download-published" class="secondary-button" href="#" hidden>Tải bản đã phát hành</a>
+          </div>
+          <label>Phiên bản publication để xem 3D<select id="model-assets-publication-history" aria-label="Chọn phiên bản phát hành nội bộ"></select></label>
+          <label>Asset đã ghim trong publication<select id="model-assets-publication-assets" aria-label="Chọn asset và phiên bản đã publish" disabled></select></label>
+          <div class="form-actions">
+            <button id="model-assets-publish-preview" type="button" class="secondary-button" disabled>Xem trước phát hành</button>
+            <button id="model-assets-publish-apply" type="button" class="primary-button" disabled>Phát hành model</button>
+          </div>
+          <p id="model-assets-publish-status" class="field-help" role="status"></p>
+          <details class="portal-advanced" id="model-retention-tools">
+            <summary>Quản lý lưu giữ phiên bản</summary>
+            <div class="form-actions">
+              <button id="model-assets-retention-check" type="button" class="secondary-button" disabled>Kiểm tra tham chiếu model</button>
+              <button id="model-assets-retention-lease" type="button" class="secondary-button" disabled>Giữ bản phát hành trong 5 phút</button>
+            </div>
+            <p id="model-assets-retention-status" class="field-help" role="status" aria-live="polite"></p>
+            <p id="model-assets-lease-status" class="field-help" role="status"></p>
+          </details>
+          <p id="model-assets-preview-status" class="field-help" role="status"></p>
+          <div id="model-assets-preview-frame" class="model-assets-preview-frame" aria-label="Xem trước model 3D" hidden></div>
+          <p id="model-assets-message" class="form-message" role="status"></p>
+        </article>
+        <article id="model-templates-panel" data-staging-content class="panel-card list-pane model-catalog-panel stack-form">
+          <div class="panel-heading">
+            <h2>Thư viện mẫu 3D</h2>
+            <button id="model-templates-refresh" class="secondary-button compact" type="button">Tải lại</button>
+          </div>
+          <p class="field-help">Mẫu tham chiếu riêng, có lịch sử phiên bản. Danh sách model và vị trí hiện hành được giữ nguyên.</p>
+          <p id="model-templates-message" role="status" class="form-message"></p>
+          <div class="form-actions">
+            <label>Chọn mẫu đã lưu<select id="model-templates-select"></select></label>
+            <button id="model-templates-new" type="button" class="secondary-button">Tạo mẫu mới</button>
+          </div>
+          <form id="model-templates-form" class="stack-form">
+            <p id="model-templates-current" class="field-help"></p>
+            <div class="form-grid two">
+              <label>Tên mẫu<input id="model-templates-name" required maxlength="160"></label>
+              <label>Nhóm mẫu<input id="model-templates-group" required maxlength="160"></label>
+              <label>Đơn vị<select id="model-templates-unit"><option>mm</option><option>cm</option><option selected>m</option><option>in</option><option>ft</option></select></label>
+              <label>Trục hướng lên<select id="model-templates-up-axis"><option>X</option><option>Y</option><option selected>Z</option></select></label>
+              <label>Tỷ lệ X<input id="model-templates-scale-x" type="number" required min="0.000001" step="any" value="1"></label>
+              <label>Tỷ lệ Y<input id="model-templates-scale-y" type="number" required min="0.000001" step="any" value="1"></label>
+              <label>Tỷ lệ Z<input id="model-templates-scale-z" type="number" required min="0.000001" step="any" value="1"></label>
+              <label>Model hiện có (tham chiếu)<select id="model-templates-legacy"></select></label>
+              <label>GLB/glTF đã duyệt<select id="model-templates-model-asset"></select></label>
+              <label>Thumbnail đã được duyệt<select id="model-templates-thumbnail"></select></label>
+              <label>Danh mục con (giữ Ctrl để chọn nhiều)<select id="model-templates-subcategories" multiple size="6"></select></label>
+            </div>
+            <label>Ghi chú thay đổi<input id="model-templates-note" required maxlength="500"></label>
+            <div class="form-actions">
+              <button id="model-templates-preview" class="primary-button" type="submit">Xem trước thay đổi</button>
+              <button id="model-templates-apply" type="button" class="secondary-button" disabled>Lưu phiên bản đã xem trước</button>
+            </div>
+          </form>
+          <div class="stack-form">
+            <h3>Lịch sử và khôi phục</h3>
+            <div class="form-actions">
+              <label>Phiên bản trước<select id="model-templates-history"></select></label>
+              <button id="model-templates-restore" type="button" class="secondary-button">Xem trước khôi phục</button>
+            </div>
+            <div id="model-templates-result" class="stack-form" hidden>
+              <p id="model-templates-comparison"></p>
+              <p id="model-templates-references" class="field-help"></p>
+              <p class="field-help">SHA-256 bản xem trước <code id="model-templates-digest"></code></p>
+            </div>
+          </div>
+          <div class="stack-form">
+            <h3>Phát hành mẫu</h3>
+            <p class="field-help">Publish phiên bản mẫu đã lưu khi model GLB/glTF tham chiếu đã được ghim trong manifest nội bộ. Xem trước và xác nhận theo SHA-256.</p>
+            <div class="form-actions">
+              <button id="model-templates-publish-preview" type="button" class="secondary-button" disabled>Xem trước phát hành</button>
+              <button id="model-templates-publish-apply" type="button" class="primary-button" disabled>Publish mẫu đã xem trước</button>
+            </div>
+            <p id="model-templates-publish-status" role="status" class="form-message"></p>
+          </div>
+          <div class="stack-form">
+            <h3>Mẫu đã phát hành</h3>
+            <div class="form-actions">
+              <label>Bản publication<select id="model-templates-publication-history" disabled></select></label>
+              <label>Mẫu đã publish<select id="model-templates-publication-templates" disabled></select></label>
+              <button id="model-templates-read-published" type="button" class="secondary-button" disabled>Xem mẫu đã phát hành</button>
+            </div>
+            <p id="model-templates-published-status" role="status" class="form-message"></p>
+            <p id="model-templates-published-summary" class="field-help" hidden></p>
+            <div id="model-templates-published-frame" class="model-assets-preview-frame" aria-label="Xem trước 3D mẫu đã phát hành nội bộ" hidden></div>
+          </div>
+        </article>
+        <article data-staging-content class="panel-card list-pane model-catalog-panel">
+          <div class="panel-heading">
+            <h2>Đối chiếu mẫu và vị trí model</h2>
+            <button id="model-catalog-load" type="button" class="secondary-button compact">Tải dữ liệu đối chiếu</button>
+          </div>
+          <p id="model-catalog-message" role="status" class="form-message"></p>
+          <div id="model-catalog-output" class="stack-form" hidden>
+            <div class="place-filters">
+              <label class="place-search">Tìm theo ID, tên hoặc đường dẫn<input id="model-catalog-search" type="search"></label>
+              <button id="model-catalog-unmatched" type="button" class="secondary-button">Vị trí cần đối chiếu</button>
+            </div>
+            <div class="table-wrap"><table>
+              <caption class="visually-hidden">Mẫu model từ danh sách hiện hành</caption>
+              <thead><tr><th scope="col">ID</th><th scope="col">Tên mẫu</th><th scope="col">Tệp</th><th scope="col">Thumbnail</th><th scope="col">Tỷ lệ XYZ</th><th scope="col">Góc xoay XYZ</th><th scope="col">Vị trí khớp</th><th scope="col">Trạng thái</th><th scope="col">Dữ liệu cần xác minh</th><th scope="col">Chi tiết</th></tr></thead>
+              <tbody id="model-catalog-rows"></tbody>
+            </table></div>
+            <div class="place-pagination" aria-label="Phân trang mẫu model">
+              <button id="model-catalog-previous" type="button" class="secondary-button compact">Trang trước</button>
+              <span id="model-catalog-page" role="status"></span>
+              <button id="model-catalog-next" type="button" class="secondary-button compact">Trang sau</button>
+            </div>
+            <div id="model-catalog-impact" hidden>
+              <h3 id="model-catalog-impact-title" tabindex="-1"></h3>
+              <p id="model-catalog-impact-summary"></p>
+              <div class="table-wrap"><table>
+                <caption class="visually-hidden">Vị trí model và cấu hình đang lưu</caption>
+                <thead><tr><th scope="col">UUID</th><th scope="col">Tên</th><th scope="col">ID tầng</th><th scope="col">Vĩ độ, kinh độ, cao độ</th><th scope="col">Tỷ lệ XYZ</th><th scope="col">Góc xoay XYZ</th><th scope="col">Trạng thái</th><th scope="col">Dữ liệu cần xác minh</th></tr></thead>
+                <tbody id="model-catalog-placements"></tbody>
+              </table></div>
+            </div>
+          </div>
+        </article>
+        <article id="model-placements-panel" class="panel-card">
+          <h2>Model trên bản đồ</h2>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>UUID</th>
                   <th>Tên</th>
-                  <th>Floor</th>
-                  <th>Model URL</th>
+                  <th>Tầng</th>
+                  <th>Đường dẫn model</th>
                 </tr>
               </thead>
               <tbody id="model-admin-list"></tbody>
@@ -304,10 +850,190 @@
         </article>
       </section>
 
+      <section class="admin-section" id="section-runtime-settings" data-section-panel="runtime-settings">
+        <div class="section-toolbar">
+          <p>Xem trước giao diện và ngôn ngữ theo cấp site và kiosk.</p>
+          <button id="runtime-config-refresh" type="button" class="secondary-button compact">Tải lại</button>
+        </div>
+        <article class="panel-card stack-form list-pane">
+          <p id="runtime-config-defaults" class="field-help"></p>
+          <p id="runtime-config-saved" class="field-help"></p>
+          <form id="runtime-config-form" class="stack-form">
+            <div class="form-grid two">
+              <div class="stack-form">
+                <h2>Toàn site</h2>
+                <label>Giao diện toàn site<select id="runtime-config-site-theme" disabled></select></label>
+                <label>Ngôn ngữ toàn site<select id="runtime-config-site-locale" disabled></select></label>
+              </div>
+              <div class="stack-form">
+                <h2>Kiosk</h2>
+                <label>Giao diện kiosk<select id="runtime-config-kiosk-theme" disabled></select></label>
+                <label>Ngôn ngữ kiosk<select id="runtime-config-kiosk-locale" disabled></select></label>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button id="runtime-config-preview" type="submit" class="primary-button" disabled>Xem trước</button>
+              <button id="runtime-config-save" type="button" class="secondary-button" disabled>Lưu bản nháp đã xem trước</button>
+              <button id="runtime-config-reset" type="reset" class="secondary-button" disabled>Đặt lại đề xuất</button>
+            </div>
+          </form>
+          <div class="form-actions">
+            <label>Phiên bản để khôi phục<select id="runtime-config-history"></select></label>
+            <button id="runtime-config-restore" type="button" class="secondary-button" disabled>Xem trước khôi phục</button>
+          </div>
+          <p id="runtime-config-message" role="status" class="form-message"></p>
+          <details class="stack-form">
+            <summary>Kiểm tra kế thừa Building / Floor / Category / Place / Kiosk</summary>
+            <p class="field-help">Dùng UUID của tầng và Place, mã số danh mục cha và mã kiosk đang hoạt động. BuildingId dùng để lập thử cấu hình.</p>
+            <form id="runtime-config-hierarchy-form" class="stack-form">
+              <div class="form-grid two">
+                <div><label>BuildingId<input id="runtime-config-hierarchy-building-id" maxlength="100" autocomplete="off"></label>
+                  <label>Giao diện building<select id="runtime-config-hierarchy-building-theme" disabled></select></label>
+                  <label>Ngôn ngữ building<select id="runtime-config-hierarchy-building-locale" disabled></select></label></div>
+                <div><label>FloorId<input id="runtime-config-hierarchy-floor-id" maxlength="100" autocomplete="off"></label>
+                  <label>Giao diện floor<select id="runtime-config-hierarchy-floor-theme" disabled></select></label>
+                  <label>Ngôn ngữ floor<select id="runtime-config-hierarchy-floor-locale" disabled></select></label></div>
+                <div><label>CategoryId<input id="runtime-config-hierarchy-category-id" maxlength="100" autocomplete="off"></label>
+                  <label>Giao diện category<select id="runtime-config-hierarchy-category-theme" disabled></select></label>
+                  <label>Ngôn ngữ category<select id="runtime-config-hierarchy-category-locale" disabled></select></label></div>
+                <div><label>PlaceId<input id="runtime-config-hierarchy-place-id" maxlength="100" autocomplete="off"></label>
+                  <label>Giao diện place<select id="runtime-config-hierarchy-place-theme" disabled></select></label>
+                  <label>Ngôn ngữ place<select id="runtime-config-hierarchy-place-locale" disabled></select></label></div>
+                <div><label>KioskId<input id="runtime-config-hierarchy-kiosk-id" maxlength="100" autocomplete="off"></label>
+                  <label>Giao diện kiosk theo ID<select id="runtime-config-hierarchy-kiosk-theme" disabled></select></label>
+                  <label>Ngôn ngữ kiosk theo ID<select id="runtime-config-hierarchy-kiosk-locale" disabled></select></label></div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="secondary-button" disabled>Xem kế thừa theo ID</button>
+                <button id="runtime-config-hierarchy-review-draft" type="button" class="secondary-button" disabled>Xem trước sửa bản nháp theo ID</button>
+                <button id="runtime-config-hierarchy-read-published" type="button" class="secondary-button" disabled>Xem cấu hình kế thừa đã phát hành</button>
+              </div>
+            </form>
+            <p id="runtime-config-hierarchy-message" class="form-message" role="status"></p>
+            <div id="runtime-config-hierarchy-result" hidden>
+              <div class="table-wrap"><table><thead><tr><th scope="col">Thiết lập</th><th scope="col">Giá trị hiệu lực</th><th scope="col">Nguồn</th></tr></thead>
+                <tbody id="runtime-config-hierarchy-effective"></tbody></table></div>
+              <p class="field-help">SHA-256 <code id="runtime-config-hierarchy-digest"></code></p>
+            </div>
+          </details>
+          <div class="stack-form">
+            <h2>Phát hành cấu hình</h2>
+            <p class="field-help">Ghim chính xác revision và SHA-256 bản nháp đã lưu vào bản phát hành nội bộ. Chỉ tài khoản admin được đọc và tải model đã phát hành.</p>
+            <p id="runtime-config-publish-status" class="field-help" role="status"></p>
+            <div class="form-actions">
+              <button id="runtime-config-publish-preview" type="button" class="secondary-button" disabled>Xem trước phát hành cấu hình</button>
+              <button id="runtime-config-publish-apply" type="button" class="primary-button" disabled>Phát hành cấu hình</button>
+              <button id="runtime-config-read-published" type="button" class="secondary-button" disabled>Xem cấu hình đã phát hành</button>
+            </div>
+            <div class="form-actions">
+              <label>Khôi phục bản phát hành<select id="runtime-config-publication-history" disabled></select></label>
+              <button id="runtime-config-publication-restore-preview" type="button" class="secondary-button" disabled>Xem trước khôi phục</button>
+            </div>
+          </div>
+          <div id="runtime-config-result" class="stack-form" hidden>
+            <h2>Giá trị và nguồn kế thừa</h2>
+            <div id="runtime-config-scoped-diff" class="table-wrap" hidden><table>
+              <caption>Thay đổi theo ID trong bản nháp</caption>
+              <thead><tr><th scope="col">Cấp</th><th scope="col">ID</th><th scope="col">Thiết lập</th><th scope="col">Trước</th><th scope="col">Sau</th></tr></thead>
+              <tbody id="runtime-config-scoped-diff-body"></tbody>
+            </table></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Cấp</th><th scope="col">Giao diện</th><th scope="col">Ngôn ngữ</th></tr></thead>
+              <tbody id="runtime-config-effective"></tbody>
+            </table></div>
+            <h2>Thay đổi so với cấp cha</h2>
+            <p id="runtime-config-diff-empty" hidden>Chưa có thay đổi.</p>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Cấp</th><th scope="col">Thiết lập</th><th scope="col">Kế thừa</th><th scope="col">Đề xuất</th></tr></thead>
+              <tbody id="runtime-config-diff"></tbody>
+            </table></div>
+            <p class="field-help">SHA-256 của bản xem trước <code id="runtime-config-digest"></code></p>
+          </div>
+        </article>
+      </section>
+
+      <section class="admin-section" id="section-integrations" data-section-panel="integrations">
+        <article class="panel-card">
+          <h2>Nguồn dữ liệu chuyến bay</h2>
+          <p>Chưa thiết lập kết nối nguồn khai thác qua phân hệ này. Các chức năng tích hợp hiện chỉ hỗ trợ xác minh dữ liệu mô phỏng.</p>
+          <a class="secondary-link" href="/admin/place-management?panel=providers" data-v3-only hidden>Nguồn kết nối dịch vụ sân bay</a>
+          <p id="integration-status" role="status"></p>
+        </article>
+        <details class="portal-advanced" id="integration-diagnostics" hidden>
+          <summary>Công cụ kỹ thuật</summary>
+        <div class="panel-grid two-columns">
+          <article class="panel-card stack-form">
+            <h3>Kiểm tra cấu hình nguồn</h3>
+            <label><span>Cấu hình và dòng giả lập JSON</span><textarea id="provider-input" rows="17" spellcheck="false"></textarea></label>
+            <button type="button" id="provider-reset">Nạp mẫu</button>
+            <button type="button" id="provider-preview">Kiểm tra cấu hình</button>
+            <pre id="provider-output" class="staging-json-output" aria-live="polite"></pre>
+          </article>
+          <article class="panel-card stack-form">
+            <h3>Chuẩn hóa chuyến bay mẫu</h3>
+            <label><span>Registry và sự kiện JSON</span><textarea id="flight-demo-input" rows="17" spellcheck="false"></textarea></label>
+            <button type="button" id="flight-demo-reset">Nạp mẫu đổi gate qua ngày</button>
+            <button type="button" id="flight-demo-preview">Chạy mô phỏng</button>
+            <pre id="flight-demo-output" class="staging-json-output" aria-live="polite"></pre>
+          </article>
+          <article class="panel-card stack-form">
+            <h3>Đối chiếu dữ liệu mẫu</h3>
+            <p>So sánh dữ liệu gốc và dữ liệu chuyến bay đã chỉnh sửa ở trên.</p>
+            <button type="button" id="shadow-demo-compare">So sánh baseline và ứng viên</button>
+            <pre id="shadow-demo-output" class="staging-json-output" aria-live="polite"></pre>
+          </article>
+          <article class="panel-card stack-form">
+            <h3>Kiểm tra chính sách tuyến mẫu</h3>
+            <label><span>Vùng hạn chế</span><select id="safety-demo-state"><option value="closed">Đóng</option><option value="open">Mở</option></select></label>
+            <label><span>Tuyến thử</span><select id="safety-demo-route"><option value="cross">Đi qua vùng</option><option value="detour">Đi vòng</option><option value="unknown">Tầng chưa xác minh</option></select></label>
+            <button type="button" id="safety-demo-run">Kiểm tra tuyến mẫu</button>
+            <pre id="safety-demo-output" class="staging-json-output" aria-live="polite"></pre>
+          </article>
+          <article class="panel-card stack-form">
+            <h3>Kiểm tra cấu hình kiosk mẫu</h3>
+            <label><span>Cấu hình kiosk mẫu</span><textarea id="kiosk-demo-input" rows="10" spellcheck="false"></textarea></label>
+            <label><span>Trạng thái phản hồi giả lập</span><select id="kiosk-demo-mode"><option value="online">Có cấu hình</option><option value="offline">Mất kết nối</option><option value="missing-origin">Không tìm thấy điểm gốc</option></select></label>
+            <button type="button" id="kiosk-demo-reset">Nạp mẫu kiosk</button>
+            <button type="button" id="kiosk-demo-run">Kiểm tra khởi tạo kiosk</button>
+            <pre id="kiosk-demo-output" class="staging-json-output" aria-live="polite"></pre>
+          </article>
+        </div>
+        </details>
+      </section>
+
+      <section class="admin-section" id="section-approvals" data-section-panel="approvals">
+        <nav class="portal-subnav" data-staging-content aria-label="Quản lý phát hành">
+          <button type="button" data-admin-section="releases">Bản phát hành</button>
+          <button type="button" data-admin-section="approvals">Duyệt và lên lịch</button>
+        </nav>
+        <p class="field-help">Kênh nội bộ. Thực thi bản đã duyệt bằng nút thực thi khi đến hạn.</p>
+        <p id="approval-status" role="status"></p>
+        <div class="panel-grid two-columns">
+          <article class="panel-card stack-form">
+            <h3>Ứng viên và phê duyệt</h3>
+            <button type="button" id="approval-refresh">Tải danh sách bản chụp</button>
+            <label><span>Ứng viên</span><select id="approval-candidate"></select></label>
+            <label><span>Thao tác</span><select id="approval-operation"><option value="publish">Gán bản phát hành</option><option value="rollback">Khôi phục</option></select></label>
+            <button type="button" id="approval-preview">Kiểm tra ứng viên</button>
+            <label><span>Lý do duyệt</span><input id="approval-reason" maxlength="1000" placeholder="Nhập lý do phê duyệt"></label>
+            <button type="button" id="approval-confirm">Lưu phê duyệt</button>
+            <pre id="approval-preview-output" class="staging-json-output" aria-live="polite"></pre>
+          </article>
+          <article class="panel-card stack-form">
+            <h3>Lịch thực thi và nhật ký</h3>
+            <label><span>Mã phê duyệt</span><input id="approval-id" autocomplete="off"></label>
+            <label><span>Thời điểm chạy (giờ địa phương)</span><input id="approval-run-at" type="datetime-local" step="1"></label>
+            <button type="button" id="approval-schedule">Lưu lịch</button>
+            <button type="button" id="approval-run">Thực thi khi đến hạn</button>
+            <button type="button" id="approval-audit">Tải nhật ký kênh nội bộ</button>
+            <pre id="approval-execution-output" class="staging-json-output" aria-live="polite"></pre>
+          </article>
+        </div>
+      </section>
+
       <section class="admin-section" id="section-account" data-section-panel="account">
         <div class="section-toolbar">
           <div>
-            <p class="eyebrow">Security</p>
             <h2>Tài khoản quản trị</h2>
           </div>
         </div>
@@ -315,8 +1041,8 @@
           <article class="panel-card">
             <h3>Phiên hiện tại</h3>
             <dl class="definition-list">
-              <div><dt>Username</dt><dd id="account-username">—</dd></div>
-              <div><dt>Role</dt><dd>admin</dd></div>
+              <div><dt>Tên đăng nhập</dt><dd id="account-username">—</dd></div>
+              <div><dt>Vai trò</dt><dd>Quản trị viên</dd></div>
               <div><dt>Nguồn tài khoản</dt><dd id="account-auth-mode">—</dd></div>
             </dl>
           </article>
@@ -346,11 +1072,36 @@
     </section>
   </div>
 
+  <dialog id="release-review-dialog" class="admin-dialog release-review-dialog" aria-labelledby="release-review-title" aria-describedby="release-review-help">
+    <div class="dialog-card release-review-card">
+      <h2 id="release-review-title">Xác nhận thao tác bản phát hành</h2>
+      <p id="release-review-help" class="release-help">Kiểm tra thao tác, bản phát hành đích, nhãn, hash, số lượng nội dung, kênh và phiên bản gán hiện tại (CAS) bên dưới trước khi xác nhận.</p>
+      <dl id="release-review-content" class="release-details"></dl>
+      <p class="release-help">Khôi phục sẽ tạo bản phát hành mới từ snapshot đã chọn. Snapshot và lịch sử cũ được giữ nguyên.</p>
+      <form id="release-review-form" class="stack-form release-review-form">
+        <label for="release-reason"><span>Lý do thao tác (bắt buộc)</span><textarea id="release-reason" name="reason" rows="3" required></textarea></label>
+        <p id="release-review-message" class="form-message" role="status" aria-live="polite"></p>
+        <div class="form-actions release-actions">
+          <button id="release-confirm" type="submit" class="primary-button" disabled>Xác nhận thao tác</button>
+          <button id="release-review-cancel" type="button" class="secondary-button">Hủy</button>
+          <button id="release-review-refresh" type="button" class="secondary-button" hidden>Tải lại phiên bản gán sau xung đột</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="place-detail-dialog" class="admin-dialog" aria-labelledby="place-detail-title">
+    <div class="dialog-card">
+      <div class="dialog-header"><h2 id="place-detail-title">Hồ sơ Place</h2><button id="place-detail-close" type="button" class="secondary-button compact">Đóng</button></div>
+      <p id="place-detail-message" class="form-message error" role="status"></p>
+      <dl id="place-detail-content" class="definition-list place-details"></dl>
+    </div>
+  </dialog>
+
   <dialog id="location-dialog" class="admin-dialog">
     <form id="location-form" method="dialog" class="dialog-card">
       <div class="dialog-header">
         <div>
-          <p class="eyebrow">Map content</p>
           <h2 id="location-dialog-title">Chỉnh sửa khu vực</h2>
         </div>
         <button id="location-dialog-close" class="ghost-icon" type="button">Đóng</button>
@@ -359,21 +1110,20 @@
       <div class="form-grid two">
         <label>
           <span>Mappedin ID</span>
-          <input id="mappedinId" required>
+          <input id="mappedinId" readonly aria-readonly="true">
         </label>
         <label>
-          <span>Danh mục</span>
-          <select id="categoryId"></select>
+          <span>Danh mục (chỉ xem)</span>
+          <span id="location-category-name" class="field-help">—</span>
         </label>
       </div>
       <div class="form-grid two">
-        <label><span>Slug</span><input id="slugKey"></label>
         <label><span>Số điện thoại</span><input id="phoneNumber"></label>
+        <label><span>Giờ mở cửa</span><input id="openingHours"></label>
       </div>
-      <label><span>Website</span><input id="websiteLink"></label>
       <div class="form-grid two">
-        <label><span>Logo URL</span><input id="logoUrl"></label>
-        <label><span>Cover Image URL</span><input id="coverImageUrl"></label>
+        <label><span>Ảnh hiển thị (UI) URL</span><input id="coverImageUrl"></label>
+        <label><span>Ảnh từ Mappedin URL</span><input id="editorImageUrl"></label>
       </div>
 
       <div class="translation-box">
@@ -383,6 +1133,7 @@
 
       <p id="location-form-message" class="form-message" role="status"></p>
       <div class="form-actions end">
+        <a id="location-place-link" class="secondary-button" hidden>Mở hồ sơ Place</a>
         <button id="btnSave" class="primary-button" type="button">Lưu thay đổi</button>
       </div>
     </form>

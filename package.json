@@ -1,5 +1,6 @@
 {
   "scripts": {
+    "portal:operational": "node scripts/portalOperational.mjs",
     "dev": "npx kill-port 3000 && vite",
     "build": "vite build",
     "server": "ts-node backend/server.ts",
@@ -19,7 +20,7 @@
     "@mappedin/3d-assets": "^0.0.10",
     "@mappedin/blue-dot": "^6.9.1-beta.0",
     "@mappedin/dynamic-focus": "^6.9.1-beta.0",
-    "@mappedin/mappedin-js": "^6.9.1",
+    "@mappedin/mappedin-js": "6.9.1",
     "dotenv": "^17.2.3",
     "mssql": "^12.2.0",
     "polygon-clipping": "0.15.7",

@@ -1,0 +1,1799 @@
+{
+  "schemaVersion": 1,
+  "checkedOn": "2026-11-04",
+  "timeZone": "Asia/Bangkok",
+  "reviewBefore": "2026-11-26",
+  "referenceOnly": true,
+  "limitations": [
+    "Selected airway chains are assumed display scenarios, not filed or cleared flight plans.",
+    "Waypoint vertices describe published legs, not observed tracks or exact fly-by turn shapes.",
+    "No verified origin departure, Long Thanh arrival/approach, runway landing or ground connection is supplied.",
+    "No NOTAM briefing, vertical clearance, aircraft capability or operational authorization is represented.",
+    "SUP 29/25 is invalid in the live official index. AIC A14/26 is a plan, not replacement procedure geometry.",
+    "reviewBefore is a local conservative refresh deadline, not a published airway expiry."
+  ],
+  "sources": {
+    "vn-enr33": {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-29-AIRAC/html/eAIP/VV-ENR-3.3-en-GB.html",
+      "title": "AIP Viet Nam ENR 3.3, current issue 29 OCT 2026",
+      "sha256": "d378ca5f82596494519bb42d1288420c5e258ffc743110d8009049f407bc6d31",
+      "status": "current",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": "2026-10-29"
+    },
+    "vn-enr31": {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-29-AIRAC/html/eAIP/VV-ENR-3.1-en-GB.html",
+      "title": "AIP Viet Nam ENR 3.1, current issue 29 OCT 2026",
+      "sha256": "a95abc3a55f2259bfc71f8c07653650d1e816c39dfed107810305e4b896b263b",
+      "status": "current",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": "2026-10-29"
+    },
+    "vn-sup26": {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIP-SUP/17-11/vv-esup-26-25-approvedbycaav.pdf",
+      "title": "AIRAC AIP SUP 26/25 section 2.1: BITIS renamed ANBOV",
+      "sha256": "526f680b2d9eaebf1b0f7db504719eb130e34cb124991cf0bd517240f7af974f",
+      "status": "current",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": "2025-11-27"
+    },
+    "vn-sup29": {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIP-SUP/VV-eSUP-29-25.pdf",
+      "title": "AIRAC AIP SUP 29/25: Long Thanh STAR coding and waypoint tables",
+      "sha256": "fd143fd822e41f1fbd13843c5c26acf218a5272b27f03de343a71ac2a05645b2",
+      "status": "invalid",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": "2025-11-27",
+      "invalidObservedOn": "2026-11-04",
+      "validityNote": "Listed under Recently invalid SUPs in the live official SUP index; exact cancellation instant not established."
+    },
+    "vn-sup-index": {
+      "url": "https://aim.vatm.vn/index.php?Itemid=92&id=71&lang=en&layout=blog&option=com_content&view=category",
+      "title": "Live official AIP SUP index, direct anonymous HTTP snapshot",
+      "sha256": "2581166df80dc58acade5cac75184addef6968edc810881a3ff02a084e70924c",
+      "status": "context",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": null
+    },
+    "vn-aic14": {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIC/vv-aic-a14-26-approvedbycaav.pdf",
+      "title": "AIC A14/26 Long Thanh operational plan, published 20 OCT 2026",
+      "sha256": "1de7c0e42574c19576730b6e094cda616715b1c66c6fdcfbf1428c41926da12c",
+      "status": "context",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": "2026-10-20"
+    },
+    "vn-history": {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/history-en-GB.html",
+      "title": "Official AIP issue history: 29 OCT 2026 currently effective",
+      "sha256": "c17ff7b397e67bc4f02eb3d9da4ecc493eca1c8f75648e4710b728869704c8bb",
+      "status": "context",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": null
+    },
+    "vn-cover": {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-29-AIRAC/html/VV-cover-en-GB.html",
+      "title": "AIRAC AIP AMDT 04/26 cover, published 01 OCT 2026",
+      "sha256": "0a0480cbee9fbd9aabf93633e6d018d2c1a2f42ee3ac4159cb7505f674230e1f",
+      "status": "context",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": "2026-10-29"
+    },
+    "sg-wsss": {
+      "url": "https://aim-sg.caas.gov.sg/aim-content/uploads/aip/17-SEP-2026/AIP/2026-09-03-000000/html/eAIP/SG-AD-2-WSSS-en-GB.html",
+      "title": "CAAS WSSS AD 2.22 section 19.3.2, 03 SEP 2026 issue; context only",
+      "sha256": "258dd84881b115e89ad5ce944d0a8713a0428c3ef22e999cb61518b03508a925",
+      "status": "context",
+      "checkedOn": "2026-11-04",
+      "timeZone": "Asia/Bangkok",
+      "effectiveFrom": "2026-09-03"
+    }
+  },
+  "waypoints": {
+    "NOB": {
+      "latitudeDms": "211247N",
+      "longitudeDms": "1055006E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905519"
+    },
+    "LOVBI": {
+      "latitudeDms": "204434N",
+      "longitudeDms": "1055948E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905578"
+    },
+    "NAH": {
+      "latitudeDms": "202314N",
+      "longitudeDms": "1060704E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905626"
+    },
+    "MAREL": {
+      "latitudeDms": "191341N",
+      "longitudeDms": "1064137E",
+      "sourceIds": [
+        "vn-enr33",
+        "vn-enr31"
+      ],
+      "locator": "Q1 / ID_905680"
+    },
+    "VIDAD": {
+      "latitudeDms": "185052N",
+      "longitudeDms": "1065218E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905725"
+    },
+    "HATIN": {
+      "latitudeDms": "182801N",
+      "longitudeDms": "1070256E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905773"
+    },
+    "XONUS": {
+      "latitudeDms": "180412N",
+      "longitudeDms": "1071359E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905818"
+    },
+    "HAMIN": {
+      "latitudeDms": "170747N",
+      "longitudeDms": "1074040E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905863"
+    },
+    "PHULU": {
+      "latitudeDms": "164141N",
+      "longitudeDms": "1075319E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905911"
+    },
+    "CAHEO": {
+      "latitudeDms": "163211N",
+      "longitudeDms": "1075755E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_905956"
+    },
+    "DAN": {
+      "latitudeDms": "160310N",
+      "longitudeDms": "1081154E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_906001"
+    },
+    "SADIN": {
+      "latitudeDms": "150448N",
+      "longitudeDms": "1081038E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_906058"
+    },
+    "BANSU": {
+      "latitudeDms": "141710N",
+      "longitudeDms": "1080935E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_906106"
+    },
+    "MUMGA": {
+      "latitudeDms": "140000N",
+      "longitudeDms": "1080913E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_906154"
+    },
+    "ENGIM": {
+      "latitudeDms": "132026N",
+      "longitudeDms": "1080821E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_906204"
+    },
+    "BMT": {
+      "latitudeDms": "123959N",
+      "longitudeDms": "1080723E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_906252"
+    },
+    "DOVIN": {
+      "latitudeDms": "115501N",
+      "longitudeDms": "1080629E",
+      "sourceIds": [
+        "vn-enr33"
+      ],
+      "locator": "Q1 / ID_906306"
+    },
+    "AC": {
+      "latitudeDms": "105621N",
+      "longitudeDms": "1071118E",
+      "sourceIds": [
+        "vn-enr33",
+        "vn-enr31"
+      ],
+      "locator": "Q1 / ID_906351"
+    },
+    "VETOM": {
+      "latitudeDms": "111359N",
+      "longitudeDms": "1073627E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "W15 / ID_1330528"
+    },
+    "LKH": {
+      "latitudeDms": "114515N",
+      "longitudeDms": "1082119E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "W15 / ID_1330590"
+    },
+    "SOSPA": {
+      "latitudeDms": "115002N",
+      "longitudeDms": "1083827E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "W15 / ID_1330653"
+    },
+    "CRA": {
+      "latitudeDms": "115940N",
+      "longitudeDms": "1091312E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "W15 / ID_1330715"
+    },
+    "VANUC": {
+      "latitudeDms": "203259N",
+      "longitudeDms": "1064318E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "W20 / ID_1332562"
+    },
+    "CBI": {
+      "latitudeDms": "204856N",
+      "longitudeDms": "1064328E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "W20 / ID_1332622"
+    },
+    "IPRIX": {
+      "latitudeDms": "070000N",
+      "longitudeDms": "1040754E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "M753 / ID_1316717"
+    },
+    "BITOD": {
+      "latitudeDms": "071524N",
+      "longitudeDms": "1040706E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "M753 / ID_1316773"
+    },
+    "ADBOP": {
+      "latitudeDms": "083000N",
+      "longitudeDms": "1040500E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "M753 / ID_1316826"
+    },
+    "PQU": {
+      "latitudeDms": "100955N",
+      "longitudeDms": "1040220E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "M753 / ID_1316879"
+    },
+    "OSOTA": {
+      "latitudeDms": "103307N",
+      "longitudeDms": "1041549E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "M753 / ID_1316941"
+    },
+    "BIBAN": {
+      "latitudeDms": "083000N",
+      "longitudeDms": "1050000E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "L637 / ID_1315196"
+    },
+    "ANHOA": {
+      "latitudeDms": "094714N",
+      "longitudeDms": "1055430E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "L637 / ID_1315253"
+    },
+    "ANBOV": {
+      "latitudeDms": "101559N",
+      "longitudeDms": "1061454E",
+      "sourceIds": [
+        "vn-enr31",
+        "vn-sup26"
+      ],
+      "locator": "L637 / ID_1315310",
+      "publishedAs": "BITIS; renamed ANBOV by SUP 26/25 section 2.1"
+    },
+    "TSH": {
+      "latitudeDms": "104906N",
+      "longitudeDms": "1063902E",
+      "sourceIds": [
+        "vn-enr31"
+      ],
+      "locator": "L637 / ID_1315367"
+    }
+  },
+  "airways": {
+    "Q1": {
+      "pointIds": [
+        "NOB",
+        "LOVBI",
+        "NAH",
+        "MAREL",
+        "VIDAD",
+        "HATIN",
+        "XONUS",
+        "HAMIN",
+        "PHULU",
+        "CAHEO",
+        "DAN",
+        "SADIN",
+        "BANSU",
+        "MUMGA",
+        "ENGIM",
+        "BMT",
+        "DOVIN",
+        "AC"
+      ],
+      "legs": [
+        {
+          "from": "NOB",
+          "to": "LOVBI",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905519",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "LOVBI",
+          "to": "NAH",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905578",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "NAH",
+          "to": "MAREL",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905626",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "MAREL",
+          "to": "VIDAD",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905680",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "VIDAD",
+          "to": "HATIN",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905725",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "HATIN",
+          "to": "XONUS",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905773",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "XONUS",
+          "to": "HAMIN",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905818",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "HAMIN",
+          "to": "PHULU",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905863",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "PHULU",
+          "to": "CAHEO",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905911",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "CAHEO",
+          "to": "DAN",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_905956",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "DAN",
+          "to": "SADIN",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_906001",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "SADIN",
+          "to": "BANSU",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_906058",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "BANSU",
+          "to": "MUMGA",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_906106",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "MUMGA",
+          "to": "ENGIM",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_906154",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "ENGIM",
+          "to": "BMT",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_906204",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "BMT",
+          "to": "DOVIN",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_906252",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "DOVIN",
+          "to": "AC",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr33"
+          ],
+          "locator": "Q1 / ID_906306",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        }
+      ]
+    },
+    "W15": {
+      "pointIds": [
+        "AC",
+        "VETOM",
+        "LKH",
+        "SOSPA",
+        "CRA"
+      ],
+      "legs": [
+        {
+          "from": "AC",
+          "to": "VETOM",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "W15 / ID_1330462",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        },
+        {
+          "from": "VETOM",
+          "to": "LKH",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "W15 / ID_1330528",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        },
+        {
+          "from": "LKH",
+          "to": "SOSPA",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "W15 / ID_1330590",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        },
+        {
+          "from": "SOSPA",
+          "to": "CRA",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "W15 / ID_1330653",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        }
+      ]
+    },
+    "W20": {
+      "pointIds": [
+        "MAREL",
+        "VANUC",
+        "CBI"
+      ],
+      "legs": [
+        {
+          "from": "MAREL",
+          "to": "VANUC",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "W20 / ID_1332502",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "VANUC",
+          "to": "CBI",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "W20 / ID_1332562",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        }
+      ]
+    },
+    "M753": {
+      "pointIds": [
+        "IPRIX",
+        "BITOD",
+        "ADBOP",
+        "PQU",
+        "OSOTA"
+      ],
+      "legs": [
+        {
+          "from": "IPRIX",
+          "to": "BITOD",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "M753 / ID_1316717",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "BITOD",
+          "to": "ADBOP",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "M753 / ID_1316773",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "ADBOP",
+          "to": "PQU",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "M753 / ID_1316826",
+          "cruisingLevelDirections": [
+            "UpOdd",
+            "DownEven"
+          ]
+        },
+        {
+          "from": "PQU",
+          "to": "OSOTA",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "M753 / ID_1316879",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        }
+      ]
+    },
+    "L637": {
+      "pointIds": [
+        "BITOD",
+        "BIBAN",
+        "ANHOA",
+        "ANBOV",
+        "TSH"
+      ],
+      "legs": [
+        {
+          "from": "BITOD",
+          "to": "BIBAN",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "L637 / ID_1315136",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        },
+        {
+          "from": "BIBAN",
+          "to": "ANHOA",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31"
+          ],
+          "locator": "L637 / ID_1315196",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        },
+        {
+          "from": "ANHOA",
+          "to": "ANBOV",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31",
+            "vn-sup26"
+          ],
+          "locator": "L637 / ID_1315253",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        },
+        {
+          "from": "ANBOV",
+          "to": "TSH",
+          "directions": [
+            "forward",
+            "reverse"
+          ],
+          "sourceIds": [
+            "vn-enr31",
+            "vn-sup26"
+          ],
+          "locator": "L637 / ID_1315310",
+          "cruisingLevelDirections": [
+            "DownOdd",
+            "UpEven"
+          ]
+        }
+      ]
+    }
+  },
+  "scenarios": {
+    "HAN-LTH": {
+      "originCode": "HAN",
+      "destinationCode": "LTH",
+      "direction": "arrival",
+      "selection": "assumed-reference-scenario",
+      "chain": [
+        {
+          "airwayId": "Q1",
+          "from": "NOB",
+          "to": "DOVIN",
+          "direction": "forward"
+        }
+      ],
+      "missingCoverage": [
+        "origin-departure-to-first-fix",
+        "last-fix-to-Long-Thanh-arrival-approach-and-landing"
+      ],
+      "selectionReason": "Explicit display scenario starting at the airport-named navaid; the departure connection and flight-specific clearance are not verified.",
+      "supportingSourceIds": [
+        "vn-aic14",
+        "vn-sup-index"
+      ]
+    },
+    "DAD-LTH": {
+      "originCode": "DAD",
+      "destinationCode": "LTH",
+      "direction": "arrival",
+      "selection": "assumed-reference-scenario",
+      "chain": [
+        {
+          "airwayId": "Q1",
+          "from": "DAN",
+          "to": "DOVIN",
+          "direction": "forward"
+        }
+      ],
+      "missingCoverage": [
+        "origin-departure-to-first-fix",
+        "last-fix-to-Long-Thanh-arrival-approach-and-landing"
+      ],
+      "selectionReason": "Explicit display scenario starting at the airport-named navaid; the departure connection and flight-specific clearance are not verified.",
+      "supportingSourceIds": [
+        "vn-aic14",
+        "vn-sup-index"
+      ]
+    },
+    "HPH-LTH": {
+      "originCode": "HPH",
+      "destinationCode": "LTH",
+      "direction": "arrival",
+      "selection": "assumed-reference-scenario",
+      "chain": [
+        {
+          "airwayId": "W20",
+          "from": "CBI",
+          "to": "MAREL",
+          "direction": "reverse"
+        },
+        {
+          "airwayId": "Q1",
+          "from": "MAREL",
+          "to": "DOVIN",
+          "direction": "forward"
+        }
+      ],
+      "missingCoverage": [
+        "origin-departure-to-first-fix",
+        "last-fix-to-Long-Thanh-arrival-approach-and-landing"
+      ],
+      "selectionReason": "Explicit display scenario starting at the airport-named navaid; the departure connection and flight-specific clearance are not verified.",
+      "supportingSourceIds": [
+        "vn-aic14",
+        "vn-sup-index"
+      ]
+    },
+    "CXR-LTH": {
+      "originCode": "CXR",
+      "destinationCode": "LTH",
+      "direction": "arrival",
+      "selection": "assumed-reference-scenario",
+      "chain": [
+        {
+          "airwayId": "W15",
+          "from": "CRA",
+          "to": "VETOM",
+          "direction": "reverse"
+        }
+      ],
+      "missingCoverage": [
+        "origin-departure-to-first-fix",
+        "last-fix-to-Long-Thanh-arrival-approach-and-landing"
+      ],
+      "selectionReason": "Explicit display scenario starting at the airport-named navaid; the departure connection and flight-specific clearance are not verified.",
+      "supportingSourceIds": [
+        "vn-aic14",
+        "vn-sup-index"
+      ]
+    },
+    "DLI-LTH": {
+      "originCode": "DLI",
+      "destinationCode": "LTH",
+      "direction": "arrival",
+      "selection": "assumed-reference-scenario",
+      "chain": [
+        {
+          "airwayId": "W15",
+          "from": "LKH",
+          "to": "VETOM",
+          "direction": "reverse"
+        }
+      ],
+      "missingCoverage": [
+        "origin-departure-to-first-fix",
+        "last-fix-to-Long-Thanh-arrival-approach-and-landing"
+      ],
+      "selectionReason": "Explicit display scenario starting at the airport-named navaid; the departure connection and flight-specific clearance are not verified.",
+      "supportingSourceIds": [
+        "vn-aic14",
+        "vn-sup-index"
+      ]
+    },
+    "SIN-LTH": {
+      "originCode": "SIN",
+      "destinationCode": "LTH",
+      "direction": "arrival",
+      "selection": "assumed-reference-scenario",
+      "chain": [
+        {
+          "airwayId": "M753",
+          "from": "IPRIX",
+          "to": "BITOD",
+          "direction": "forward"
+        },
+        {
+          "airwayId": "L637",
+          "from": "BITOD",
+          "to": "ANBOV",
+          "direction": "forward"
+        }
+      ],
+      "missingCoverage": [
+        "origin-departure-to-first-fix",
+        "last-fix-to-Long-Thanh-arrival-approach-and-landing"
+      ],
+      "selectionReason": "Explicit Vietnam-side display scenario via shared BITOD on M753/L637; WSSS publishes M753 departure planning via IPRIX, but no Singapore SID/connection or flight-specific assignment is claimed.",
+      "supportingSourceIds": [
+        "vn-aic14",
+        "vn-sup-index",
+        "sg-wsss"
+      ]
+    }
+  },
+  "archivedProcedures": {
+    "DOVIN5S": {
+      "runway": "05R",
+      "direction": "arrival",
+      "sourceIds": [
+        "vn-sup29"
+      ],
+      "codingPage": 24,
+      "waypointPage": 28,
+      "waypointIds": [
+        "DOVIN",
+        "LT515",
+        "DALAP",
+        "TS548",
+        "LT705",
+        "LT704",
+        "LT703",
+        "LT702",
+        "LT701",
+        "LT700",
+        "LT903",
+        "LT902",
+        "LT901",
+        "LT706",
+        "LT705",
+        "LT704",
+        "LT703",
+        "LT702",
+        "LT701",
+        "LT700",
+        "LT903"
+      ],
+      "legs": [
+        {
+          "sequence": 10,
+          "pathDescriptor": "IF",
+          "waypointId": "DOVIN"
+        },
+        {
+          "sequence": 20,
+          "pathDescriptor": "TF",
+          "waypointId": "LT515"
+        },
+        {
+          "sequence": 30,
+          "pathDescriptor": "TF",
+          "waypointId": "DALAP"
+        },
+        {
+          "sequence": 40,
+          "pathDescriptor": "TF",
+          "waypointId": "TS548"
+        },
+        {
+          "sequence": 50,
+          "pathDescriptor": "TF",
+          "waypointId": "LT705"
+        },
+        {
+          "sequence": 60,
+          "pathDescriptor": "TF",
+          "waypointId": "LT704"
+        },
+        {
+          "sequence": 70,
+          "pathDescriptor": "TF",
+          "waypointId": "LT703"
+        },
+        {
+          "sequence": 80,
+          "pathDescriptor": "TF",
+          "waypointId": "LT702"
+        },
+        {
+          "sequence": 90,
+          "pathDescriptor": "TF",
+          "waypointId": "LT701"
+        },
+        {
+          "sequence": 100,
+          "pathDescriptor": "TF",
+          "waypointId": "LT700"
+        },
+        {
+          "sequence": 110,
+          "pathDescriptor": "TF",
+          "waypointId": "LT903"
+        },
+        {
+          "sequence": 120,
+          "pathDescriptor": "TF",
+          "waypointId": "LT902"
+        },
+        {
+          "sequence": 130,
+          "pathDescriptor": "TF",
+          "waypointId": "LT901"
+        },
+        {
+          "sequence": 140,
+          "pathDescriptor": "TF",
+          "waypointId": "LT706"
+        },
+        {
+          "sequence": 150,
+          "pathDescriptor": "TF",
+          "waypointId": "LT705"
+        },
+        {
+          "sequence": 160,
+          "pathDescriptor": "TF",
+          "waypointId": "LT704"
+        },
+        {
+          "sequence": 170,
+          "pathDescriptor": "TF",
+          "waypointId": "LT703"
+        },
+        {
+          "sequence": 180,
+          "pathDescriptor": "TF",
+          "waypointId": "LT702"
+        },
+        {
+          "sequence": 190,
+          "pathDescriptor": "TF",
+          "waypointId": "LT701"
+        },
+        {
+          "sequence": 200,
+          "pathDescriptor": "TF",
+          "waypointId": "LT700"
+        },
+        {
+          "sequence": 210,
+          "pathDescriptor": "TF",
+          "waypointId": "LT903"
+        }
+      ],
+      "waypoints": {
+        "DOVIN": {
+          "latitudeDms": "115501.0N",
+          "longitudeDms": "1080629.0E"
+        },
+        "LT515": {
+          "latitudeDms": "111521.2N",
+          "longitudeDms": "1073452.4E"
+        },
+        "DALAP": {
+          "latitudeDms": "110051.0N",
+          "longitudeDms": "1072321.8E"
+        },
+        "TS548": {
+          "latitudeDms": "104617.6N",
+          "longitudeDms": "1071150.2E"
+        },
+        "LT705": {
+          "latitudeDms": "104221.9N",
+          "longitudeDms": "1070433.0E"
+        },
+        "LT704": {
+          "latitudeDms": "103902.3N",
+          "longitudeDms": "1065954.7E"
+        },
+        "LT703": {
+          "latitudeDms": "103603.1N",
+          "longitudeDms": "1065542.2E"
+        },
+        "LT702": {
+          "latitudeDms": "103340.3N",
+          "longitudeDms": "1065225.9E"
+        },
+        "LT701": {
+          "latitudeDms": "103117.3N",
+          "longitudeDms": "1064909.6E"
+        },
+        "LT700": {
+          "latitudeDms": "103522.5N",
+          "longitudeDms": "1064609.7E"
+        },
+        "LT903": {
+          "latitudeDms": "103744.2N",
+          "longitudeDms": "1064926.9E"
+        },
+        "LT902": {
+          "latitudeDms": "104005.8N",
+          "longitudeDms": "1065244.2E"
+        },
+        "LT901": {
+          "latitudeDms": "104306.3N",
+          "longitudeDms": "1065655.8E"
+        },
+        "LT706": {
+          "latitudeDms": "104625.9N",
+          "longitudeDms": "1070134.2E"
+        }
+      },
+      "excludedReason": "SUP 29/25 is listed under Recently invalid SUPs in the live official index on 2026-11-04; replacement geometry not verified."
+    },
+    "SAPEN5J": {
+      "runway": "05R",
+      "direction": "arrival",
+      "sourceIds": [
+        "vn-sup29"
+      ],
+      "codingPage": 27,
+      "waypointPage": 28,
+      "waypointIds": [
+        "SAPEN",
+        "TS584",
+        "LT707",
+        "LT700",
+        "LT903",
+        "LT902",
+        "LT901",
+        "LT706",
+        "LT705",
+        "LT704",
+        "LT703",
+        "LT702",
+        "LT701",
+        "LT700",
+        "LT903"
+      ],
+      "legs": [
+        {
+          "sequence": 10,
+          "pathDescriptor": "IF",
+          "waypointId": "SAPEN"
+        },
+        {
+          "sequence": 20,
+          "pathDescriptor": "TF",
+          "waypointId": "TS584"
+        },
+        {
+          "sequence": 30,
+          "pathDescriptor": "TF",
+          "waypointId": "LT707"
+        },
+        {
+          "sequence": 40,
+          "pathDescriptor": "TF",
+          "waypointId": "LT700"
+        },
+        {
+          "sequence": 50,
+          "pathDescriptor": "TF",
+          "waypointId": "LT903"
+        },
+        {
+          "sequence": 60,
+          "pathDescriptor": "TF",
+          "waypointId": "LT902"
+        },
+        {
+          "sequence": 70,
+          "pathDescriptor": "TF",
+          "waypointId": "LT901"
+        },
+        {
+          "sequence": 80,
+          "pathDescriptor": "TF",
+          "waypointId": "LT706"
+        },
+        {
+          "sequence": 90,
+          "pathDescriptor": "TF",
+          "waypointId": "LT705"
+        },
+        {
+          "sequence": 100,
+          "pathDescriptor": "TF",
+          "waypointId": "LT704"
+        },
+        {
+          "sequence": 110,
+          "pathDescriptor": "TF",
+          "waypointId": "LT703"
+        },
+        {
+          "sequence": 120,
+          "pathDescriptor": "TF",
+          "waypointId": "LT702"
+        },
+        {
+          "sequence": 130,
+          "pathDescriptor": "TF",
+          "waypointId": "LT701"
+        },
+        {
+          "sequence": 140,
+          "pathDescriptor": "TF",
+          "waypointId": "LT700"
+        },
+        {
+          "sequence": 150,
+          "pathDescriptor": "TF",
+          "waypointId": "LT903"
+        }
+      ],
+      "waypoints": {
+        "SAPEN": {
+          "latitudeDms": "110112.0N",
+          "longitudeDms": "1061100.0E"
+        },
+        "TS584": {
+          "latitudeDms": "105751.1N",
+          "longitudeDms": "1061851.0E"
+        },
+        "LT707": {
+          "latitudeDms": "103929.1N",
+          "longitudeDms": "1063623.0E"
+        },
+        "LT700": {
+          "latitudeDms": "103522.5N",
+          "longitudeDms": "1064609.7E"
+        },
+        "LT903": {
+          "latitudeDms": "103744.2N",
+          "longitudeDms": "1064926.9E"
+        },
+        "LT902": {
+          "latitudeDms": "104005.8N",
+          "longitudeDms": "1065244.2E"
+        },
+        "LT901": {
+          "latitudeDms": "104306.3N",
+          "longitudeDms": "1065655.8E"
+        },
+        "LT706": {
+          "latitudeDms": "104625.9N",
+          "longitudeDms": "1070134.2E"
+        },
+        "LT705": {
+          "latitudeDms": "104221.9N",
+          "longitudeDms": "1070433.0E"
+        },
+        "LT704": {
+          "latitudeDms": "103902.3N",
+          "longitudeDms": "1065954.7E"
+        },
+        "LT703": {
+          "latitudeDms": "103603.1N",
+          "longitudeDms": "1065542.2E"
+        },
+        "LT702": {
+          "latitudeDms": "103340.3N",
+          "longitudeDms": "1065225.9E"
+        },
+        "LT701": {
+          "latitudeDms": "103117.3N",
+          "longitudeDms": "1064909.6E"
+        }
+      },
+      "excludedReason": "SUP 29/25 is listed under Recently invalid SUPs in the live official index on 2026-11-04; replacement geometry not verified."
+    },
+    "DOVIN5H": {
+      "runway": "23L",
+      "direction": "arrival",
+      "sourceIds": [
+        "vn-sup29"
+      ],
+      "codingPage": 34,
+      "waypointPage": 37,
+      "waypointIds": [
+        "DOVIN",
+        "LT515",
+        "DALAP",
+        "LT500",
+        "LT403",
+        "LT402",
+        "LT401",
+        "LT510",
+        "LT511",
+        "LT512",
+        "LT502",
+        "LT501",
+        "LT403"
+      ],
+      "legs": [
+        {
+          "sequence": 10,
+          "pathDescriptor": "IF",
+          "waypointId": "DOVIN"
+        },
+        {
+          "sequence": 20,
+          "pathDescriptor": "TF",
+          "waypointId": "LT515"
+        },
+        {
+          "sequence": 30,
+          "pathDescriptor": "TF",
+          "waypointId": "DALAP"
+        },
+        {
+          "sequence": 40,
+          "pathDescriptor": "TF",
+          "waypointId": "LT500"
+        },
+        {
+          "sequence": 50,
+          "pathDescriptor": "TF",
+          "waypointId": "LT403"
+        },
+        {
+          "sequence": 60,
+          "pathDescriptor": "TF",
+          "waypointId": "LT402"
+        },
+        {
+          "sequence": 70,
+          "pathDescriptor": "TF",
+          "waypointId": "LT401"
+        },
+        {
+          "sequence": 80,
+          "pathDescriptor": "TF",
+          "waypointId": "LT510"
+        },
+        {
+          "sequence": 90,
+          "pathDescriptor": "TF",
+          "waypointId": "LT511"
+        },
+        {
+          "sequence": 100,
+          "pathDescriptor": "TF",
+          "waypointId": "LT512"
+        },
+        {
+          "sequence": 110,
+          "pathDescriptor": "TF",
+          "waypointId": "LT502"
+        },
+        {
+          "sequence": 120,
+          "pathDescriptor": "TF",
+          "waypointId": "LT501"
+        },
+        {
+          "sequence": 130,
+          "pathDescriptor": "TF",
+          "waypointId": "LT403"
+        }
+      ],
+      "waypoints": {
+        "DOVIN": {
+          "latitudeDms": "115501.0N",
+          "longitudeDms": "1080629.0E"
+        },
+        "LT515": {
+          "latitudeDms": "111521.2N",
+          "longitudeDms": "1073452.4E"
+        },
+        "DALAP": {
+          "latitudeDms": "110051.0N",
+          "longitudeDms": "1072321.8E"
+        },
+        "LT500": {
+          "latitudeDms": "105812.9N",
+          "longitudeDms": "1071850.3E"
+        },
+        "LT403": {
+          "latitudeDms": "105539.8N",
+          "longitudeDms": "1071427.6E"
+        },
+        "LT402": {
+          "latitudeDms": "105318.4N",
+          "longitudeDms": "1071110.0E"
+        },
+        "LT401": {
+          "latitudeDms": "105056.9N",
+          "longitudeDms": "1070752.5E"
+        },
+        "LT510": {
+          "latitudeDms": "104742.3N",
+          "longitudeDms": "1070320.8E"
+        },
+        "LT511": {
+          "latitudeDms": "104338.2N",
+          "longitudeDms": "1070619.7E"
+        },
+        "LT512": {
+          "latitudeDms": "104652.9N",
+          "longitudeDms": "1071051.3E"
+        },
+        "LT502": {
+          "latitudeDms": "104914.3N",
+          "longitudeDms": "1071408.9E"
+        },
+        "LT501": {
+          "latitudeDms": "105135.7N",
+          "longitudeDms": "1071726.4E"
+        }
+      },
+      "excludedReason": "SUP 29/25 is listed under Recently invalid SUPs in the live official index on 2026-11-04; replacement geometry not verified."
+    },
+    "SAPEN5D": {
+      "runway": "23L",
+      "direction": "arrival",
+      "sourceIds": [
+        "vn-sup29"
+      ],
+      "codingPage": 36,
+      "waypointPage": 37,
+      "waypointIds": [
+        "SAPEN",
+        "TS498",
+        "TS496",
+        "NOKUM",
+        "TS492",
+        "LETRO",
+        "LT505",
+        "LT545",
+        "LT504",
+        "LT503",
+        "LT502",
+        "LT501",
+        "LT403",
+        "LT402",
+        "LT401",
+        "LT510",
+        "LT511",
+        "LT512",
+        "LT502"
+      ],
+      "legs": [
+        {
+          "sequence": 10,
+          "pathDescriptor": "IF",
+          "waypointId": "SAPEN"
+        },
+        {
+          "sequence": 20,
+          "pathDescriptor": "TF",
+          "waypointId": "TS498"
+        },
+        {
+          "sequence": 30,
+          "pathDescriptor": "TF",
+          "waypointId": "TS496"
+        },
+        {
+          "sequence": 40,
+          "pathDescriptor": "TF",
+          "waypointId": "NOKUM"
+        },
+        {
+          "sequence": 50,
+          "pathDescriptor": "TF",
+          "waypointId": "TS492"
+        },
+        {
+          "sequence": 60,
+          "pathDescriptor": "TF",
+          "waypointId": "LETRO"
+        },
+        {
+          "sequence": 70,
+          "pathDescriptor": "TF",
+          "waypointId": "LT505"
+        },
+        {
+          "sequence": 80,
+          "pathDescriptor": "TF",
+          "waypointId": "LT545"
+        },
+        {
+          "sequence": 90,
+          "pathDescriptor": "TF",
+          "waypointId": "LT504"
+        },
+        {
+          "sequence": 100,
+          "pathDescriptor": "TF",
+          "waypointId": "LT503"
+        },
+        {
+          "sequence": 110,
+          "pathDescriptor": "TF",
+          "waypointId": "LT502"
+        },
+        {
+          "sequence": 120,
+          "pathDescriptor": "TF",
+          "waypointId": "LT501"
+        },
+        {
+          "sequence": 130,
+          "pathDescriptor": "TF",
+          "waypointId": "LT403"
+        },
+        {
+          "sequence": 140,
+          "pathDescriptor": "TF",
+          "waypointId": "LT402"
+        },
+        {
+          "sequence": 150,
+          "pathDescriptor": "TF",
+          "waypointId": "LT401"
+        },
+        {
+          "sequence": 160,
+          "pathDescriptor": "TF",
+          "waypointId": "LT510"
+        },
+        {
+          "sequence": 170,
+          "pathDescriptor": "TF",
+          "waypointId": "LT511"
+        },
+        {
+          "sequence": 180,
+          "pathDescriptor": "TF",
+          "waypointId": "LT512"
+        },
+        {
+          "sequence": 190,
+          "pathDescriptor": "TF",
+          "waypointId": "LT502"
+        }
+      ],
+      "waypoints": {
+        "SAPEN": {
+          "latitudeDms": "110112.0N",
+          "longitudeDms": "1061100.0E"
+        },
+        "TS498": {
+          "latitudeDms": "104352.1N",
+          "longitudeDms": "1062653.5E"
+        },
+        "TS496": {
+          "latitudeDms": "104053.4N",
+          "longitudeDms": "1062937.1E"
+        },
+        "NOKUM": {
+          "latitudeDms": "103455.8N",
+          "longitudeDms": "1063504.2E"
+        },
+        "TS492": {
+          "latitudeDms": "103218.3N",
+          "longitudeDms": "1064139.8E"
+        },
+        "LETRO": {
+          "latitudeDms": "102837.5N",
+          "longitudeDms": "1065053.4E"
+        },
+        "LT505": {
+          "latitudeDms": "102345.3N",
+          "longitudeDms": "1070304.7E"
+        },
+        "LT545": {
+          "latitudeDms": "102755.0N",
+          "longitudeDms": "1070740.0E"
+        },
+        "LT504": {
+          "latitudeDms": "103220.6N",
+          "longitudeDms": "1071232.9E"
+        },
+        "LT503": {
+          "latitudeDms": "103819.2N",
+          "longitudeDms": "1071908.7E"
+        },
+        "LT502": {
+          "latitudeDms": "104914.3N",
+          "longitudeDms": "1071408.9E"
+        },
+        "LT501": {
+          "latitudeDms": "105135.7N",
+          "longitudeDms": "1071726.4E"
+        },
+        "LT403": {
+          "latitudeDms": "105539.8N",
+          "longitudeDms": "1071427.6E"
+        },
+        "LT402": {
+          "latitudeDms": "105318.4N",
+          "longitudeDms": "1071110.0E"
+        },
+        "LT401": {
+          "latitudeDms": "105056.9N",
+          "longitudeDms": "1070752.5E"
+        },
+        "LT510": {
+          "latitudeDms": "104742.3N",
+          "longitudeDms": "1070320.8E"
+        },
+        "LT511": {
+          "latitudeDms": "104338.2N",
+          "longitudeDms": "1070619.7E"
+        },
+        "LT512": {
+          "latitudeDms": "104652.9N",
+          "longitudeDms": "1071051.3E"
+        }
+      },
+      "excludedReason": "SUP 29/25 is listed under Recently invalid SUPs in the live official index on 2026-11-04; replacement geometry not verified."
+    }
+  },
+  "unavailableOrigins": {
+    "ICN": "No verified continuous primary-source reference scenario is configured for this origin.",
+    "HKG": "No verified continuous primary-source reference scenario is configured for this origin.",
+    "CDG": "No verified continuous primary-source reference scenario is configured for this origin.",
+    "DOH": "No verified continuous primary-source reference scenario is configured for this origin.",
+    "DXB": "No verified continuous primary-source reference scenario is configured for this origin.",
+    "SGN": "No verified continuous primary-source reference scenario is configured for this origin."
+  }
+}
