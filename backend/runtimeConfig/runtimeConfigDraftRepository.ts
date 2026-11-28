@@ -36,8 +36,8 @@ export async function withRuntimeConfigDraft<T>(
             throw new ReleaseError(409, 'RUNTIME_CONFIG_BUSY', 'Another draft operation is in progress. Retry the same request.');
         }
         const { recordset: [schema] } = await tx.request().query<{ head: number | null; history: number | null }>(`
-            SELECT OBJECT_ID(N'dbo.PortalRuntimeConfigDraftHead',N'U') AS head,
-                OBJECT_ID(N'dbo.PortalRuntimeConfigDraftHistory',N'U') AS history;
+            SELECT OBJECT_ID(N'dbo.RuntimeConfigDrafts',N'U') AS head,
+                OBJECT_ID(N'dbo.RuntimeConfigVersions',N'U') AS history;
         `);
         if (!schema?.head || !schema.history) {
             throw new ReleaseError(503, 'WP13_SCHEMA_REQUIRED', 'Apply the runtime configuration draft migration to staging first.');
@@ -79,7 +79,7 @@ function entry(row: HistoryMetadata) {
 async function readRevision(tx: sql.Transaction, revision: number) {
     if (revision === 0) return emptyRuntimeConfigData();
     const { recordset: [row] } = await tx.request().input('revision', sql.Int, revision).query<HistoryRow>(`
-        SELECT DataJson, DataSha256 FROM dbo.PortalRuntimeConfigDraftHistory
+        SELECT DataJson, DataSha256 FROM dbo.RuntimeConfigVersions
         WHERE SiteId=N'default' AND Revision=@revision;
     `);
     if (!row) throw integrityError();
@@ -88,7 +88,7 @@ async function readRevision(tx: sql.Transaction, revision: number) {
 
 async function readHead(tx: sql.Transaction): Promise<RuntimeConfigDraftState> {
     const { recordset: [head] } = await tx.request().query<{ Revision: number }>(`
-        SELECT Revision FROM dbo.PortalRuntimeConfigDraftHead WHERE SiteId=N'default';
+        SELECT Revision FROM dbo.RuntimeConfigDrafts WHERE SiteId=N'default';
     `);
     if (!head) throw integrityError();
     return { revision: head.Revision, data: await readRevision(tx, head.Revision) };
@@ -97,7 +97,7 @@ async function readHead(tx: sql.Transaction): Promise<RuntimeConfigDraftState> {
 export async function readRuntimeConfigDraft(tx: sql.Transaction) {
     const state = await readHead(tx);
     const { recordset } = await tx.request().input('headRevision', sql.Int, state.revision).query<HistoryMetadata>(`
-        SELECT ${historyFields} FROM dbo.PortalRuntimeConfigDraftHistory
+        SELECT ${historyFields} FROM dbo.RuntimeConfigVersions
         WHERE SiteId=N'default' AND Revision<=@headRevision ORDER BY Revision DESC;
     `);
     return { ...runtimeConfigBoundary, ...state, dataSha256: hashJson(state.data), history: recordset.map(entry) };
@@ -110,11 +110,11 @@ export async function assertRuntimeScopeReferences(tx: sql.Transaction, data: Ru
         .input('refs', sql.NVarChar(sql.MAX), JSON.stringify(refs)).query<{ scope: string; id: string }>(`
             SELECT TOP(1) refs.scope, refs.id
             FROM OPENJSON(@refs) WITH (scope nvarchar(16), id nvarchar(100)) refs
-            WHERE (refs.scope=N'floors' AND NOT EXISTS (SELECT 1 FROM dbo.PortalFloorRegistry
+            WHERE (refs.scope=N'floors' AND NOT EXISTS (SELECT 1 FROM dbo.FloorRegistry
                        WHERE FloorId=TRY_CONVERT(uniqueidentifier,refs.id) AND Lifecycle=N'published'))
                OR (refs.scope=N'categories' AND NOT EXISTS (SELECT 1 FROM dbo.Categories
                        WHERE CategoryID=TRY_CONVERT(int,refs.id)))
-               OR (refs.scope=N'places' AND NOT EXISTS (SELECT 1 FROM dbo.PortalPlaceRegistry
+               OR (refs.scope=N'places' AND NOT EXISTS (SELECT 1 FROM dbo.PlaceRegistry
                        WHERE PlaceId=TRY_CONVERT(uniqueidentifier,refs.id) AND Lifecycle=N'published'))
                OR (refs.scope=N'kiosks' AND NOT EXISTS (SELECT 1 FROM dbo.KioskDevices
                        WHERE KioskId=refs.id AND IsActive=1));
@@ -141,7 +141,7 @@ export async function applyRuntimeConfigDraft(
     const { recordset: [existing] } = await tx.request()
         .input('idempotencyKey', sql.UniqueIdentifier, input.idempotencyKey).query<HistoryRow>(`
             SELECT ${historyFields}, RequestSha256, DataJson, DataSha256
-            FROM dbo.PortalRuntimeConfigDraftHistory WHERE SiteId=N'default' AND IdempotencyKey=@idempotencyKey;
+            FROM dbo.RuntimeConfigVersions WHERE SiteId=N'default' AND IdempotencyKey=@idempotencyKey;
         `);
     const head = await readHead(tx);
     if (existing) {
@@ -165,7 +165,7 @@ export async function applyRuntimeConfigDraft(
         .input('requestSha256', sql.Char(64), requestSha256).input('dataSha256', sql.Char(64), hashJson(data))
         .input('dataJson', sql.NVarChar(sql.MAX), JSON.stringify(data)).input('actor', sql.NVarChar(200), actor)
         .query<HistoryMetadata>(`
-            INSERT dbo.PortalRuntimeConfigDraftHistory
+            INSERT dbo.RuntimeConfigVersions
                 (SiteId, Revision, ExpectedRevision, RestoreRevision, Digest, IdempotencyKey, RequestSha256, DataSha256, DataJson, Actor)
             OUTPUT ${historyOutput}
             VALUES (N'default', @revision, @expectedRevision, @restoreRevision, @digest, @idempotencyKey,
@@ -173,7 +173,7 @@ export async function applyRuntimeConfigDraft(
         `);
     const result = await tx.request().input('revision', sql.Int, revision)
         .input('expectedRevision', sql.Int, expectedRevision).query(`
-            UPDATE dbo.PortalRuntimeConfigDraftHead SET Revision=@revision
+            UPDATE dbo.RuntimeConfigDrafts SET Revision=@revision
             WHERE SiteId=N'default' AND Revision=@expectedRevision;
         `);
     if (result.rowsAffected[0] !== 1) throw runtimeConfigRevisionConflict();

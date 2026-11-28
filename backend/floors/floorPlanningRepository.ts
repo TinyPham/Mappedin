@@ -29,17 +29,17 @@ export function validateFloorPlanApply(body:unknown) {
 
 async function assertSchema(tx:sql.Transaction) {
     const [row]=(await tx.request().query(`SELECT
-        OBJECT_ID(N'dbo.PortalFloorPlanningHead',N'U') AS head,
-        OBJECT_ID(N'dbo.PortalFloorPlanningAudit',N'U') AS audit;`)).recordset;
+        OBJECT_ID(N'dbo.PlanningDocuments',N'U') AS head,
+        OBJECT_ID(N'dbo.PlanningRevisions',N'U') AS audit;`)).recordset;
     if (!row?.head||!row?.audit) {
         throw new PlaceReadError(503,'WP09_SCHEMA_REQUIRED','Apply the floor planning migration to staging first.');
     }
 }
 
-function decode(row:{Revision:number;DocumentJson:string;DocumentSha256:string}):State {
+function decode(row:{Revision:number;PlanJson:string;PlanHash:string}):State {
     try {
-        const saved=JSON.parse(row.DocumentJson);
-        if (!Number.isInteger(row.Revision)||row.Revision<1||hashJson(saved)!==row.DocumentSha256)
+        const saved=JSON.parse(row.PlanJson);
+        if (!Number.isInteger(row.Revision)||row.Revision<1||hashJson(saved)!==row.PlanHash)
             throw new Error('Bad revision or digest');
         return {revision:row.Revision,document:validateFloorPlanningDocument(saved)};
     } catch {
@@ -50,7 +50,7 @@ function decode(row:{Revision:number;DocumentJson:string;DocumentSha256:string})
 async function readHead(tx:sql.Transaction):Promise<State> {
     await assertSchema(tx);
     const [row]=(await tx.request().query(`
-        SELECT Revision,DocumentJson,DocumentSha256 FROM dbo.PortalFloorPlanningHead WHERE SiteId=N'default';`)).recordset;
+        SELECT Revision,PlanJson,PlanHash FROM dbo.PlanningDocuments WHERE SiteId=N'default' AND PlanType='floor';`)).recordset;
     return row?decode(row):{revision:0,document:{buildings:[],floors:[]}};
 }
 
@@ -79,7 +79,7 @@ function project(state:State,input:ReturnType<typeof validateFloorPlanPreview>) 
 async function assertNewIdentity(tx:sql.Transaction,types:typeof import('mssql'),change:ReturnType<typeof validateFloorPlanningChange>) {
     if (change.kind!=='create-floor'&&change.kind!=='create-building') return;
     const result=await tx.request().input('id',types.UniqueIdentifier,change.id).query(`
-        SELECT FloorId FROM dbo.PortalFloorRegistry WHERE FloorId=@id;`);
+        SELECT FloorId FROM dbo.FloorRegistry WHERE FloorId=@id;`);
     if (result.recordset.length) {
         throw new PlaceReadError(409,'CURATED_FLOOR_ID_RESERVED','A curated floor already owns this identity.');
     }
@@ -97,10 +97,10 @@ export async function applyFloorPlan(tx:sql.Transaction,types:typeof import('mss
     const head=await readHead(tx);
     const requestSha256=hashJson({input,actor});
     const [replay]=(await tx.request().input('request',types.UniqueIdentifier,input.idempotencyKey).query(`
-        SELECT Revision,DocumentJson,DocumentSha256,RequestSha256 FROM dbo.PortalFloorPlanningAudit
-        WHERE SiteId=N'default' AND RequestId=@request;`)).recordset;
+        SELECT Revision,PlanJson,PlanHash,RequestHash FROM dbo.PlanningRevisions
+        WHERE SiteId=N'default' AND PlanType='floor' AND RequestId=@request;`)).recordset;
     if (replay) {
-        if (replay.RequestSha256!==requestSha256||replay.Revision>head.revision) {
+        if (replay.RequestHash!==requestSha256||replay.Revision>head.revision) {
             throw new PlaceReadError(409,'FLOOR_PLAN_REQUEST_CONFLICT','This request key belongs to another floor planning change.');
         }
         return view(tx,types,decode(replay));
@@ -115,17 +115,17 @@ export async function applyFloorPlan(tx:sql.Transaction,types:typeof import('mss
     const request=()=>tx.request().input('revision',types.Int,revision)
         .input('document',types.NVarChar(types.MAX),documentJson).input('hash',types.Char(64),documentSha256);
     const headWrite=head.revision===0 ? await request().query(`
-        INSERT dbo.PortalFloorPlanningHead (SiteId,Revision,DocumentJson,DocumentSha256)
-        VALUES (N'default',@revision,@document,@hash);`) : await request().input('previous',types.Int,head.revision).query(`
-        UPDATE dbo.PortalFloorPlanningHead SET Revision=@revision,DocumentJson=@document,DocumentSha256=@hash
-        WHERE SiteId=N'default' AND Revision=@previous;`);
+        INSERT dbo.PlanningDocuments (SiteId,PlanType,Revision,PlanJson,PlanHash)
+        VALUES (N'default','floor',@revision,@document,@hash);`) : await request().input('previous',types.Int,head.revision).query(`
+        UPDATE dbo.PlanningDocuments SET Revision=@revision,PlanJson=@document,PlanHash=@hash
+        WHERE SiteId=N'default' AND PlanType='floor' AND Revision=@previous;`);
     if (headWrite.rowsAffected[0]!==1) {
         throw new PlaceReadError(409,'FLOOR_PLAN_CONFLICT','Floor planning data changed. Reload it and review your proposal.');
     }
     await request().input('request',types.UniqueIdentifier,input.idempotencyKey).input('requestHash',types.Char(64),requestSha256)
         .input('delta',types.NVarChar(types.MAX),JSON.stringify({change:result.change,before:result.before,after:result.after}))
         .input('actor',types.NVarChar(200),actor).query(`
-        INSERT dbo.PortalFloorPlanningAudit (SiteId,Revision,RequestId,RequestSha256,DocumentJson,DocumentSha256,DeltaJson,Actor)
-        VALUES (N'default',@revision,@request,@requestHash,@document,@hash,@delta,@actor);`);
+        INSERT dbo.PlanningRevisions (SiteId,PlanType,Revision,RequestId,RequestHash,PlanJson,PlanHash,ChangeJson,Actor)
+        VALUES (N'default','floor',@revision,@request,@requestHash,@document,@hash,@delta,@actor);`);
     return view(tx,types,{revision,document});
 }

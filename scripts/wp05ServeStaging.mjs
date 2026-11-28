@@ -12,6 +12,7 @@ import {operationalRouteAccess} from './portalOperationalRoutes.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const operational=resolve(process.argv[1]||'')===resolve(root,'scripts/portalOperational.mjs');
 let deployment;
+const schemaRehearsal=!operational&&process.env.PORTAL_SCHEMA_REHEARSAL_TEST==='1';
 if(operational) {
   deployment=operationalConfig(process.env,root);
   const assetRoot=realpathSync(deployment.assetRoot);
@@ -26,7 +27,7 @@ if(operational) {
   // Pin configuration BEFORE importing auth/db modules. dotenv does not override these.
   process.env.PORTAL_ISOLATED_DB_CONFIG='0';
   process.env.DB_CONNECTION_STRING='';
-  process.env.DB_NAME='MappedIn3DModels_STG';
+  process.env.DB_NAME=schemaRehearsal?'MappedIn3DModels_PORTAL_SCHEMA_REHEARSAL':'MappedIn3DModels_STG';
   process.env.DB_ENCRYPT='true';
   process.env.DB_TRUST_SERVER_CERTIFICATE='true';
 }
@@ -35,11 +36,14 @@ const {getDbConnection,sql}=require('./dist/db.js');
 const {assertReleaseStaging,assertPortalReleaseDatabase}=require('./dist/releases/manifestRepository.js');
 const pool=await getDbConnection();
 assert.ok(pool,'Independent portal connection unavailable');
-const assertDatabase=operational?assertPortalReleaseDatabase:assertReleaseStaging;
+const assertDatabase=(operational||schemaRehearsal)?assertPortalReleaseDatabase:assertReleaseStaging;
 try {
   if(operational) {
     const {activateOperationalDatabase}=require('./dist/portalV3/databasePolicy.js');
     await activateOperationalDatabase(pool,deployment.identity,deployment.target);
+  } else if(schemaRehearsal) {
+    const {activateOperationalDatabase}=require('./dist/portalV3/databasePolicy.js');
+    await activateOperationalDatabase(pool,process.env.PORTAL_SCHEMA_REHEARSAL_ID,'schema-rehearsal');
   }
   await assertDatabase(pool);
 } catch(error) {await pool.close();throw error;}
@@ -62,11 +66,16 @@ const v3Enabled=process.env.PORTAL_V3_STAGING==='1';
 const v3Site=process.env.PORTAL_V3_TEST_SITE||'default';
 const partnerTrial=()=>v3Enabled&&process.env.PORTAL_V3_PARTNER_TRIAL==='1';
 const engagementFixtures=()=>v3Enabled&&process.env.PORTAL_V3_ENGAGEMENT_FIXTURES==='1';
+const accountManagement=schemaRehearsal||(operational&&['production','schema-rehearsal'].includes(deployment.target));
+const storeWorkspace=Boolean(v3Enabled&&accountManagement&&(await pool.request().query(`SELECT CASE WHEN
+  COL_LENGTH(N'dbo.AdminUsers',N'PlaceAccessRestricted') IS NOT NULL
+  AND OBJECT_ID(N'dbo.StoreGroups',N'U') IS NOT NULL
+  AND OBJECT_ID(N'dbo.ScopedCampaigns',N'U') IS NOT NULL THEN 1 ELSE 0 END AS ready;`)).recordset[0]?.ready);
 assert.ok(v3Site==='default'||/^fixture-[a-f0-9]{16}$/.test(v3Site),'Invalid staging fixture site');
 let v3Repository;
 if(v3Enabled) {
   const {createPortalV3Repository}=require('./dist/portalV3/repository.js');
-  v3Repository=createPortalV3Repository({pool,sql,site:v3Site,assetObjectStore});
+  v3Repository=createPortalV3Repository({pool,sql,site:v3Site,assetObjectStore,storeWorkspace});
   try {
     await v3Repository.status();
     if(engagementFixtures()) {
@@ -76,24 +85,37 @@ if(v3Enabled) {
   } catch(error) {await pool.close();throw error;}
 }
 const tables=(await pool.request().query(`SELECT COUNT(*) AS n FROM sys.tables WHERE schema_id=SCHEMA_ID(N'dbo')
-  AND name IN(N'PortalReleases',N'PortalReleaseAssignments',N'PortalReleaseRequests',N'PortalReleaseOutbox',
-    N'PortalReleaseEventReceipts',N'PortalReleaseReaderHeads')`)).recordset[0].n;
+  AND name IN(N'MapReleases',N'MapReleaseChannels',N'MapReleaseRequests',N'MapReleaseEvents',
+    N'MapReleaseReceipts',N'MapReleaseReaders')`)).recordset[0].n;
 assert.equal(tables,6,'Apply the reviewed WP05 migration for the selected database first');
 if(process.env.WP06_STAGING_ENABLED==='1') {
   const contentTables=(await pool.request().query(`SELECT COUNT(*) AS n FROM sys.tables
-    WHERE schema_id=SCHEMA_ID(N'dbo') AND name IN(N'PortalPlaceContentOverrides',N'PortalPlaceContentAudit')`)).recordset[0].n;
+    WHERE schema_id=SCHEMA_ID(N'dbo') AND name IN(N'PlaceContentOverrides',N'PlaceContentAudit')`)).recordset[0].n;
   if(contentTables!==2) {
     await pool.close();
     throw new Error('Place content schema missing. Apply the reviewed WP06 content migration for the selected database. No migration was run automatically.');
   }
   const profile=(await pool.request().query(`SELECT CASE WHEN
-    OBJECT_ID(N'dbo.PortalPlaceProfileRegistry',N'U') IS NOT NULL
-    AND OBJECT_ID(N'dbo.PortalPlaceProfileRegistryAudit',N'U') IS NOT NULL
-    AND COL_LENGTH(N'dbo.PortalPlaceContentOverrides',N'ExtendedJson') IS NOT NULL THEN 1 ELSE 0 END AS ready`)).recordset[0];
+    OBJECT_ID(N'dbo.PlaceProfiles',N'U') IS NOT NULL
+    AND OBJECT_ID(N'dbo.PlaceProfileAudit',N'U') IS NOT NULL
+    AND COL_LENGTH(N'dbo.PlaceContentOverrides',N'ExtendedJson') IS NOT NULL THEN 1 ELSE 0 END AS ready`)).recordset[0];
   if(profile?.ready!==1) {
     await pool.close();
     throw new Error('Place profile schema missing. Apply the reviewed WP06 profile migration for the selected database. No migration was run automatically.');
   }
+}
+const {registerAuthRoutes,requireAdmin,configureOperatorAccess}=require('./dist/auth/index.js');
+const {canAccessPortal,scopedInitialData}=require('./dist/auth/portalPermissions.js');
+if(accountManagement) {
+  try {
+    const accountSchema=(await pool.request().query(`SELECT COL_LENGTH(N'dbo.AdminUsers',N'PermissionsJson') AS bytes,
+      OBJECT_ID(N'dbo.AdminUserPermissionAudit',N'U') AS permissionAudit,
+      (SELECT COUNT(*) FROM sys.check_constraints WHERE name=N'CK_AdminUsers_Permissions' AND parent_object_id=OBJECT_ID(N'dbo.AdminUsers') AND is_disabled=0 AND is_not_trusted=0) AS trusted`)).recordset[0];
+    assert.equal(accountSchema.bytes,8000,'Apply the reviewed account permissions migration first');
+    assert.equal(accountSchema.trusted,1,'Account permissions constraint missing or untrusted');
+    assert.ok(accountSchema.permissionAudit,'Apply the reviewed account permission audit migration first');
+    configureOperatorAccess(canAccessPortal);
+  } catch(error) {await pool.close();throw error;}
 }
 if(process.argv.includes('--check')) {console.log(operational?`Portal ${deployment.target} configuration PASS`:'WP05 isolated staging configuration PASS');await pool.close();process.exit(0);}
 const port=operational?deployment.port:Number(process.env.WP05_PORT||3005);
@@ -113,7 +135,6 @@ if(operational) {
 }
 const wp19ExecutionEnabled=()=>process.env.WP19_STAGING_EXECUTION==='1';
 const wp19SchedulerEnabled=()=>wp19ExecutionEnabled()&&process.env.WP19_STAGING_SCHEDULER==='1';
-const {registerAuthRoutes,requireAdmin}=require('./dist/auth/index.js');
 const {registerReleaseRoutes,startReleaseOutbox}=require('./dist/releases/releaseRoutes.js');
 const {registerWp19ReleaseRoutes}=require('./dist/releases/wp19ReleaseRoutes.js');
 const {startWp19Scheduler}=require('./dist/releases/wp19Scheduler.js');
@@ -193,13 +214,15 @@ app.use('/api',(req,res,next)=>{
   const bookingPost=v3Enabled&&req.method==='POST'&&/^\/v1\/sites\/[a-z0-9-]+\/channels\/(?:web|kiosk|mobile)\/bookings(?:\/[0-9a-f-]+\/cancel)?$/.test(req.path);
   const kioskWrite=kioskWrites&&(req.method==='PUT'&&/^\/admin\/kiosks\/[A-Za-z0-9_-]+$/.test(req.path)
     ||req.method==='PATCH'&&/^\/admin\/kiosks\/[A-Za-z0-9_-]+\/active$/.test(req.path));
-  if(allowed||modelReview||contentEdit||profileEdit||providerPlan||releaseWorkflow||v3Edit||fixtureWrite||metricPost||bookingPost||kioskWrite) return next();
+  const accountWrite=accountManagement&&req.method==='POST'&&/^\/auth\/users(?:\/[1-9][0-9]*(?:\/reset-password)?)?$/.test(req.path);
+  const storeWrite=storeWorkspace&&req.method==='POST'&&/^\/admin\/v3\/(?:store-access\/(?:groups|accounts\/[1-9][0-9]*)|store-workspace\/(?:places\/[0-9a-f-]{36}|campaigns(?:\/[0-9a-f-]{36}\/review)?))$/i.test(req.path);
+  if(allowed||accountWrite||storeWrite||modelReview||contentEdit||profileEdit||providerPlan||releaseWorkflow||v3Edit||fixtureWrite||metricPost||bookingPost||kioskWrite) return next();
   return res.status(405).json({code:'STAGING_CONTENT_ONLY',error:'Thao tác này chưa được cấp phép trong Portal quản trị.'});
 });
 registerAuthRoutes(app);
 if(v3Enabled) {
   const {registerPortalV3Api}=require('./dist/portalV3/registration.js');
-  registerPortalV3Api(app,{pool,sql,site:v3Site,repository:v3Repository,assetObjectStore,requireAdmin,partnerTrial,engagementFixtures});
+  registerPortalV3Api(app,{pool,sql,site:v3Site,repository:v3Repository,assetObjectStore,requireAdmin,partnerTrial,engagementFixtures,storeWorkspace});
 }
 const dependencies={requireAdmin,getDbConnection:async()=>pool,sql,enabled:()=>true};
 const assetDependencies={...dependencies,assetObjectStore};
@@ -226,17 +249,19 @@ const read=work=>async(req,res)=>{
   catch(error) {res.status(error.status||500).json({code:error.code||'STAGING_READ_FAILED',error:error.status?error.message:'Unable to read staging data'});}
 };
 const versionedLocationWrites=()=>process.env.WP06_STAGING_ENABLED==='1';
-app.get('/api/init-data',requireAdmin,read(async()=>{
+app.get('/api/init-data',requireAdmin,read(async req=>{
   const data=await getInitialData(pool);
-  if(versionedLocationWrites()) {
+  const operator=req.adminAccount?.role==='operator';
+  const permissions=req.adminAccount?.placeRestricted?[]:req.adminAccount?.permissions??[];
+  if(versionedLocationWrites()&&(!operator||permissions.includes('locations:view'))) {
     // Project only current, non-drifted drafts onto the canonical list; source rows stay intact.
     const rows=(await pool.request().query(`SELECT a.AreaListID,a.MappedinID,a.VN,a.EN,a.ZH,a.JA,a.KO,
       i.InformationVI,i.InformationEN,i.InformationZH,i.InformationJA,i.InformationKO,
       i.LocationDetail_VN,i.LocationDetail_EN,i.LocationDetail_ZH,i.LocationDetail_JA,i.LocationDetail_KO,i.Phone,i.OpeningHours,
       o.BaseContentHash,o.OverridesJson
-      FROM dbo.PortalPlaceContentOverrides o JOIN dbo.PortalPlaceRegistry p ON p.PlaceId=o.PlaceId AND p.Lifecycle=N'published'
-      JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.SourceArtifactId=o.SourceArtifactId AND g.IsCurrent=1 AND g.VersionNo=1 AND g.ReleaseState=N'published'
-      JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=o.SourceArtifactId AND s.SourceKey=N'legacy-import:v1' AND s.IsPublished=1
+      FROM dbo.PlaceContentOverrides o JOIN dbo.PlaceRegistry p ON p.PlaceId=o.PlaceId AND p.Lifecycle=N'published'
+      JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.SourceArtifactId=o.SourceArtifactId AND g.IsCurrent=1 AND g.VersionNo=1 AND g.ReleaseState=N'published'
+      JOIN dbo.MapSources s ON s.SourceArtifactId=o.SourceArtifactId AND s.SourceKey=N'legacy-import:v1' AND s.IsPublished=1
       JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID LEFT JOIN dbo.AreaInformation i ON i.AreaListID=a.AreaListID
       WHERE (SELECT COUNT(*) FROM dbo.AreaInformation x WHERE x.AreaListID=a.AreaListID)<=1`)).recordset;
     for(const row of rows) {
@@ -257,9 +282,11 @@ app.get('/api/init-data',requireAdmin,read(async()=>{
       } catch { /* Invalid or drifted drafts are handled by the Place editor. */ }
     }
   }
-  return {...data,portalCapabilities:{legacyLocationWrites:false,versionedLocationWrites:versionedLocationWrites(),stagingWorkflows:true,
+  return {...(operator?scopedInitialData(data,permissions):data),portalCapabilities:{legacyLocationWrites:false,versionedLocationWrites:versionedLocationWrites()&&(!operator||permissions.includes('places:edit')),stagingWorkflows:true,
     environment:operational?(deployment.target==='independent'?'operational':deployment.target):'staging',
-    kioskWrites,legacyMapOrigin:operational?deployment.legacyOrigin:null,
+    storeWorkspace,
+    kioskWrites:kioskWrites&&(!operator||permissions.includes('kiosks:create')||permissions.includes('kiosks:edit')),
+    legacyMapOrigin:operational&&!operator?deployment.legacyOrigin:null,
     ...(v3Enabled?{portalV3:{siteId:v3Site,partnerTrial:partnerTrial(),engagementFixtures:engagementFixtures(),fixtures:!operational}}:{})}};
 }));
 app.get('/api/models',requireAdmin,read(()=>getAllModels(pool)));
@@ -272,9 +299,9 @@ app.get('/api/admin/locations/:mappedinId',requireAdmin,read(async req=>{
   const location=await getAdminLocation(pool,sql,req.params.mappedinId,{selectCanonical:true});
   if(!versionedLocationWrites()) return location;
   const matches=(await pool.request().input('areaId',sql.Int,location.id).query(`
-    SELECT p.PlaceId FROM dbo.PortalPlaceRegistry p
-    JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1 AND g.VersionNo=1 AND g.ReleaseState=N'published'
-    JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId AND s.SourceKey=N'legacy-import:v1' AND s.IsPublished=1
+    SELECT p.PlaceId FROM dbo.PlaceRegistry p
+    JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1 AND g.VersionNo=1 AND g.ReleaseState=N'published'
+    JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId AND s.SourceKey=N'legacy-import:v1' AND s.IsPublished=1
     WHERE p.LegacyAreaListID=@areaId AND p.Lifecycle=N'published'`)).recordset;
   return {...location,placeId:matches.length===1?matches[0].PlaceId.toLowerCase():null};
 }));
@@ -287,9 +314,10 @@ app.get('/livez',(_req,res)=>res.set('Cache-Control','no-store').json({status:'a
 app.get(['/healthz','/readyz'],async(_req,res)=>{
   const ready=await lifecycle.ready();
   res.set('Cache-Control','no-store').status(ready?200:503).json({
-    status:ready?'ready':'not-ready',database:operational?deployment.database:'MappedIn3DModels_STG',mode:operational?(deployment.target==='independent'?'operational-internal-preview':`operational-${deployment.target}`):'staging-content-only',
+    status:ready?'ready':'not-ready',database:operational?deployment.database:process.env.DB_NAME,mode:operational?(deployment.target==='independent'?'operational-internal-preview':`operational-${deployment.target}`):'staging-content-only',
     placeContentEditing:process.env.WP06_STAGING_ENABLED==='1',legacyWrites:false,publicRuntime:false,
     assetStorage:assetObjectStore?'persistent-volume':'sql-inline',
+    storeWorkspace,
     ...(v3Enabled?{portalV3:true,portalV3Site:v3Site,partnerTrial:partnerTrial(),engagementFixtures:engagementFixtures()}:{}),
     providerPlan:process.env.WP14_STAGING_ENABLED==='1',
     flightNormalization:process.env.WP15_STAGING_ENABLED==='1'&&process.env.NODE_ENV!=='production',
@@ -336,7 +364,9 @@ const stopWorker=async()=>{if(v3Timer) clearInterval(v3Timer);if(metricTimer) cl
   await Promise.all([stopOutbox(),stopScheduler(),runningV3,runningMetrics]);};
 // 127.0.0.2 is loopback and uses same-origin /api in the existing portal config.
 // localhost/127.0.0.1 intentionally point at the legacy dev API on port 3002.
-const server=app.listen(port,'127.0.0.2',()=>console.log(`${operational?'Independent operational preview portal':'WP05 staging portal'}: http://127.0.0.2:${port}/admin/releases`));
+const server=app.listen(port,'127.0.0.2',()=>console.log(operational
+  ?`Portal ${deployment.target}: ${deployment.origin}/admin`
+  :`WP05 staging portal: http://127.0.0.2:${port}/admin/releases`));
 function stop() {
   void lifecycle.stop({
     stopHttp:()=>new Promise((done,fail)=>server.close(error=>error?fail(error):done())),

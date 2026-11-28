@@ -10,7 +10,7 @@ import {validateGallery} from './gallery';
 
 type AccessRow={PrincipalId:string;PartnerId:string;Status:'active'|'revoked';ExpiresAt:Date;Revision:number;PlacesJson:string;
     AssetsJson:string;IssuedByStaffId:number|null};
-type DraftRow={Revision:number;ValueJson:string};
+type DraftRow={Revision:number;ContentJson:string};
 type ProposalRow={ProposalId:string;PrincipalId:string;PartnerId:string;PlaceId:string;SourceHash:string;Revision:number;StateJson:string;
     PayloadJson:string;BaseJson:string|null;ReviewNote:string|null};
 type Staff={id:number;username:string};
@@ -26,11 +26,11 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
     const key=(t:sql.Transaction,value:string)=>scoped(t).input('id',types.UniqueIdentifier,value);
     async function draft(t:sql.Transaction,kind:string,value:string) {
         return (await key(t,value).input('kind',types.VarChar(12),kind).query<DraftRow>(
-            'SELECT Revision,ValueJson FROM dbo.PortalV3Drafts WHERE SiteId=@site AND Kind=@kind AND EntityId=@id')).recordset[0];
+            'SELECT Revision,ContentJson FROM dbo.ContentDrafts WHERE SiteId=@site AND EntityType=@kind AND EntityId=@id')).recordset[0];
     }
     async function partner(t:sql.Transaction,partnerId:string) {
         const row=await draft(t,'partner',partnerId);
-        return row?validatePartner(JSON.parse(row.ValueJson)):null;
+        return row?validatePartner(JSON.parse(row.ContentJson)):null;
     }
     async function principal(t:sql.Transaction,row:AccessRow,now:Date) {
         const owner=await partner(t,row.PartnerId);
@@ -40,7 +40,7 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
     }
     async function authenticate(t:sql.Transaction,token:string,now:Date) {
         const [row]=(await scoped(t).input('hash',types.Char(64),tokenDigest(token)).query<AccessRow>(
-            `SELECT ${accessColumns} FROM dbo.PortalV3PartnerAccess WHERE SiteId=@site AND TokenHash=@hash`)).recordset;
+            `SELECT ${accessColumns} FROM dbo.PartnerAccess WHERE SiteId=@site AND TokenHash=@hash`)).recordset;
         if(!row) return deny();
         const actor=await principal(t,row,now);
         if(actor.status!=='active') return deny();
@@ -52,17 +52,17 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
     }
     async function accessForProposal(t:sql.Transaction,proposal:Proposal) {
         const [row]=(await key(t,proposal.authorId).input('partner',types.UniqueIdentifier,proposal.target.partnerId).query<AccessRow>(
-            `SELECT ${accessColumns} FROM dbo.PortalV3PartnerAccess WHERE SiteId=@site AND PrincipalId=@id AND PartnerId=@partner`)).recordset;
+            `SELECT ${accessColumns} FROM dbo.PartnerAccess WHERE SiteId=@site AND PrincipalId=@id AND PartnerId=@partner`)).recordset;
         return row;
     }
     async function audit(t:sql.Transaction,kind:string,entity:string,action:string,actor:string,revision:number,before:unknown,after:unknown) {
         await key(t,entity).input('kind',types.VarChar(16),kind).input('action',types.VarChar(20),action).input('actor',types.NVarChar(200),actor)
             .input('revision',types.Int,revision).input('before',types.NVarChar(types.MAX),before===null?null:JSON.stringify(before))
             .input('after',types.NVarChar(types.MAX),JSON.stringify(after)).query(
-                'INSERT dbo.PortalV3Audit(SiteId,Kind,EntityId,Action,Actor,Revision,BeforeJson,AfterJson) VALUES(@site,@kind,@id,@action,@actor,@revision,@before,@after)');
+                'INSERT dbo.AuditLogs(SiteId,EntityType,EntityId,Action,Actor,Revision,BeforeJson,AfterJson) VALUES(@site,@kind,@id,@action,@actor,@revision,@before,@after)');
     }
     async function legacySnapshot(t:sql.Transaction) {
-        const [head]=(await t.request().query(`SELECT r.* FROM dbo.PortalReleaseAssignments a JOIN dbo.PortalReleases r ON r.ReleaseId=a.ActiveReleaseId
+        const [head]=(await t.request().query(`SELECT r.* FROM dbo.MapReleaseChannels a JOIN dbo.MapReleases r ON r.ReleaseId=a.ActiveReleaseId
             WHERE a.SiteId=N'default' AND a.ChannelId=N'staging'`)).recordset;
         return head?decodeRelease(head).snapshot:null;
     }
@@ -70,9 +70,9 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
         const current=await draft(t,'place',placeId);
         const source=(await key(t,placeId).query(`SELECT p.PlaceId,p.Lifecycle,a.AreaListID,a.Name,a.VN,a.EN,a.ZH,a.JA,a.KO,i.InformationVI,i.InformationEN,
             i.InformationZH,i.InformationJA,i.InformationKO,i.InformationID,i.OpeningHours,gate.GateNo
-            FROM dbo.PortalPlaceRegistry p JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
-            OUTER APPLY (SELECT TOP(1) g.SourceMappedinID FROM dbo.PortalGeometryBindingVersions g
-                JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId
+            FROM dbo.PlaceRegistry p JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
+            OUTER APPLY (SELECT TOP(1) g.SourceMappedinID FROM dbo.GeometryBindingVersions g
+                JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId
                 WHERE g.PlaceId=p.PlaceId AND g.IsCurrent=1 AND g.ReleaseState=N'published' AND s.IsPublished=1
                   AND s.SourceKey=N'legacy-import:v1' ORDER BY g.VersionNo DESC) g
             OUTER APPLY (SELECT TOP(1) f.GateNo FROM dbo.FlightGateNavigationMap f
@@ -81,7 +81,7 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
             WHERE p.PlaceId=@id ORDER BY i.InformationID`)).recordset;
         if(!current&&!source.some(row=>row.Lifecycle==='published')) return missing('Không tìm thấy địa điểm.');
         const published=source.filter(row=>row.Lifecycle==='published');
-        const profile:Profile=current?JSON.parse(current.ValueJson):{};
+        const profile:Profile=current?JSON.parse(current.ContentJson):{};
         if(profile.active===false) conflict('PLACE_INACTIVE','Địa điểm đã ngừng hiển thị.');
         const release=published.length?await loadLegacy():null,areaId=published[0]?.AreaListID;
         const approvedName=release?.places.find(row=>String(row.PlaceId).toLowerCase()===placeId&&row.LegacyAreaListID===areaId);
@@ -104,7 +104,7 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
         const refs=payload.kind==='gallery'?payload.value:payload.kind==='campaign'&&payload.value.asset?[payload.value.asset]:[];
         for(const ref of refs) {
             const [row]=(await t.request().input('asset',types.UniqueIdentifier,ref.assetId).input('revision',types.Int,ref.revision)
-                .query("SELECT Decision FROM dbo.PortalAssetLibraryReviews WHERE AssetId=@asset AND Revision=@revision")).recordset;
+                .query("SELECT Decision FROM dbo.ImageReviews WHERE AssetId=@asset AND Revision=@revision")).recordset;
             if(row?.Decision!=='approve') conflict('ASSET_NOT_APPROVED','Cần duyệt từng phiên bản ảnh được sử dụng.');
         }
     }
@@ -118,7 +118,7 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
     }
     async function exact(t:sql.Transaction,proposalId:string,principalId:string|null=null) {
         const [row]=(await key(t,proposalId).input('principal',types.UniqueIdentifier,principalId).query<ProposalRow>(
-            'SELECT * FROM dbo.PortalV3PartnerProposals WHERE SiteId=@site AND ProposalId=@id AND (@principal IS NULL OR PrincipalId=@principal)')).recordset;
+            'SELECT * FROM dbo.PartnerProposals WHERE SiteId=@site AND ProposalId=@id AND (@principal IS NULL OR PrincipalId=@principal)')).recordset;
         return row??missing('Không tìm thấy đề xuất.');
     }
     async function save(t:sql.Transaction,proposal:Proposal,payload:PartnerPayload,
@@ -128,11 +128,11 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
             .input('revision',types.Int,proposal.revision).input('state',types.NVarChar(types.MAX),JSON.stringify(proposal))
             .input('payload',types.NVarChar(types.MAX),JSON.stringify(payload)).input('base',types.NVarChar(types.MAX),baseJson)
             .input('note',types.NVarChar(500),reviewNote);
-        if(!previous) await request.query(`INSERT dbo.PortalV3PartnerProposals
+        if(!previous) await request.query(`INSERT dbo.PartnerProposals
             (SiteId,ProposalId,PrincipalId,PartnerId,PlaceId,SourceHash,Revision,StateJson,PayloadJson,BaseJson,ReviewNote)
             VALUES(@site,@id,@principal,@partner,@place,@hash,@revision,@state,@payload,@base,@note)`);
         else {
-            const result=await request.input('expected',types.Int,previous.Revision).query(`UPDATE dbo.PortalV3PartnerProposals SET SourceHash=@hash,Revision=@revision,StateJson=@state,
+            const result=await request.input('expected',types.Int,previous.Revision).query(`UPDATE dbo.PartnerProposals SET SourceHash=@hash,Revision=@revision,StateJson=@state,
                 PayloadJson=@payload,BaseJson=@base,ReviewNote=@note,UpdatedAt=SYSUTCDATETIME()
                 WHERE SiteId=@site AND ProposalId=@id AND PrincipalId=@principal AND PartnerId=@partner AND PlaceId=@place AND Revision=@expected`);
             if(result.rowsAffected[0]!==1) conflict('REVISION_CONFLICT','Đề xuất đã thay đổi.');
@@ -147,9 +147,9 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
         const expected=kind==='campaign'?0:current.revision;
         const request=key(t,entity).input('kind',types.VarChar(12),kind).input('expected',types.Int,expected)
             .input('next',types.Int,expected+1).input('json',types.NVarChar(types.MAX),JSON.stringify(value)).input('actor',types.NVarChar(200),staff.username);
-        if(expected===0) await request.query('INSERT dbo.PortalV3Drafts(SiteId,Kind,EntityId,Revision,ValueJson,UpdatedBy) VALUES(@site,@kind,@id,@next,@json,@actor)');
+        if(expected===0) await request.query('INSERT dbo.ContentDrafts(SiteId,EntityType,EntityId,Revision,ContentJson,UpdatedBy) VALUES(@site,@kind,@id,@next,@json,@actor)');
         else {
-            const result=await request.query('UPDATE dbo.PortalV3Drafts SET Revision=@next,ValueJson=@json,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME() WHERE SiteId=@site AND Kind=@kind AND EntityId=@id AND Revision=@expected');
+            const result=await request.query('UPDATE dbo.ContentDrafts SET Revision=@next,ContentJson=@json,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME() WHERE SiteId=@site AND EntityType=@kind AND EntityId=@id AND Revision=@expected');
             if(result.rowsAffected[0]!==1) conflict('BASE_CHANGED','Nội dung gốc đã thay đổi.');
         }
         await audit(t,kind,entity,'save',staff.username,expected+1,before,value);
@@ -157,7 +157,7 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
     return {
         listAccess:(staff:Staff)=>tx(async t=>{
             await staffActive(t,staff.id);
-            return (await scoped(t).query<AccessRow>(`SELECT ${accessColumns} FROM dbo.PortalV3PartnerAccess WHERE SiteId=@site ORDER BY UpdatedAt DESC`)).recordset.map(accessView);
+            return (await scoped(t).query<AccessRow>(`SELECT ${accessColumns} FROM dbo.PartnerAccess WHERE SiteId=@site ORDER BY UpdatedAt DESC`)).recordset.map(accessView);
         }),
         issueAccess:(staff:Staff,partnerId:string,placeIds:string[],assetIds:string[],now:Date)=>tx(async t=>{
             await staffActive(t,staff.id);
@@ -166,14 +166,14 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
             let legacy:ReturnType<typeof legacySnapshot>|undefined;
             for(const place of placeIds) await placeState(t,place,()=>legacy??=legacySnapshot(t));
             for(const asset of assetIds) {
-                const [row]=(await t.request().input('asset',types.UniqueIdentifier,asset).query('SELECT TOP(1) AssetId FROM dbo.PortalAssetLibraryReviews WHERE AssetId=@asset AND Decision=\'approve\'')).recordset;
+                const [row]=(await t.request().input('asset',types.UniqueIdentifier,asset).query('SELECT TOP(1) AssetId FROM dbo.ImageReviews WHERE AssetId=@asset AND Decision=\'approve\'')).recordset;
                 if(!row) invalid('Tài nguyên cấp quyền phải có phiên bản đã duyệt.');
             }
             const principalId=randomUUID(),token=createTrialToken(),expiresAt=new Date(now.getTime()+7*86400000);
             await key(t,principalId).input('partner',types.UniqueIdentifier,partnerId).input('hash',types.Char(64),tokenDigest(token))
                 .input('expiry',types.DateTime2,expiresAt).input('places',types.NVarChar(types.MAX),JSON.stringify(placeIds))
                 .input('assets',types.NVarChar(types.MAX),JSON.stringify(assetIds)).input('actor',types.NVarChar(200),staff.username).input('issuer',types.Int,staff.id)
-                .query(`INSERT dbo.PortalV3PartnerAccess
+                .query(`INSERT dbo.PartnerAccess
                     (SiteId,PrincipalId,PartnerId,TokenHash,Status,ExpiresAt,Revision,PlacesJson,AssetsJson,UpdatedBy,IssuedByStaffId)
                     VALUES(@site,@id,@partner,@hash,'active',@expiry,1,@places,@assets,@actor,@issuer)`);
             const grant={id:principalId,partnerId,placeIds,assetIds,expiresAt:expiresAt.toISOString(),revision:1,status:'active'};
@@ -182,11 +182,11 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
         },true),
         revokeAccess:(staff:Staff,principalId:string,expected:number)=>tx(async t=>{
             await staffActive(t,staff.id);
-            const [row]=(await key(t,principalId).query<AccessRow>(`SELECT ${accessColumns} FROM dbo.PortalV3PartnerAccess WHERE SiteId=@site AND PrincipalId=@id`)).recordset;
+            const [row]=(await key(t,principalId).query<AccessRow>(`SELECT ${accessColumns} FROM dbo.PartnerAccess WHERE SiteId=@site AND PrincipalId=@id`)).recordset;
             if(!row) return missing();
             if(row.Revision!==expected||row.Status!=='active') conflict('REVISION_CONFLICT','Quyền truy cập đã thay đổi.');
             const result=await key(t,principalId).input('actor',types.NVarChar(200),staff.username).input('expected',types.Int,expected)
-                .query(`UPDATE dbo.PortalV3PartnerAccess SET Status='revoked',Revision=Revision+1,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
+                .query(`UPDATE dbo.PartnerAccess SET Status='revoked',Revision=Revision+1,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
                     WHERE SiteId=@site AND PrincipalId=@id AND Revision=@expected AND Status='active'`);
             if(result.rowsAffected[0]!==1) conflict('REVISION_CONFLICT','Quyền truy cập đã thay đổi.');
             await audit(t,'partner-access',principalId,'revoke',staff.username,expected+1,accessView(row),{status:'revoked'});
@@ -203,7 +203,7 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
                 } catch(error) {if(!unavailable(error)) throw error;}
             }
             const rows=(await key(t,actor.id).input('partner',types.UniqueIdentifier,grant.partnerId).query<ProposalRow>(`SELECT TOP(100) *
-                FROM dbo.PortalV3PartnerProposals WHERE SiteId=@site AND PrincipalId=@id AND PartnerId=@partner ORDER BY UpdatedAt DESC,ProposalId`)).recordset;
+                FROM dbo.PartnerProposals WHERE SiteId=@site AND PrincipalId=@id AND PartnerId=@partner ORDER BY UpdatedAt DESC,ProposalId`)).recordset;
             const items=rows.flatMap(row=>{
                 const place=places.get(lower(row.PlaceId));
                 if(!place) return [];
@@ -256,7 +256,7 @@ export function createPartnerRepository({pool,sql:types,site,enabled}:{pool:sql.
         },true),
         listReview:(staff:Staff)=>tx(async t=>{
             await staffActive(t,staff.id);
-            return (await scoped(t).query<ProposalRow>('SELECT TOP(200) * FROM dbo.PortalV3PartnerProposals WHERE SiteId=@site ORDER BY UpdatedAt DESC,ProposalId')).recordset.map(decode);
+            return (await scoped(t).query<ProposalRow>('SELECT TOP(200) * FROM dbo.PartnerProposals WHERE SiteId=@site ORDER BY UpdatedAt DESC,ProposalId')).recordset.map(decode);
         }),
         reviewDetail:(staff:Staff,proposalId:string,now:Date)=>tx(async t=>{
             await staffActive(t,staff.id);

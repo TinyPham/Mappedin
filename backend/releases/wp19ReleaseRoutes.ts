@@ -136,7 +136,7 @@ async function auditExport(tx:sql.Transaction, types:typeof import('mssql'), inp
                 JSON_VALUE(PayloadJson, '$.manifestSha256') AS ManifestSha256,
                 JSON_VALUE(PayloadJson, '$.sourceAuthorityEpoch') AS SourceAuthorityEpoch,
                 JSON_VALUE(PayloadJson, '$.safetyEpoch') AS SafetyEpoch
-            FROM dbo.PortalReleaseOutbox
+            FROM dbo.MapReleaseEvents
             WHERE SiteId=N'default' AND ChannelId=@channel AND Revision>@afterRevision
             ORDER BY Revision ASC`);
     const events = recordset.slice(0, limit).map(auditEvent);

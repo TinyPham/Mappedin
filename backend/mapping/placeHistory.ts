@@ -72,13 +72,13 @@ export function validateHistoryPreview(input:unknown,save=false) {
 type HistoryInput=ReturnType<typeof validateHistoryPreview>;
 
 export async function readPlaceHistory(tx:sql.Transaction,types:typeof import('mssql'),release:Release):Promise<SavedEntry[]> {
-    const state=await tx.request().query("SELECT OBJECT_ID(N'dbo.PortalPlaceReviewHistory',N'U') AS tableId");
+    const state=await tx.request().query("SELECT OBJECT_ID(N'dbo.PlaceReviewHistory',N'U') AS tableId");
     if (!state.recordset[0]?.tableId) {
         throw new PlaceReadError(503,'WP08_SCHEMA_REQUIRED','Apply the WP08 migration on staging first.');
     }
     const result=await tx.request().input('releaseId',types.UniqueIdentifier,release.releaseId).query(`
         SELECT Revision,ManifestSha256,RequestId,RequestSha256,EntrySha256,EntryJson,CreatedAt,Actor
-        FROM dbo.PortalPlaceReviewHistory WHERE ReleaseId=@releaseId ORDER BY Revision;`);
+        FROM dbo.PlaceReviewHistory WHERE ReleaseId=@releaseId ORDER BY Revision;`);
     return result.recordset.map((row,index)=>{
         const entry:HistoryEntry=JSON.parse(row.EntryJson);
         if (row.Revision!==index+1||row.ManifestSha256!==release.manifestSha256||
@@ -187,7 +187,7 @@ export async function appendPlaceHistory(tx:sql.Transaction,types:typeof import(
         .input('requestId',types.UniqueIdentifier,input.idempotencyKey).input('requestHash',types.Char(64),requestSha256)
         .input('entryHash',types.Char(64),hashJson(entry)).input('entry',types.NVarChar(types.MAX),JSON.stringify(entry))
         .input('actor',types.NVarChar(200),actor).query(`
-            INSERT dbo.PortalPlaceReviewHistory (ReleaseId,Revision,ManifestSha256,RequestId,RequestSha256,EntrySha256,EntryJson,Actor)
+            INSERT dbo.PlaceReviewHistory (ReleaseId,Revision,ManifestSha256,RequestId,RequestSha256,EntrySha256,EntryJson,Actor)
             VALUES (@release,@version,@manifest,@requestId,@requestHash,@entryHash,@entry,@actor);`);
     return historyView(release,await readPlaceHistory(tx,types,release));
 }

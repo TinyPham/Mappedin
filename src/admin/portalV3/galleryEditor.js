@@ -276,6 +276,7 @@ export function mountGalleryEditor(container, { items = [], locale = 'vi', asset
       control.disabled = blocked || values.length >= MAX_ITEMS || selected.has(control.dataset.addRevision);
     }
     retry.hidden = !pending || busy;
+    retry.dataset.scopeAssetAction = pending?.scopeAssetAction ?? '';
   }
 
   async function request(path, body) {
@@ -388,6 +389,7 @@ export function mountGalleryEditor(container, { items = [], locale = 'vi', asset
       if (!note.value.trim()) { say('Hãy nhập ghi chú duyệt.'); note.focus(); return; }
       if (!/^[0-9a-f]{64}$/i.test(record.sha256)) { say('Mã kiểm tra nội dung của ảnh không hợp lệ.'); return; }
       pending = {
+        scopeAssetAction: 'approve',
         path: `${revisionPath(record)}/review`, waiting: 'Đang duyệt ảnh…',
         body: JSON.stringify({ decision: 'approve', note: note.value.trim(), expectedSha256: record.sha256, idempotencyKey: requestId(view) }),
         matches: result => sameRevision(result, record) && result.status === 'ready' && result.sha256 === record.sha256,
@@ -419,6 +421,7 @@ export function mountGalleryEditor(container, { items = [], locale = 'vi', asset
       const payload = { assetId: null, expectedRevision: 0, kind: 'photo', originalFilename: chosen.name,
         label: label.value.trim(), licenseNote: license.value.trim(), altText: alt.value.trim(), image, idempotencyKey: requestId(view) };
       pending = {
+        scopeAssetAction: 'create',
         path: '/upload', waiting: 'Đang tải ảnh lên…', body: JSON.stringify(payload),
         matches: record => record.revision === 1 && record.kind === 'photo',
         accept: record => {

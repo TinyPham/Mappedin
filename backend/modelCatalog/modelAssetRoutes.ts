@@ -1,6 +1,7 @@
 import {json,type Application,type Request,type RequestHandler,type Response} from 'express';
 import type sql from 'mssql';
 import type {AdminUserRecord} from '../auth/adminUserRepository';
+import {portalWriteAuthorizer} from '../auth/portalPermissions';
 import {requirePlaceContentSameOrigin,verifiedPlaceContentActor} from '../places/placeContentRoutes';
 import {validateAssetReview} from '../assets/assetLibraryImage';
 import {ReleaseError,uuid} from '../releases/manifest';
@@ -79,6 +80,7 @@ export function registerModelAssetRoutes(app:Application,deps:{
     }));
     app.post(path+'/upload',deps.requireAdmin,guard,writeGuard,uploadBody,handle(async(req,res)=>{
         const input=validateModelUpload(req.body);
+        portalWriteAuthorizer(req,'models')?.(input.assetId===null?'create':'edit');
         const model=await inspectModelAsset(input.file);
         if(!input.originalFilename.toLowerCase().endsWith(`.${model.format}`)) {
             throw new ReleaseError(400,'WP11_MODEL_INVALID','File extension does not match model format.');

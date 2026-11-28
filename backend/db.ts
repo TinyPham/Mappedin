@@ -49,6 +49,12 @@ if (process.env.DB_CONNECTION_STRING) {
 
 if (!config && process.env.DB_SERVER) {
     console.log('[DB] Using DB_* environment variables');
+    const portalTls = process.env.PORTAL_ISOLATED_DB_CONFIG === '1' && process.env.DB_TLS_CA_FILE
+        ? {
+            cryptoCredentialsDetails: { ca: fs.readFileSync(process.env.DB_TLS_CA_FILE) },
+            ...(process.env.DB_TLS_SERVER_NAME ? { serverName: process.env.DB_TLS_SERVER_NAME } : {})
+        }
+        : {};
     config = {
         server: process.env.DB_SERVER,
         database: process.env.DB_NAME || 'MappedIn3DModels',
@@ -56,7 +62,8 @@ if (!config && process.env.DB_SERVER) {
         password: process.env.DB_PASSWORD || '',
         options: {
             encrypt: process.env.DB_ENCRYPT !== 'false',
-            trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE === 'true'
+            trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE === 'true',
+            ...portalTls
         },
         connectionTimeout: 30000,
         requestTimeout: 30000

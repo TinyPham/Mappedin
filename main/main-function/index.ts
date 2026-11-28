@@ -1,3 +1,4 @@
+import {publicPortalContentEnabled} from '../../src/portalV3/publicMapMode.js';
 import {installLegacyInterfloorModels} from '../../src/map/legacyInterfloorModels.js';
 import { createPlaybackLifecycle } from '../../src/journeys/playbackLifecycle.js';
 import { getAviationMarkerPolicy, markerCoordinatesForFloor } from '../../src/map/aviationMarkerPolicy.js';
@@ -4002,7 +4003,7 @@ async function init() {
       }
 
       const portalQuery = new URLSearchParams(window.location.search);
-      const portalRequest = portalQuery.get('portalContent') === 'v3' ? new AbortController() : undefined;
+      const portalRequest = publicPortalContentEnabled(portalQuery, import.meta.env?.VITE_PORTAL_V3_PUBLIC === '1') ? new AbortController() : undefined;
       portalSearchRequest = portalRequest;
       if (portalRequest) searchResults.style.display = "none";
 
@@ -7077,9 +7078,9 @@ async function init() {
   // ============================================
   const withPortalContentQuery = (path: string) => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('portalContent') !== 'v3') return path;
+    if (!publicPortalContentEnabled(params, import.meta.env?.VITE_PORTAL_V3_PUBLIC === '1') && params.get('portalContent') !== 'legacy') return path;
     const next = new URL(path, window.location.origin);
-    next.searchParams.set('portalContent', 'v3');
+    next.searchParams.set('portalContent', params.get('portalContent') === 'legacy' ? 'legacy' : 'v3');
     const site = params.get('portalSite');
     if (site) next.searchParams.set('portalSite', site);
     return next.pathname + next.search;
@@ -9459,7 +9460,7 @@ async function init() {
     }
 
     const portalQuery = new URLSearchParams(window.location.search);
-    if (infoPanel && portalQuery.get('portalContent') === 'v3' && typeof space.id === 'string' && space.id.trim()) {
+    if (infoPanel && publicPortalContentEnabled(portalQuery, import.meta.env?.VITE_PORTAL_V3_PUBLIC === '1') && typeof space.id === 'string' && space.id.trim()) {
       portalInfoRequest = new AbortController();
       const { signal } = portalInfoRequest;
       const language = (TranslationManager.currentLang || 'vn').toLowerCase();
@@ -13406,7 +13407,7 @@ async function init() {
       const params = new URLSearchParams(window.location.search);
       const locationParam = params.get('location');
       const floorParam = params.get('floor');
-      const portalDestination = params.get('portalContent') === 'v3' ? params.get('portalDestination') : null;
+      const portalDestination = publicPortalContentEnabled(params, import.meta.env?.VITE_PORTAL_V3_PUBLIC === '1') ? params.get('portalDestination') : null;
       let portalTarget: {object: any; floorId: string} | undefined;
       if (portalDestination !== null) {
         const {readPortalMapDestination,mergePortalMapSearch} = await import('../../src/portalV3/mapSearch.js');

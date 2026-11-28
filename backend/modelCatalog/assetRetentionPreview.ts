@@ -37,11 +37,11 @@ const templateKey=(id:string,version:number)=>`template:${id.toLowerCase()}:${ve
 async function readV3ReleasePins(tx:sql.Transaction):Promise<V3ReleasePin[]|undefined> {
     // Compile the pin scan only after the optional V3 table is found on this database.
     const {recordset}=await tx.request().query<V3ReleasePin>(`
-        IF OBJECT_ID(N'dbo.PortalV3ReleaseAssets',N'U') IS NOT NULL
+        IF OBJECT_ID(N'dbo.ContentReleaseAssets',N'U') IS NOT NULL
             EXEC sys.sp_executesql N'
                 SELECT TOP (${LIMIT+1}) COALESCE(r.SiteId,p.SiteId) AS siteId,p.ReleaseId AS releaseId,
                     r.State AS state,p.AssetId AS assetId,p.AssetRevision AS revision
-                FROM dbo.PortalV3ReleaseAssets p LEFT JOIN dbo.PortalV3Releases r
+                FROM dbo.ContentReleaseAssets p LEFT JOIN dbo.ContentReleases r
                     ON p.SiteId=r.SiteId AND p.ReleaseId=r.ReleaseId
                 WHERE r.State IN (${v3ReleaseStates.map(state=>`''${state}''`).join(',')}) OR r.ReleaseId IS NULL
                 ORDER BY p.SiteId,p.ReleaseId,p.AssetId,p.AssetRevision;';`);
@@ -67,29 +67,29 @@ export async function previewPublishedAssetRetention(tx:sql.Transaction,types:Ty
     const {currentRevision,history}=await readCompletePublicationReferenceHistory(tx);
     const {asOf,leases:activeLeases}=await readActiveStagingPublicationLeases(tx,types);
     const [schema]=(await tx.request().query<{derivatives:number|null}>(`
-        SELECT OBJECT_ID(N'dbo.PortalAssetLibraryDerivatives',N'U') AS derivatives;`)).recordset;
+        SELECT OBJECT_ID(N'dbo.ImageDerivatives',N'U') AS derivatives;`)).recordset;
     if(!schema?.derivatives)
         throw new ReleaseError(503,'PUBLICATION_RETENTION_SCHEMA_REQUIRED',
             'WP11 asset derivation lineage is required for a complete retention preview.');
     const {recordset:templateVersions}=await tx.request().query<TemplateIdentity>(`
         SELECT TOP (5001) TemplateId AS templateId,Version AS version
-        FROM dbo.PortalModelTemplateVersions ORDER BY TemplateId,Version;`);
+        FROM dbo.ModelTemplateVersions ORDER BY TemplateId,Version;`);
     if(templateVersions.length>LIMIT)
         return fail('PUBLICATION_RETENTION_LIMIT','Saved template history exceeds the safe retention preview limit.');
     const models=(await tx.request().query<ModelRow>(`
         SELECT TOP (5001) r.AssetId AS assetId,r.Revision AS revision,r.Sha256 AS sha256,
             r.Format AS format,r.SizeBytes AS sizeBytes,v.Decision AS decision
-        FROM dbo.PortalModelAssetRevisions r LEFT JOIN dbo.PortalModelAssetReviews v
+        FROM dbo.ModelAssetVersions r LEFT JOIN dbo.ModelReviews v
             ON v.AssetId=r.AssetId AND v.Revision=r.Revision
         ORDER BY r.AssetId,r.Revision;`)).recordset;
     const images=(await tx.request().query<ImageRow>(`
         SELECT TOP (5001) r.AssetId AS assetId,r.Revision AS revision,r.Sha256 AS sha256,
             h.Kind AS kind,r.MimeType AS mimeType,r.SizeBytes AS sizeBytes,v.Decision AS decision,
             d.ParentAssetId AS parentAssetId,d.ParentRevision AS parentRevision,d.ParentSha256 AS parentSha256
-        FROM dbo.PortalAssetLibraryRevisions r
-        JOIN dbo.PortalAssetLibraryHeads h ON h.AssetId=r.AssetId
-        LEFT JOIN dbo.PortalAssetLibraryReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision
-        LEFT JOIN dbo.PortalAssetLibraryDerivatives d ON d.AssetId=r.AssetId AND d.Revision=r.Revision
+        FROM dbo.ImageVersions r
+        JOIN dbo.ImageAssets h ON h.AssetId=r.AssetId
+        LEFT JOIN dbo.ImageReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision
+        LEFT JOIN dbo.ImageDerivatives d ON d.AssetId=r.AssetId AND d.Revision=r.Revision
         ORDER BY r.AssetId,r.Revision;`)).recordset;
     if(models.length+images.length>LIMIT)
         return fail('PUBLICATION_RETENTION_LIMIT','Asset inventory exceeds the safe retention preview limit.');

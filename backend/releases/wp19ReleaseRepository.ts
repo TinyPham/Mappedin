@@ -74,7 +74,7 @@ async function readApproval(tx:sql.Transaction, types:SqlTypes, approvalId:strin
     return (await tx.request().input('approvalId', types.UniqueIdentifier, approvalId).query<ApprovalRow>(`
         SELECT ApprovalId, ChannelId, CandidateReleaseId, ApprovalJson, RequestSha256, ApprovedBy, Reason,
             Status, RunAt, ScheduledBy, AppliedReleaseId, AppliedEventId, RejectedCode
-        FROM dbo.PortalWp19ReleaseApprovals WHERE SiteId=N'default' AND ApprovalId=@approvalId`)).recordset[0];
+        FROM dbo.MapReleaseApprovals WHERE SiteId=N'default' AND ApprovalId=@approvalId`)).recordset[0];
 }
 
 function bindingInput(binding:ApprovalBinding):BindingInput {
@@ -120,7 +120,7 @@ export async function persistReleaseApproval(tx:sql.Transaction, types:SqlTypes,
         .input('approval', types.NVarChar(types.MAX), JSON.stringify(approved))
         .input('requestHash', types.Char(64), requestHash)
         .input('actor', types.NVarChar(200), actor).input('reason', types.NVarChar(1000), reason).query(`
-            INSERT dbo.PortalWp19ReleaseApprovals
+            INSERT dbo.MapReleaseApprovals
                 (ApprovalId,SiteId,ChannelId,CandidateReleaseId,ApprovalJson,RequestSha256,ApprovedBy,Reason)
             VALUES (@approvalId,N'default',@channel,@candidate,@approval,@requestHash,@actor,@reason)`);
     if (result.rowsAffected[0] !== 1) throw new ReleaseError(409, 'APPROVAL_CONFLICT', 'The approval could not be saved.');
@@ -157,7 +157,7 @@ export async function scheduleReleaseApproval(tx:sql.Transaction, types:SqlTypes
     await revalidate(tx, types, binding);
     const result = await workflowRequest(tx, types, input).input('runAt', types.DateTime2, runAt)
         .input('actor', types.NVarChar(200), actor).query(`
-            UPDATE dbo.PortalWp19ReleaseApprovals SET Status=N'scheduled', RunAt=@runAt,
+            UPDATE dbo.MapReleaseApprovals SET Status=N'scheduled', RunAt=@runAt,
                 ScheduledAt=SYSUTCDATETIME(), ScheduledBy=@actor
             WHERE SiteId=N'default' AND ChannelId=@channel AND ApprovalId=@approvalId AND Status=N'approved'`);
     if (result.rowsAffected[0] !== 1) throw new ReleaseError(409, 'SCHEDULE_CONFLICT', 'The approval schedule changed.');
@@ -192,7 +192,7 @@ export async function runScheduledRelease(tx:sql.Transaction, types:SqlTypes, in
     }
     const token = randomUUID();
     const claim = await workflowRequest(tx, types, input).input('token', types.UniqueIdentifier, token).query(`
-        UPDATE dbo.PortalWp19ReleaseApprovals SET Status=N'running', ClaimToken=@token
+        UPDATE dbo.MapReleaseApprovals SET Status=N'running', ClaimToken=@token
         WHERE SiteId=N'default' AND ChannelId=@channel AND ApprovalId=@approvalId
             AND Status=N'scheduled' AND RunAt<=SYSUTCDATETIME()`);
     if (claim.rowsAffected[0] !== 1) throw new ReleaseError(409, 'APPROVAL_NOT_DUE', 'The approval is not due to run.');
@@ -214,7 +214,7 @@ export async function runScheduledRelease(tx:sql.Transaction, types:SqlTypes, in
         .input('appliedRelease', types.UniqueIdentifier, result.status === 'applied' ? result.releaseId : null)
         .input('event', types.UniqueIdentifier, result.status === 'applied' ? result.eventId : null)
         .input('rejectedCode', types.NVarChar(64), result.status === 'rejected' ? result.code : null).query(`
-            UPDATE dbo.PortalWp19ReleaseApprovals SET Status=@status, ClaimToken=NULL, FinishedAt=SYSUTCDATETIME(),
+            UPDATE dbo.MapReleaseApprovals SET Status=@status, ClaimToken=NULL, FinishedAt=SYSUTCDATETIME(),
                 FinishedBy=@actor, AppliedReleaseId=@appliedRelease, AppliedEventId=@event, RejectedCode=@rejectedCode
             WHERE SiteId=N'default' AND ChannelId=@channel AND ApprovalId=@approvalId AND Status=N'running' AND ClaimToken=@token`);
     if (done.rowsAffected[0] !== 1) {
@@ -237,10 +237,10 @@ async function applyRelease(tx:sql.Transaction, types:SqlTypes, approval:Approva
     const changed = await tx.request().input('channel', types.NVarChar(50), channelId)
         .input('id', types.UniqueIdentifier, release.releaseId).input('expected', types.Int, baseRevision)
         .input('previous', types.UniqueIdentifier, baseReleaseId).query(baseRevision === 0
-            ? `INSERT dbo.PortalReleaseAssignments(SiteId,ChannelId,ActiveReleaseId,Revision)
+            ? `INSERT dbo.MapReleaseChannels(SiteId,ChannelId,ActiveReleaseId,Revision)
                 SELECT N'default',@channel,@id,1 WHERE NOT EXISTS(
-                    SELECT 1 FROM dbo.PortalReleaseAssignments WITH(UPDLOCK,HOLDLOCK) WHERE SiteId=N'default' AND ChannelId=@channel)`
-            : `UPDATE dbo.PortalReleaseAssignments SET ActiveReleaseId=@id,Revision=Revision+1,UpdatedAt=SYSUTCDATETIME()
+                    SELECT 1 FROM dbo.MapReleaseChannels WITH(UPDLOCK,HOLDLOCK) WHERE SiteId=N'default' AND ChannelId=@channel)`
+            : `UPDATE dbo.MapReleaseChannels SET ActiveReleaseId=@id,Revision=Revision+1,UpdatedAt=SYSUTCDATETIME()
                 WHERE SiteId=N'default' AND ChannelId=@channel AND Revision=@expected AND ActiveReleaseId=@previous`);
     if (changed.rowsAffected[0] !== 1) throw new ReleaseError(409, 'RELEASE_CONFLICT', 'Concurrent assignment change.');
 
@@ -252,7 +252,7 @@ async function applyRelease(tx:sql.Transaction, types:SqlTypes, approval:Approva
     const event = await tx.request().input('eventId', types.UniqueIdentifier, eventId).input('channel', types.NVarChar(50), channelId)
         .input('revision', types.Int, revision).input('releaseId', types.UniqueIdentifier, releaseId)
         .input('payload', types.NVarChar(types.MAX), JSON.stringify(payload)).query(`
-            INSERT dbo.PortalReleaseOutbox(EventId,SiteId,ChannelId,Revision,ReleaseId,PayloadJson)
+            INSERT dbo.MapReleaseEvents(EventId,SiteId,ChannelId,Revision,ReleaseId,PayloadJson)
             VALUES(@eventId,N'default',@channel,@revision,@releaseId,@payload)`);
     if (event.rowsAffected[0] !== 1) throw new Error('WP19 outbox insert failed.');
     return {status:'applied', releaseId, eventId};

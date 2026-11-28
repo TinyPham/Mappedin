@@ -6,7 +6,7 @@ import { assertServiceTemplateRevision, MAX_SERVICE_TEMPLATE_OFFSET, MAX_SERVICE
     MAX_SERVICE_TEMPLATE_REVISION, validateServiceTemplate, type ServiceTemplate, type ServiceTemplateInput } from './serviceTemplateModel';
 
 type Sql = typeof import('mssql');
-type TemplateRow = { TemplateId: string; Revision: number; ValueJson: string; UpdatedAt: Date; UpdatedBy: string };
+type TemplateRow = { TemplateId: string; Revision: number; TemplateJson: string; UpdatedAt: Date; UpdatedBy: string };
 type ArchivedTemplate = { id: string; revision: number; archived: true };
 export type ServiceTemplateRepository = {
     list(offset: number, limit: number): Promise<{ items: ServiceTemplate[]; nextOffset: number | null }>;
@@ -16,14 +16,14 @@ export type ServiceTemplateRepository = {
     archive(id: string, expectedRevision: number, actor: string): Promise<ArchivedTemplate>;
 };
 
-const columns = 'TemplateId, Revision, ValueJson, UpdatedAt, UpdatedBy';
-const output = 'inserted.TemplateId, inserted.Revision, inserted.ValueJson, inserted.UpdatedAt, inserted.UpdatedBy';
+const columns = 'TemplateId, Revision, TemplateJson, UpdatedAt, UpdatedBy';
+const output = 'inserted.TemplateId, inserted.Revision, inserted.TemplateJson, inserted.UpdatedAt, inserted.UpdatedBy';
 const notFound = () => missing('Không tìm thấy mẫu dịch vụ.');
 const stale = () => conflict('SERVICE_TEMPLATE_STALE', 'Mẫu đã thay đổi. Tải lại phiên bản mới nhất trước khi tiếp tục.');
 
 function decode(row: TemplateRow): ServiceTemplate {
     try {
-        return { ...validateServiceTemplate(JSON.parse(row.ValueJson)), id: row.TemplateId.toLowerCase(),
+        return { ...validateServiceTemplate(JSON.parse(row.TemplateJson)), id: row.TemplateId.toLowerCase(),
             revision: row.Revision, updatedAt: row.UpdatedAt.toISOString(), updatedBy: row.UpdatedBy };
     } catch {
         throw new PortalError(503, 'SERVICE_TEMPLATE_STORAGE_INVALID', 'Không xác minh được nội dung mẫu đã lưu.');
@@ -51,7 +51,7 @@ export function createServiceTemplateRepository({ pool, sql: types, site, enable
 
     async function get(tx: sql.Transaction, id: string): Promise<ServiceTemplate> {
         const [row] = (await byId(tx, id).query<TemplateRow>(
-            `SELECT ${columns} FROM dbo.PortalV3ServiceTemplates WHERE SiteId=@site AND TemplateId=@id AND ArchivedAt IS NULL`
+            `SELECT ${columns} FROM dbo.ServiceTemplates WHERE SiteId=@site AND TemplateId=@id AND ArchivedAt IS NULL`
         )).recordset;
         return row ? decode(row) : notFound();
     }
@@ -62,7 +62,7 @@ export function createServiceTemplateRepository({ pool, sql: types, site, enable
             .input('revision', types.Int, after.revision)
             .input('before', types.NVarChar(types.MAX), before ? JSON.stringify(before) : null)
             .input('after', types.NVarChar(types.MAX), JSON.stringify(after)).query(
-                `INSERT dbo.PortalV3Audit(SiteId,Kind,EntityId,Action,Actor,Revision,BeforeJson,AfterJson)
+                `INSERT dbo.AuditLogs(SiteId,EntityType,EntityId,Action,Actor,Revision,BeforeJson,AfterJson)
                  VALUES(@site,'service-template',@id,@action,@actor,@revision,@before,@after)`
             );
     }
@@ -82,7 +82,7 @@ export function createServiceTemplateRepository({ pool, sql: types, site, enable
             integer(limit, 1, MAX_SERVICE_TEMPLATE_PAGE);
             return transaction(async tx => {
                 const { recordset } = await scoped(tx).input('offset', types.Int, offset).input('take', types.Int, limit + 1)
-                    .query<TemplateRow>(`SELECT ${columns} FROM dbo.PortalV3ServiceTemplates
+                    .query<TemplateRow>(`SELECT ${columns} FROM dbo.ServiceTemplates
                         WHERE SiteId=@site AND ArchivedAt IS NULL ORDER BY UpdatedAt DESC,TemplateId
                         OFFSET @offset ROWS FETCH NEXT @take ROWS ONLY`);
                 return { items: recordset.slice(0, limit).map(decode),
@@ -94,7 +94,7 @@ export function createServiceTemplateRepository({ pool, sql: types, site, enable
             const value = validateServiceTemplate(input);
             return transaction(async tx => {
                 const [row] = (await withValue(byId(tx, randomUUID()).input('actor', types.NVarChar(200), actor), value)
-                    .query<TemplateRow>(`INSERT dbo.PortalV3ServiceTemplates(SiteId,TemplateId,Revision,ValueJson,UpdatedBy)
+                    .query<TemplateRow>(`INSERT dbo.ServiceTemplates(SiteId,TemplateId,Revision,TemplateJson,UpdatedBy)
                         OUTPUT ${output} VALUES(@site,@id,1,@value,@actor)`)).recordset;
                 const after = decode(row);
                 await audit(tx, actor, 'create', null, after);
@@ -106,7 +106,7 @@ export function createServiceTemplateRepository({ pool, sql: types, site, enable
             return transaction(async tx => {
                 const { before, request } = await mutation(tx, id, expected, actor);
                 const [row] = (await withValue(request, value).query<TemplateRow>(
-                    `UPDATE dbo.PortalV3ServiceTemplates SET Revision=Revision+1,ValueJson=@value,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
+                    `UPDATE dbo.ServiceTemplates SET Revision=Revision+1,TemplateJson=@value,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
                      OUTPUT ${output} WHERE SiteId=@site AND TemplateId=@id AND Revision=@expected AND ArchivedAt IS NULL`
                 )).recordset;
                 if (!row) return stale();
@@ -119,7 +119,7 @@ export function createServiceTemplateRepository({ pool, sql: types, site, enable
             return transaction(async tx => {
                 const { before, request } = await mutation(tx, id, expected, actor);
                 const [row] = (await request.query<Pick<TemplateRow, 'Revision'>>(
-                    `UPDATE dbo.PortalV3ServiceTemplates SET Revision=Revision+1,UpdatedBy=@actor,
+                    `UPDATE dbo.ServiceTemplates SET Revision=Revision+1,UpdatedBy=@actor,
                          UpdatedAt=SYSUTCDATETIME(),ArchivedAt=SYSUTCDATETIME()
                      OUTPUT inserted.Revision WHERE SiteId=@site AND TemplateId=@id AND Revision=@expected AND ArchivedAt IS NULL`
                 )).recordset;

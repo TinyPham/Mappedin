@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import type sql from 'mssql';
+import type {PortalWriteAuthorizer} from '../auth/portalPermissions';
 import {assertPortalReleaseDatabase,decodeRelease,stagingTransaction} from '../releases/manifestRepository';
 import {getAssetPreview} from '../assets/assetLibraryRepository';
 import {bindAssetObjectStore} from '../assets/assetObjectContent';
@@ -15,10 +16,16 @@ import {decideAvailabilityEvent,projectAvailability,type AvailabilityEvent} from
 import type {ProviderProfile} from './providerRegistry';
 import {createBookingIntent,handoffBookingIntent,cancelBookingIntent,expireBookingIntent,type BookingIntent,type BookingScope} from './booking';
 import {createProposal,transitionProposal,type PartnerPrincipal,type Proposal} from './governance';
+import {readStoreRights} from '../auth/storeAccess';
+import {assertStoreTargets,campaignTargets,nextStoreCampaign,projectStoreCampaigns,type CampaignAction,type ReviewAction,
+    type StoreRights} from './storeCampaignPolicy';
+import {createStoreCampaignSql,type StoreCampaignEntry} from './storeCampaignSql';
 
 type Sql=typeof import('mssql');
-type RepositoryOptions={pool:sql.ConnectionPool;sql:Sql;site:string;assetObjectStore?:AssetObjectStore};
-export type Kind='place'|'partner'|'campaign'|'settings'|'service';
+type RepositoryOptions={pool:sql.ConnectionPool;sql:Sql;site:string;assetObjectStore?:AssetObjectStore;storeWorkspace?:boolean;
+    assertDatabase?:(context:sql.ConnectionPool|sql.Transaction)=>Promise<void>};
+export type StoreActor={id:number;username:string;tokenVersion:number};
+export type EntityType='place'|'partner'|'campaign'|'settings'|'service';
 type Partner=ReturnType<typeof validatePartner>;
 type Campaign=ReturnType<typeof validateCampaign>;
 type Ref={assetId:string;revision:number};
@@ -40,7 +47,7 @@ function readSettings(row?:DraftRow):SiteSettings {
 function channelSettings(value:SiteSettings,target:Channel):Settings {
     return {...defaultSettings,...value.registry,...value.channels[target]};
 }
-type DraftRow={Kind:Kind;EntityId:string;Revision:number;ValueJson:string;UpdatedAt:Date;UpdatedBy:string};
+type DraftRow={EntityType:EntityType;EntityId:string;Revision:number;ContentJson:string;UpdatedAt:Date;UpdatedBy:string};
 type ReleaseRow={ReleaseId:string;ChannelId:Channel;ExpectedHead:number;State:string;ContentHash:string;
     SnapshotJson:string;Label:string;CreatedBy:string;ReviewedBy:string|null;CreatedAt:Date;RunAt:Date|null;RestoredFrom:string|null};
 const releaseColumns='ReleaseId,ChannelId,ExpectedHead,State,ContentHash,Label,CreatedBy,ReviewedBy,CreatedAt,RunAt,RestoredFrom';
@@ -48,18 +55,18 @@ function mergeProfile(saved:Profile,patch:Profile):Profile {
     return {...saved,...patch,...(patch.names?{names:{...saved.names,...patch.names}}:{}),
         ...(patch.descriptions?{descriptions:{...saved.descriptions,...patch.descriptions}}:{})};
 }
-const decodeDraft=<T>(row:DraftRow):Revision<T>=>({id:row.EntityId.toLowerCase(),revision:row.Revision,value:JSON.parse(row.ValueJson)});
+const decodeDraft=<T>(row:DraftRow):Revision<T>=>({id:row.EntityId.toLowerCase(),revision:row.Revision,value:JSON.parse(row.ContentJson)});
 const releaseView=(row:ReleaseRow)=>({id:row.ReleaseId.toLowerCase(),channel:row.ChannelId,expectedRevision:row.ExpectedHead,
     state:row.State,digest:row.ContentHash,label:row.Label,createdBy:row.CreatedBy,reviewedBy:row.ReviewedBy,
     createdAt:row.CreatedAt.toISOString(),runAt:row.RunAt?.toISOString()??null,restoredFrom:row.RestoredFrom?.toLowerCase()??null});
 
 export async function assertPortalV3Schema(pool:sql.ConnectionPool|sql.Transaction) {
     const [row]=(await pool.request().query(`SELECT COUNT(*) AS n,
-        COL_LENGTH(N'dbo.PortalV3Metrics',N'EntityId') AS entityBytes,COL_LENGTH(N'dbo.PortalV3Metrics',N'ReleaseId') AS releaseBytes
+        COL_LENGTH(N'dbo.UsageMetrics',N'EntityId') AS entityBytes,COL_LENGTH(N'dbo.UsageMetrics',N'ReleaseId') AS releaseBytes
         FROM sys.tables WHERE schema_id=SCHEMA_ID(N'dbo') AND
-        name IN(N'PortalV3Drafts',N'PortalV3Releases',N'PortalV3Heads',N'PortalV3Audit',N'PortalV3Suppressions',N'PortalV3ReleaseAssets',
-            N'PortalV3Metrics',N'PortalV3AvailabilityInbox',N'PortalV3AvailabilityState',N'PortalV3Proposals',N'PortalV3Providers',N'PortalV3BookingIntents',
-            N'PortalV3BookingEvents',N'PortalV3ProviderFixtureJobs',N'PortalV3ProviderReceipts',N'PortalV3ProviderRuns',N'PortalV3ServiceTemplates')`)).recordset;
+        name IN(N'ContentDrafts',N'ContentReleases',N'ActiveReleases',N'AuditLogs',N'CampaignSuppressions',N'ContentReleaseAssets',
+            N'UsageMetrics',N'AvailabilityEvents',N'ServiceAvailability',N'ContentProposals',N'Providers',N'BookingRequests',
+            N'BookingEvents',N'ProviderSyncJobs',N'ProviderEventReceipts',N'ProviderSyncRuns',N'ServiceTemplates')`)).recordset;
     if(row?.n!==17||row.entityBytes!==16||row.releaseBytes!==16)
         throw new PortalError(503,'V3_SCHEMA_REQUIRED','Áp dụng migration Portal V3 trên staging bằng scripts/applyPortalV3Staging.mjs.');
 }
@@ -84,15 +91,16 @@ function snapshotFrom(row:ReleaseRow):Snapshot {
     return envelope.snapshot;
 }
 
-export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:RepositoryOptions) {
+export function createPortalV3Repository({pool,sql:types,site,assetObjectStore,storeWorkspace=false,assertDatabase}:RepositoryOptions) {
     const scoped=(context:sql.Transaction|sql.ConnectionPool)=>context.request().input('site',types.NVarChar(50),site);
-    const rev=(tx:sql.Transaction,kind:Kind,key:string)=>scoped(tx).input('kind',types.VarChar(12),kind).input('id',types.UniqueIdentifier,key);
+    const rev=(tx:sql.Transaction,kind:EntityType,key:string)=>scoped(tx).input('kind',types.VarChar(12),kind).input('id',types.UniqueIdentifier,key);
     const byChannel=(context:sql.Transaction|sql.ConnectionPool,target:Channel)=>scoped(context).input('channel',types.VarChar(12),target);
     const byRelease=(context:sql.Transaction|sql.ConnectionPool,key:string)=>scoped(context).input('id',types.UniqueIdentifier,key);
     const transaction=<T>(work:(tx:sql.Transaction)=>Promise<T>,write=false)=>stagingTransaction(pool,types,true,async tx=>{
         bindAssetObjectStore(tx,assetObjectStore);
         return work(tx);
-    },write);
+    },write,assertDatabase);
+    const storeCampaigns=createStoreCampaignSql(types,site);
     async function basePlaces(tx:sql.Transaction):Promise<{places:LegacyPlace[];aliases:Record<string,string>}> {
         const {recordset}=await tx.request().query(`
             SELECT p.PlaceId,a.AreaListID,a.Name,a.VN,a.EN,a.ZH,a.JA,a.KO,
@@ -101,9 +109,9 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 i.InformationVI,i.InformationEN,i.InformationZH,i.InformationJA,i.InformationKO,i.Phone,i.OpeningHours,
                 COALESCE(NULLIF(i.UIImageUrl,N''),NULLIF(i.MappedinImageUrl,N''),NULLIF(i.RunUrl,N'')) AS ImageUrl,
                 f.FloorLabel,c.CategoryID,c.SubCategoryID,gate.GateNo
-            FROM dbo.PortalPlaceRegistry p JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
-            OUTER APPLY (SELECT TOP(1) g.FloorId,g.SourceMappedinID FROM dbo.PortalGeometryBindingVersions g
-                JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId
+            FROM dbo.PlaceRegistry p JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
+            OUTER APPLY (SELECT TOP(1) g.FloorId,g.SourceMappedinID FROM dbo.GeometryBindingVersions g
+                JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId
                 WHERE g.PlaceId=p.PlaceId AND g.IsCurrent=1 AND g.ReleaseState=N'published' AND s.IsPublished=1
                   AND s.SourceKey=N'legacy-import:v1' ORDER BY g.VersionNo DESC) g
             OUTER APPLY (SELECT TOP(1) COALESCE(t.VN,t.FloorCode,t.MappedinId) AS FloorLabel
@@ -112,7 +120,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 JOIN dbo.SubCategories sc ON sc.SubCategoryID=ac.SubCategoryID WHERE ac.AreaListID=a.AreaListID ORDER BY ac.AssignmentID) c
             OUTER APPLY (SELECT TOP(1) gf.GateNo FROM dbo.FlightGateNavigationMap gf
                 WHERE gf.MappedinID=g.SourceMappedinID ORDER BY gf.GateNo) gate
-            LEFT JOIN dbo.PortalFloorRegistry floorRegistry ON floorRegistry.FloorId=g.FloorId
+            LEFT JOIN dbo.FloorRegistry floorRegistry ON floorRegistry.FloorId=g.FloorId
             LEFT JOIN dbo.AreaInformation i ON i.AreaListID=a.AreaListID
                 AND (SELECT COUNT(*) FROM dbo.AreaInformation info WHERE info.AreaListID=a.AreaListID)=1
             WHERE p.Lifecycle=N'published' ORDER BY a.AreaListID;`);
@@ -125,8 +133,8 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             categoryId:row.CategoryID,subCategoryId:row.SubCategoryID,operational:row.GateNo!=null,
             codes:row.GateNo==null?[]:[`Gate ${row.GateNo}`,`Cửa ${row.GateNo}`]}));
         const aliases:Record<string,string>={};
-        const [approved]=(await tx.request().query(`SELECT r.* FROM dbo.PortalReleaseAssignments a
-            JOIN dbo.PortalReleases r ON r.ReleaseId=a.ActiveReleaseId
+        const [approved]=(await tx.request().query(`SELECT r.* FROM dbo.MapReleaseChannels a
+            JOIN dbo.MapReleases r ON r.ReleaseId=a.ActiveReleaseId
             WHERE a.SiteId=N'default' AND a.ChannelId=N'staging'`)).recordset;
         if(approved) {
             const release=decodeRelease(approved).snapshot;
@@ -152,25 +160,25 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         }
         return {places,aliases};
     }
-    async function drafts(tx:sql.Transaction,kind?:Kind) {
-        return (await scoped(tx).input('kind',types.VarChar(12),kind??null).query<DraftRow>(`SELECT Kind,EntityId,Revision,ValueJson,UpdatedAt,UpdatedBy
-            FROM dbo.PortalV3Drafts WHERE SiteId=@site AND (@kind IS NULL OR Kind=@kind) ORDER BY Kind,EntityId;`)).recordset;
+    async function drafts(tx:sql.Transaction,kind?:EntityType) {
+        return (await scoped(tx).input('kind',types.VarChar(12),kind??null).query<DraftRow>(`SELECT EntityType,EntityId,Revision,ContentJson,UpdatedAt,UpdatedBy
+            FROM dbo.ContentDrafts WHERE SiteId=@site AND (@kind IS NULL OR EntityType=@kind) ORDER BY EntityType,EntityId;`)).recordset;
     }
-    async function draft(tx:sql.Transaction,kind:Kind,key:string) {
-        return (await rev(tx,kind,key).query<DraftRow>(`SELECT Kind,EntityId,Revision,ValueJson,UpdatedAt,UpdatedBy
-            FROM dbo.PortalV3Drafts WHERE SiteId=@site AND Kind=@kind AND EntityId=@id;`)).recordset[0];
+    async function draft(tx:sql.Transaction,kind:EntityType,key:string) {
+        return (await rev(tx,kind,key).query<DraftRow>(`SELECT EntityType,EntityId,Revision,ContentJson,UpdatedAt,UpdatedBy
+            FROM dbo.ContentDrafts WHERE SiteId=@site AND EntityType=@kind AND EntityId=@id;`)).recordset[0];
     }
     function representedPartner(actor:string,partnerId:string,partner:Partner|null):PartnerPrincipal {
         return {id:actor,role:'partner-editor',status:partner?.active?'active':'revoked',
             grants:partner?.active?[{siteId:site,partnerId,placeIds:partner.placeIds,assetIds:[]}]:[]};
     }
-    async function saveDraft<V>(tx:sql.Transaction,kind:Kind,entity:string,revision:number,value:V,actor:string,previous?:DraftRow) {
+    async function saveDraft<V>(tx:sql.Transaction,kind:EntityType,entity:string,revision:number,value:V,actor:string,previous?:DraftRow) {
         await rev(tx,kind,entity).input('revision',types.Int,revision).input('json',types.NVarChar(types.MAX),JSON.stringify(value))
             .input('actor',types.NVarChar(200),actor).query(`
-            IF @revision=1 INSERT dbo.PortalV3Drafts(SiteId,Kind,EntityId,Revision,ValueJson,UpdatedBy) VALUES(@site,@kind,@id,@revision,@json,@actor);
-            ELSE UPDATE dbo.PortalV3Drafts SET Revision=@revision,ValueJson=@json,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
-                WHERE SiteId=@site AND Kind=@kind AND EntityId=@id;`);
-        await audit(tx,kind,entity,'save',actor,revision,previous?JSON.parse(previous.ValueJson):null,value);
+            IF @revision=1 INSERT dbo.ContentDrafts(SiteId,EntityType,EntityId,Revision,ContentJson,UpdatedBy) VALUES(@site,@kind,@id,@revision,@json,@actor);
+            ELSE UPDATE dbo.ContentDrafts SET Revision=@revision,ContentJson=@json,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
+                WHERE SiteId=@site AND EntityType=@kind AND EntityId=@id;`);
+        await audit(tx,kind,entity,'save',actor,revision,previous?JSON.parse(previous.ContentJson):null,value);
         return {id:entity,revision,value};
     }
     async function audit(tx:sql.Transaction,kind:string,key:string,action:string,actor:string,revision:number|null,before:unknown,after:unknown) {
@@ -178,37 +186,37 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             .input('action',types.VarChar(20),action).input('actor',types.NVarChar(200),actor).input('revision',types.Int,revision)
             .input('before',types.NVarChar(types.MAX),before==null?null:JSON.stringify(before))
             .input('after',types.NVarChar(types.MAX),after==null?null:JSON.stringify(after)).query(`
-            INSERT dbo.PortalV3Audit(SiteId,Kind,EntityId,Action,Revision,Actor,BeforeJson,AfterJson)
+            INSERT dbo.AuditLogs(SiteId,EntityType,EntityId,Action,Revision,Actor,BeforeJson,AfterJson)
             VALUES(@site,@kind,@id,@action,@revision,@actor,@before,@after);`);
     }
     async function head(context:sql.Transaction|sql.ConnectionPool,target:Channel):Promise<Head> {
         const [row]=(await byChannel(context,target).query<{ReleaseId:string;Revision:number}>(`SELECT ReleaseId,Revision
-            FROM dbo.PortalV3Heads WHERE SiteId=@site AND ChannelId=@channel;`)).recordset;
+            FROM dbo.ActiveReleases WHERE SiteId=@site AND ChannelId=@channel;`)).recordset;
         return row?{releaseId:row.ReleaseId.toLowerCase(),revision:row.Revision}:emptyHead;
     }
     async function exactRelease(tx:sql.Transaction,key:string) {
         const [row]=(await byRelease(tx,key).query<ReleaseRow>(`SELECT ${releaseColumns},SnapshotJson
-            FROM dbo.PortalV3Releases WHERE SiteId=@site AND ReleaseId=@id;`)).recordset;
+            FROM dbo.ContentReleases WHERE SiteId=@site AND ReleaseId=@id;`)).recordset;
         if(!row) return missing('Không tìm thấy bản phát hành.');
         return row;
     }
     async function approveAsset(tx:sql.Transaction,ref:Ref,verifyBytes=true) {
         const [row]=(await tx.request().input('asset',types.UniqueIdentifier,ref.assetId).input('revision',types.Int,ref.revision)
-            .query(`SELECT Decision FROM dbo.PortalAssetLibraryReviews WHERE AssetId=@asset AND Revision=@revision;`)).recordset;
+            .query(`SELECT Decision FROM dbo.ImageReviews WHERE AssetId=@asset AND Revision=@revision;`)).recordset;
         if(row?.Decision!=='approve') conflict('ASSET_NOT_APPROVED','Cần duyệt từng phiên bản ảnh được sử dụng.');
         if(verifyBytes) return getAssetPreview(tx,types,ref.assetId,ref.revision);
     }
     function settingsFrom(rows:DraftRow[],target:Channel) {
-        const selected=rows.find(row=>row.Kind==='settings'&&row.EntityId.toLowerCase()===settingsKey);
+        const selected=rows.find(row=>row.EntityType==='settings'&&row.EntityId.toLowerCase()===settingsKey);
         return channelSettings(readSettings(selected),target);
     }
     async function snapshot(tx:sql.Transaction,target:Channel):Promise<Snapshot> {
         const [source,rows]=[await basePlaces(tx),await drafts(tx)];
         const settings=settingsFrom(rows,target);
-        const places=buildPlaces(source.places,rows.filter(row=>row.Kind==='place').map(decodeDraft<Profile>));
-        const partners=rows.filter(row=>row.Kind==='partner').map(decodeDraft<Partner>);
-        const campaigns=rows.filter(row=>row.Kind==='campaign').map(decodeDraft<Campaign>);
-        const services=rows.filter(row=>row.Kind==='service').map(decodeDraft<Service>);
+        const places=buildPlaces(source.places,rows.filter(row=>row.EntityType==='place').map(decodeDraft<Profile>));
+        const partners=rows.filter(row=>row.EntityType==='partner').map(decodeDraft<Partner>);
+        const campaigns=rows.filter(row=>row.EntityType==='campaign').map(decodeDraft<Campaign>);
+        const services=rows.filter(row=>row.EntityType==='service').map(decodeDraft<Service>);
         const eligible=new Map(places.filter(place=>place.active).map(place=>[place.id,place]));
         for(const place of eligible.values()) {
             if(!settings.types.some(type=>type.key===place.type)) conflict('UNKNOWN_PLACE_TYPE','Một hồ sơ dùng loại chưa bật trên kênh này.');
@@ -233,7 +241,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         for(const ref of assets) await approveAsset(tx,ref);
         if(!assets.length) return;
         await byRelease(tx,key).input('assets',types.NVarChar(types.MAX),JSON.stringify(assets)).query(`
-            INSERT dbo.PortalV3ReleaseAssets(SiteId,ReleaseId,AssetId,AssetRevision)
+            INSERT dbo.ContentReleaseAssets(SiteId,ReleaseId,AssetId,AssetRevision)
             SELECT @site,@id,assetId,revision FROM OPENJSON(@assets) WITH(assetId uniqueidentifier,revision int);`);
     }
     async function reviewerIsActive(tx:sql.Transaction,username:string|null) {
@@ -251,26 +259,140 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         for(const asset of content.assets) await approveAsset(tx,asset);
         const revision=current.revision+1;
         await byChannel(tx,row.ChannelId).input('id',types.UniqueIdentifier,row.ReleaseId).input('revision',types.Int,revision).query(`
-            IF @revision=1 INSERT dbo.PortalV3Heads(SiteId,ChannelId,Revision,ReleaseId) VALUES(@site,@channel,@revision,@id);
-            ELSE UPDATE dbo.PortalV3Heads SET Revision=@revision,ReleaseId=@id WHERE SiteId=@site AND ChannelId=@channel;
-            UPDATE dbo.PortalV3Releases SET State='published' WHERE SiteId=@site AND ReleaseId=@id;`);
+            IF @revision=1 INSERT dbo.ActiveReleases(SiteId,ChannelId,Revision,ReleaseId) VALUES(@site,@channel,@revision,@id);
+            ELSE UPDATE dbo.ActiveReleases SET Revision=@revision,ReleaseId=@id WHERE SiteId=@site AND ChannelId=@channel;
+            UPDATE dbo.ContentReleases SET State='published' WHERE SiteId=@site AND ReleaseId=@id;`);
         await audit(tx,'release',row.ReleaseId,'publish',actor,revision,current,{releaseId:row.ReleaseId,channel:row.ChannelId});
         return {releaseId:row.ReleaseId.toLowerCase(),revision};
     }
+
+    const storeActions=['place:edit','campaign:submit','campaign:publish'];
+    const eligibleStore=(place:Place)=>place.active && !place.operational;
+    const storeIds=(places:Place[])=>new Set(places.filter(eligibleStore).map(place=>place.id));
+    function storeCampaignView(entry:StoreCampaignEntry) {
+        const {id,revision,status,value,published}=entry;
+        return {id,revision,status,value,publishedRevision:published?.revision??null,coveredPlaceIds:campaignTargets(entry)};
+    }
+
+    async function getStoreActor(tx:sql.Transaction,id:number,version?:number) {
+        const [actor]=(await tx.request().input('id',types.Int,id).input('version',types.Int,version??null).query<{Role:string;Restricted:boolean}>(`
+            SELECT Role,PlaceAccessRestricted AS Restricted FROM dbo.AdminUsers
+            WHERE Id=@id AND IsActive=1 AND MustChangePassword=0 AND (@version IS NULL OR TokenVersion=@version);`)).recordset;
+        if(!actor || (actor.Role!=='admin' && !(actor.Role==='operator' && actor.Restricted)))
+            throw new PortalError(403,'STORE_SCOPE_REQUIRED','Cần tài khoản đang có quyền quản lý cửa hàng.');
+        return actor;
+    }
+
+    async function getStorePlaces(tx:sql.Transaction) {
+        return buildPlaces((await basePlaces(tx)).places,(await drafts(tx,'place')).map(decodeDraft<Profile>)).filter(place=>place.active);
+    }
+
+    async function getStoreScope(tx:sql.Transaction,actor:StoreActor) {
+        if(!storeWorkspace) return missing('Quản lý cửa hàng chưa được bật.');
+        const canReview=(await getStoreActor(tx,actor.id,actor.tokenVersion)).Role==='admin';
+        const assigned:StoreRights=canReview ? new Map() : await readStoreRights(tx,types,actor.id);
+        const places=await getStorePlaces(tx);
+        const listed=places.filter(place=>canReview||assigned.has(place.id));
+        const rights:StoreRights=new Map(listed.map(place=>[place.id,new Set([...(canReview?storeActions:assigned.get(place.id)!)].filter(
+            action=>!place.operational||action==='place:edit'))]));
+        return {canReview,rights,places:listed};
+    }
+
+    async function readPlaceProfile(tx:sql.Transaction,key:string) {
+        const source=(await basePlaces(tx)).places;
+        const previous=await draft(tx,'place',key);
+        const built=buildPlaces(source,previous?[decodeDraft<Profile>(previous)]:[]).find(place=>place.id===key);
+        if(!built) return missing('Không tìm thấy địa điểm.');
+        return {place:built,draft:previous?decodeDraft<Profile>(previous).value:{},sourceHash:snapshotDigest(source.find(x=>x.id===key)??null)};
+    }
+
+    async function preparePlace(tx:sql.Transaction,entity:string,key:string|null,expected:number,value:Profile,sourceHash:string|undefined,previous?:DraftRow) {
+        const source=(await basePlaces(tx)).places.find(row=>row.id===entity);
+        if(key&&!previous&&!source) missing('Không tìm thấy địa điểm.');
+        if(!key&&source) conflict('REVISION_CHANGED','Mã địa điểm mới đã tồn tại. Thử lưu lại.');
+        if(source&&sourceHash!==snapshotDigest(source)) conflict('SOURCE_CHANGED','Dữ liệu nền đã đổi. Tải lại trước khi lưu.');
+        const saved=previous?decodeDraft<Profile>(previous).value:{};
+        const profile=mergeProfile(saved,value);
+        const [place]=buildPlaces(source?[source]:[],[{id:entity,revision:expected+1,value:profile}]);
+        if(place.active&&!Object.values(place.names).some(Boolean)) invalid('Nhập tên cho ít nhất một ngôn ngữ.');
+        return profile;
+    }
+
+    async function verifyCampaignChannels(tx:sql.Transaction,value:Campaign) {
+        if(!value.enabled) return;
+        for(const target of value.channels) {
+            const current=await head(tx,target);
+            if(!current.releaseId) return conflict('STORE_CHANNEL_UNPUBLISHED','Kênh đã chọn chưa có bản phát hành bản đồ.');
+            const source=await exactRelease(tx,current.releaseId);
+            if(source.ChannelId!==target||source.State!=='published') return conflict('STORE_CHANNEL_UNPUBLISHED','Kênh đã chọn chưa có bản phát hành hợp lệ.');
+            const content=snapshotFrom(source);
+            if(!content.settings.commercial) return conflict('STORE_CHANNEL_NO_CAMPAIGNS','Kênh đã chọn đang tắt hiển thị ưu đãi.');
+            const available=storeIds(content.places);
+            if(!value.placeIds.every(key=>available.has(key)))
+                conflict('STORE_NOT_PUBLISHED','Một cửa hàng chưa có mặt trên bản phát hành đang hoạt động của kênh đã chọn.');
+        }
+    }
+
     return {
         status:()=>assertPortalV3Schema(pool),
         async getPlaces() {return transaction(async tx=>{
             const source=await basePlaces(tx);
             return buildPlaces(source.places,(await drafts(tx,'place')).map(decodeDraft<Profile>));
         });},
-        async getPlace(key:string) {return transaction(async tx=>{
-            const source=(await basePlaces(tx)).places;
-            const previous=await draft(tx,'place',key);
-            const built=buildPlaces(source,previous?[decodeDraft<Profile>(previous)]:[]).find(place=>place.id===key);
-            if(!built) return missing('Không tìm thấy địa điểm.');
-            return {place:built,draft:previous?decodeDraft<Profile>(previous).value:{},sourceHash:snapshotDigest(source.find(x=>x.id===key)??null)};
+        async getPlace(key:string) {return transaction(tx=>readPlaceProfile(tx,key));},
+        async storeWorkspace(actor:StoreActor) {return transaction(async tx=>{
+            const {canReview,places,rights}=await getStoreScope(tx,actor);
+            const visible=(await storeCampaigns.list(tx)).filter(row=>canReview||campaignTargets(row).every(key=>rights.has(key)));
+            return {canReview,places:places.map(place=>({id:place.id,name:place.names.vi||Object.values(place.names).find(Boolean)||place.id,
+                actions:[...rights.get(place.id)!]})),campaigns:visible.map(storeCampaignView)};
         });},
-        async getDrafts(kind:Kind) {return transaction(async tx=>(await drafts(tx,kind)).map(decodeDraft));},
+        async storePlace(actor:StoreActor,key:string) {return transaction(async tx=>{
+            const {rights}=await getStoreScope(tx,actor);
+            assertStoreTargets(rights,[key]);
+            return readPlaceProfile(tx,key);
+        });},
+        async storePlaceDraft(actor:StoreActor,key:string,expected:number,value:Profile,sourceHash?:string) {return transaction(async tx=>{
+            const {rights}=await getStoreScope(tx,actor);
+            assertStoreTargets(rights,[key],'place:edit');
+            const previous=await draft(tx,'place',key);
+            if((previous?.Revision??0)!==expected) conflict('REVISION_CHANGED','Bản nháp đã đổi. Tải lại trước khi lưu.');
+            const profile=await preparePlace(tx,key,key,expected,value,sourceHash,previous);
+            return saveDraft(tx,'place',key,expected+1,profile,actor.username,previous);
+        },true);},
+        async saveStoreCampaign(actor:StoreActor,key:string|null,expected:number,value:Campaign,action:CampaignAction) {return transaction(async tx=>{
+            const {rights}=await getStoreScope(tx,actor);
+            const previous=key?await storeCampaigns.get(tx,key):null;
+            if(key&&!previous) return missing('Không tìm thấy ưu đãi.');
+            if(previous) assertStoreTargets(rights,campaignTargets(previous),`campaign:${action}`);
+            assertStoreTargets(rights,value.placeIds,`campaign:${action}`);
+            if((previous?.revision??0)!==expected) conflict('REVISION_CHANGED','Ưu đãi đã đổi. Tải lại trước khi lưu.');
+            if(action==='publish') await verifyCampaignChannels(tx,value);
+            const next=nextStoreCampaign(previous,action,value);
+            const saved=await storeCampaigns.save(tx,key??randomUUID(),previous,next,actor.id);
+            await audit(tx,'store-campaign',saved.id,action,actor.username,saved.revision,previous,next);
+            return storeCampaignView(saved);
+        },true);},
+        async reviewStoreCampaign(actor:StoreActor,key:string,expected:number,action:ReviewAction) {return transaction(async tx=>{
+            if(!storeWorkspace) return missing('Quản lý cửa hàng chưa được bật.');
+            if((await getStoreActor(tx,actor.id,actor.tokenVersion)).Role!=='admin')
+                throw new PortalError(403,'STORE_REVIEW_REQUIRED','Cần quản trị viên duyệt ưu đãi.');
+            const previous=await storeCampaigns.get(tx,key);
+            if(!previous) return missing('Không tìm thấy ưu đãi.');
+            if(previous.revision!==expected) conflict('REVISION_CHANGED','Ưu đãi đã đổi. Tải lại trước khi duyệt.');
+            const next=nextStoreCampaign(previous,action);
+            if(action==='approve') {
+                if(previous.submittedBy===actor.id) throw new PortalError(403,'STORE_REVIEW_REQUIRED','Cần người duyệt khác người gửi.');
+                const submitter=await getStoreActor(tx,previous.submittedBy);
+                if(submitter.Role==='operator') assertStoreTargets(await readStoreRights(tx,types,previous.submittedBy),campaignTargets(previous),'campaign:submit');
+                const available=storeIds(await getStorePlaces(tx));
+                if(!previous.value.placeIds.every(id=>available.has(id))) return conflict('STORE_NOT_AVAILABLE','Một cửa hàng đã ngừng quản lý.');
+                await verifyCampaignChannels(tx,previous.value);
+            }
+            const saved=await storeCampaigns.save(tx,key,previous,next,previous.submittedBy);
+            await audit(tx,'store-campaign',key,action,actor.username,saved.revision,previous,next);
+            return storeCampaignView(saved);
+        },true);},
+        async getDrafts(kind:EntityType) {return transaction(async tx=>(await drafts(tx,kind)).map(decodeDraft));},
         async getSettings(target:Channel) {return transaction(async tx=>{
             const row=await draft(tx,'settings',settingsKey);
             return {id:settingsKey,revision:row?.Revision??0,value:channelSettings(readSettings(row),target)};
@@ -286,24 +408,17 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             const stored=await saveDraft(tx,'settings',settingsKey,expected+1,settingsDocument(value,old,target),actor,previous);
             return {...stored,value:channelSettings(stored.value,target)};
         },true);},
-        async write(kind:Exclude<Kind,'settings'>,key:string|null,expected:number,value:Profile|Partner|Campaign|Service,actor:string,sourceHash?:string) {
+        async write(kind:Exclude<EntityType,'settings'>,key:string|null,expected:number,value:Profile|Partner|Campaign|Service,actor:string,sourceHash?:string) {
             return transaction(async tx=>{
                 const entity=key??randomUUID(), previous=await draft(tx,kind,entity);
                 if((previous?.Revision??0)!==expected) conflict('REVISION_CHANGED','Bản nháp đã đổi. Tải lại trước khi lưu.');
-                if(kind==='place') {
-                    const source=(await basePlaces(tx)).places.find(row=>row.id===entity);
-                    if(key&&!previous&&!source) missing('Không tìm thấy địa điểm.');
-                    if(source&&sourceHash!==snapshotDigest(source)) conflict('SOURCE_CHANGED','Dữ liệu nền đã đổi. Tải lại trước khi lưu.');
-                    const saved=previous?decodeDraft<Profile>(previous).value:{};
-                    value=mergeProfile(saved,value as Profile);
-                    const [place]=buildPlaces(source?[source]:[],[{id:entity,revision:expected+1,value:value as Profile}]);
-                    if(place.active&&!Object.values(place.names).some(Boolean)) invalid('Nhập tên cho ít nhất một ngôn ngữ.');
-                }
+                if(kind==='place') value=await preparePlace(tx,entity,key,expected,value as Profile,sourceHash,previous);
                 return saveDraft(tx,kind,entity,expected+1,value,actor,previous);
             },true);
         },
-        async importPlaces(csv:unknown,actor:string,confirmation?:string) {
+        async importPlaces(csv:unknown,actor:string,confirmation?:string,authorize?:PortalWriteAuthorizer) {
             const input=parsePlaceImport(csv);
+            if(authorize) for(const {placeId} of input) authorize(placeId===null?'create':'edit');
             return transaction(async tx=>{
                 const source=new Map((await basePlaces(tx)).places.map(row=>[row.id,row]));
                 const previous=new Map((await drafts(tx,'place')).map(row=>[row.EntityId.toLowerCase(),row]));
@@ -344,13 +459,14 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 const ready=rows.every(row=>!row.issue);
                 // The same all-or-none import receipt also prevents replay of rows without a PlaceId.
                 const [receipt]=(await scoped(tx).input('digest',types.Char(64),digest).query(`SELECT TOP(1) EventId
-                    FROM dbo.PortalV3Audit WHERE SiteId=@site AND Kind='place-import' AND Action='apply'
+                    FROM dbo.AuditLogs WHERE SiteId=@site AND EntityType='place-import' AND Action='apply'
                     AND JSON_VALUE(AfterJson,'$.digest')=@digest;`)).recordset;
                 if(!confirmation) return {digest,ready:ready&&!receipt,rows:rows.map(row=>row.review),applied:null};
                 if(confirmation!==digest||!ready||receipt) conflict('IMPORT_PREVIEW_CHANGED','Bản xem trước đã đổi, có lỗi hoặc đã được áp dụng. Kiểm tra lại tệp.');
                 const applied=[];
                 for(const row of rows) {
                     const key=row.placeId??randomUUID();
+                    if(!row.placeId&&source.has(key)) conflict('IMPORT_PREVIEW_CHANGED','Mã địa điểm mới đã tồn tại. Thử áp dụng lại.');
                     const {revision}=await saveDraft(tx,'place',key,row.revision+1,row.value,actor,row.draftRow);
                     applied.push({line:row.line,placeId:key,revision});
                 }
@@ -360,7 +476,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         },
         async listPlaceProposals(partnerId:string) {return transaction(async tx=>{
             const rows=(await scoped(tx).input('partner',types.UniqueIdentifier,partnerId).query(`SELECT TOP(60) StateJson,PayloadJson
-                FROM dbo.PortalV3Proposals WHERE SiteId=@site AND PartnerId=@partner ORDER BY UpdatedAt DESC,ProposalId;`)).recordset;
+                FROM dbo.ContentProposals WHERE SiteId=@site AND PartnerId=@partner ORDER BY UpdatedAt DESC,ProposalId;`)).recordset;
             return rows.map(row=>({proposal:JSON.parse(row.StateJson) as Proposal,payload:JSON.parse(row.PayloadJson)}));
         });},
         async submitHoursProposal(partnerId:string,placeId:string,schedule:ReturnType<typeof validateOpeningSchedule>,actor:string,clock:Date) {
@@ -381,7 +497,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 await byRelease(tx,id).input('place',types.UniqueIdentifier,placeId).input('partner',types.UniqueIdentifier,partnerId)
                     .input('source',types.Char(64),snapshotDigest(source??null)).input('actor',types.NVarChar(200),actor)
                     .input('revision',types.Int,proposal.revision).input('state',types.NVarChar(types.MAX),JSON.stringify(proposal))
-                    .input('payload',types.NVarChar(types.MAX),JSON.stringify(payload)).query(`INSERT dbo.PortalV3Proposals
+                    .input('payload',types.NVarChar(types.MAX),JSON.stringify(payload)).query(`INSERT dbo.ContentProposals
                         (SiteId,ProposalId,PlaceId,PartnerId,SourceHash,Author,Revision,StateJson,PayloadJson)
                         VALUES(@site,@id,@place,@partner,@source,@actor,@revision,@state,@payload);`);
                 await audit(tx,'proposal',id,'submit',actor,proposal.revision,null,{placeId,partnerId});
@@ -391,7 +507,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         async reviewHoursProposal(key:string,action:'approve'|'reject'|'request-changes'|'apply',expected:number,actor:string,clock:Date) {
             return transaction(async tx=>{
                 const [row]=(await byRelease(tx,key).query(`SELECT StateJson,PayloadJson,SourceHash,Author,Revision
-                    FROM dbo.PortalV3Proposals WHERE SiteId=@site AND ProposalId=@id;`)).recordset;
+                    FROM dbo.ContentProposals WHERE SiteId=@site AND ProposalId=@id;`)).recordset;
                 if(!row) return missing('Không tìm thấy đề xuất.');
                 const previous=JSON.parse(row.StateJson) as Proposal,payload=JSON.parse(row.PayloadJson);
                 if(snapshotDigest(payload)!==previous.change.contentHash||row.Revision!==previous.revision||row.Author!==previous.authorId)
@@ -412,20 +528,20 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 if(action==='apply') await saveDraft(tx,'place',previous.target.placeId,revision+1,
                     mergeProfile(value,{schedule:validateOpeningSchedule(payload.schedule)}),actor,current);
                 await byRelease(tx,key).input('revision',types.Int,proposal.revision).input('state',types.NVarChar(types.MAX),JSON.stringify(proposal))
-                    .query(`UPDATE dbo.PortalV3Proposals SET Revision=@revision,StateJson=@state,UpdatedAt=SYSUTCDATETIME()
+                    .query(`UPDATE dbo.ContentProposals SET Revision=@revision,StateJson=@state,UpdatedAt=SYSUTCDATETIME()
                         WHERE SiteId=@site AND ProposalId=@id;`);
                 await audit(tx,'proposal',key,action,actor,proposal.revision,{state:previous.state},{state:proposal.state});
                 return {proposal,payload};
             },true);
         },
-        async history(kind:Kind,key:string) {return transaction(async tx=>{
+        async history(kind:EntityType,key:string) {return transaction(async tx=>{
             const rows=(await rev(tx,kind,key).query(`SELECT TOP(50) Action AS action,Revision AS revision,Actor AS actor,OccurredAt AS occurredAt
-                FROM dbo.PortalV3Audit WHERE SiteId=@site AND Kind=@kind AND EntityId=@id ORDER BY EventId DESC;`)).recordset;
+                FROM dbo.AuditLogs WHERE SiteId=@site AND EntityType=@kind AND EntityId=@id ORDER BY EventId DESC;`)).recordset;
             return rows;
         });},
         async releases(target:Channel) {return transaction(async tx=>({head:await head(tx,target),
             releases:(await byChannel(tx,target).query<ReleaseRow>(`SELECT TOP(60) ${releaseColumns}
-                FROM dbo.PortalV3Releases WHERE SiteId=@site AND ChannelId=@channel ORDER BY CreatedAt DESC,ReleaseId;`)).recordset.map(releaseView)}));},
+                FROM dbo.ContentReleases WHERE SiteId=@site AND ChannelId=@channel ORDER BY CreatedAt DESC,ReleaseId;`)).recordset.map(releaseView)}));},
         async prepare(target:Channel,label:string,expectedRevision:number,actor:string,restoreId:string|null) {
             return transaction(async tx=>{
                 const current=await head(tx,target);
@@ -441,7 +557,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 await byChannel(tx,target).input('id',types.UniqueIdentifier,key).input('expected',types.Int,expectedRevision)
                     .input('label',types.NVarChar(200),label).input('hash',types.Char(64),digest).input('actor',types.NVarChar(200),actor)
                     .input('json',types.NVarChar(types.MAX),JSON.stringify(content)).input('restore',types.UniqueIdentifier,restoreId).query(`
-                    INSERT dbo.PortalV3Releases(SiteId,ReleaseId,ChannelId,ExpectedHead,Label,State,ContentHash,SnapshotJson,CreatedBy,RestoredFrom)
+                    INSERT dbo.ContentReleases(SiteId,ReleaseId,ChannelId,ExpectedHead,Label,State,ContentHash,SnapshotJson,CreatedBy,RestoredFrom)
                     VALUES(@site,@id,@channel,@expected,@label,'candidate',@hash,@json,@actor,@restore);`);
                 await persistPins(tx,key,content.assets);
                 await audit(tx,'release',key,restoreId?'prepare-rollback':'prepare',actor,expectedRevision,null,{digest,channel:target});
@@ -467,13 +583,13 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                     if(row.State==='approved'&&row.ReviewedBy===actor) return releaseView(row);
                     if(row.State!=='candidate') conflict('INVALID_TRANSITION','Bản phát hành không còn chờ duyệt.');
                     if(row.CreatedBy===actor) throw new PortalError(403,'REVIEWER_REQUIRED','Cần người duyệt khác người tạo bản phát hành.');
-                    await byRelease(tx,key).input('actor',types.NVarChar(200),actor).query(`UPDATE dbo.PortalV3Releases
+                    await byRelease(tx,key).input('actor',types.NVarChar(200),actor).query(`UPDATE dbo.ContentReleases
                         SET State='approved',ReviewedBy=@actor WHERE SiteId=@site AND ReleaseId=@id;`);
                 } else {
                     if(row.State!=='approved'||!row.ReviewedBy) conflict('APPROVAL_REQUIRED','Cần duyệt bản phát hành trước.');
                     if(action==='publish') return activate(tx,row,actor);
                     if(!runAt||runAt<=new Date()) invalid('Chọn thời gian phát hành trong tương lai.');
-                    await byRelease(tx,key).input('runAt',types.DateTime2,runAt).query(`UPDATE dbo.PortalV3Releases
+                    await byRelease(tx,key).input('runAt',types.DateTime2,runAt).query(`UPDATE dbo.ContentReleases
                         SET State='scheduled',RunAt=@runAt WHERE SiteId=@site AND ReleaseId=@id;`);
                 }
                 await audit(tx,'release',key,action,actor,row.ExpectedHead,{state:row.State},{digest,runAt:runAt?.toISOString()});
@@ -482,7 +598,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         },
         async runDue() {
             await assertPortalReleaseDatabase(pool);
-            const rows=(await scoped(pool).query<{ReleaseId:string}>(`SELECT TOP(10) ReleaseId FROM dbo.PortalV3Releases
+            const rows=(await scoped(pool).query<{ReleaseId:string}>(`SELECT TOP(10) ReleaseId FROM dbo.ContentReleases
                 WHERE SiteId=@site AND State='scheduled' AND RunAt<=SYSUTCDATETIME() ORDER BY RunAt,CreatedAt;`)).recordset;
             let processed=0, failure:unknown;
             for(const item of rows) try {processed+=await transaction(async tx=>{
@@ -491,7 +607,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 const current=await head(tx,row.ChannelId);
                 if(current.revision===row.ExpectedHead&&await reviewerIsActive(tx,row.ReviewedBy)) await activate(tx,row,'system:scheduler');
                 else {
-                    await byRelease(tx,row.ReleaseId).query(`UPDATE dbo.PortalV3Releases SET State='superseded' WHERE SiteId=@site AND ReleaseId=@id;`);
+                    await byRelease(tx,row.ReleaseId).query(`UPDATE dbo.ContentReleases SET State='superseded' WHERE SiteId=@site AND ReleaseId=@id;`);
                     await audit(tx,'release',row.ReleaseId,'superseded','system:scheduler',current.revision,null,{releaseId:current.releaseId});
                 }
                 return 1;
@@ -502,9 +618,9 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         async suppressCampaign(key:string,suppressed:boolean,actor:string) {return transaction(async tx=>{
             if(!await draft(tx,'campaign',key)) missing('Không tìm thấy chương trình ưu đãi.');
             await byRelease(tx,key).input('on',types.Bit,suppressed).query(`IF @on=1 BEGIN
-                IF NOT EXISTS (SELECT 1 FROM dbo.PortalV3Suppressions WHERE SiteId=@site AND CampaignId=@id)
-                    INSERT dbo.PortalV3Suppressions(SiteId,CampaignId) VALUES(@site,@id);
-                END ELSE DELETE dbo.PortalV3Suppressions WHERE SiteId=@site AND CampaignId=@id;`);
+                IF NOT EXISTS (SELECT 1 FROM dbo.CampaignSuppressions WHERE SiteId=@site AND CampaignId=@id)
+                    INSERT dbo.CampaignSuppressions(SiteId,CampaignId) VALUES(@site,@id);
+                END ELSE DELETE dbo.CampaignSuppressions WHERE SiteId=@site AND CampaignId=@id;`);
             await audit(tx,'campaign',key,suppressed?'suppress':'unsuppress',actor,null,null,{suppressed});
             return {id:key,suppressed};
         },true);},
@@ -513,14 +629,16 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             if(!current.releaseId) return {...current,content:null,suppressions:new Set<string>()};
             const row=await exactRelease(tx,current.releaseId);
             if(row.ChannelId!==target||row.State!=='published') throw new PortalError(503,'RELEASE_INTEGRITY','Kênh không có bản hợp lệ.');
-            const suppressed=(await scoped(tx).query<{CampaignId:string}>(`SELECT CampaignId FROM dbo.PortalV3Suppressions WHERE SiteId=@site;`)).recordset;
-            return {...current,content:snapshotFrom(row),suppressions:new Set(suppressed.map(x=>x.CampaignId.toLowerCase()))};
+            const suppressed=(await scoped(tx).query<{CampaignId:string}>(`SELECT CampaignId FROM dbo.CampaignSuppressions WHERE SiteId=@site;`)).recordset;
+            const content=snapshotFrom(row);
+            if(storeWorkspace) content.campaigns=projectStoreCampaigns(content.campaigns,await storeCampaigns.published(tx),storeIds(content.places),target);
+            return {...current,content,suppressions:new Set(suppressed.map(x=>x.CampaignId.toLowerCase()))};
         });},
         async readMedia(target:Channel,ref:Ref,allowed:(snapshot:Snapshot,suppressions:Set<string>,ref:Ref)=>boolean) {return transaction(async tx=>{
             const current=await head(tx,target);
             if(!current.releaseId) return missing();
             const row=await exactRelease(tx,current.releaseId),content=snapshotFrom(row);
-            const suppressed=(await scoped(tx).query<{CampaignId:string}>(`SELECT CampaignId FROM dbo.PortalV3Suppressions WHERE SiteId=@site;`)).recordset;
+            const suppressed=(await scoped(tx).query<{CampaignId:string}>(`SELECT CampaignId FROM dbo.CampaignSuppressions WHERE SiteId=@site;`)).recordset;
             if(row.ChannelId!==target||row.State!=='published'||!allowed(content,new Set(suppressed.map(x=>x.CampaignId.toLowerCase())),ref)) return missing();
             return approveAsset(tx,ref);
         });},
@@ -529,11 +647,11 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             const [{accepted}]=(await byChannel(tx,target).input('id',types.UniqueIdentifier,key).input('kind',types.VarChar(20),kind)
                 .input('release',types.UniqueIdentifier,releaseId).input('entity',types.UniqueIdentifier,entityId).query(`
                 DECLARE @today date=CONVERT(date,DATEADD(hour,7,SYSUTCDATETIME()));
-                IF EXISTS(SELECT 1 FROM dbo.PortalV3Metrics WHERE SiteId=@site AND EventId=@id)
+                IF EXISTS(SELECT 1 FROM dbo.UsageMetrics WHERE SiteId=@site AND EventId=@id)
                 BEGIN SELECT 0 AS accepted; RETURN; END;
-                IF (SELECT COUNT_BIG(*) FROM dbo.PortalV3Metrics WHERE SiteId=@site AND BucketDate=@today AND ChannelId=@channel)>=10000
+                IF (SELECT COUNT_BIG(*) FROM dbo.UsageMetrics WHERE SiteId=@site AND BucketDate=@today AND ChannelId=@channel)>=10000
                 BEGIN SELECT 0 AS accepted; RETURN; END;
-                INSERT dbo.PortalV3Metrics(SiteId,EventId,BucketDate,ChannelId,Kind,ReleaseId,EntityId)
+                INSERT dbo.UsageMetrics(SiteId,EventId,BucketDate,ChannelId,EventType,ReleaseId,EntityId)
                     VALUES(@site,@id,@today,@channel,@kind,@release,@entity);
                 SELECT 1 AS accepted;`)).recordset;
             return {accepted:Boolean(accepted)};
@@ -542,14 +660,14 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             const columns=detail?',ReleaseId,EntityId':'';
             const projection=detail?',LOWER(CONVERT(char(36),ReleaseId)) AS releaseId,LOWER(CONVERT(char(36),EntityId)) AS entityId':'';
             const {recordset}=await scoped(tx).input('days',types.Int,days).input('channel',types.VarChar(12),target)
-                .query(`SELECT CONVERT(char(10),BucketDate,23) AS day,ChannelId AS channel,Kind AS kind,COUNT(*) AS total${projection}
-                FROM dbo.PortalV3Metrics WHERE SiteId=@site AND (@channel IS NULL OR ChannelId=@channel)
+                .query(`SELECT CONVERT(char(10),BucketDate,23) AS day,ChannelId AS channel,EventType AS kind,COUNT(*) AS total${projection}
+                FROM dbo.UsageMetrics WHERE SiteId=@site AND (@channel IS NULL OR ChannelId=@channel)
                   AND BucketDate>=DATEADD(day,1-@days,CONVERT(date,DATEADD(hour,7,SYSUTCDATETIME())))
-                GROUP BY BucketDate,ChannelId,Kind${columns} ORDER BY BucketDate DESC,ChannelId,Kind${columns};`);
+                GROUP BY BucketDate,ChannelId,EventType${columns} ORDER BY BucketDate DESC,ChannelId,EventType${columns};`);
             return recordset;
         });},
         async pruneMetrics() {return transaction(async tx=>{
-            await scoped(tx).query(`DELETE TOP(10000) FROM dbo.PortalV3Metrics WHERE SiteId=@site
+            await scoped(tx).query(`DELETE TOP(10000) FROM dbo.UsageMetrics WHERE SiteId=@site
                 AND BucketDate<DATEADD(day,-29,CONVERT(date,DATEADD(hour,7,SYSUTCDATETIME())));`);
         },true);},
         async startBooking(scope:BookingScope,serviceId:string,actionKey:string,idempotencyKey:string,releaseId:string,clock:Date) {return transaction(async tx=>{
@@ -562,52 +680,52 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             const request=()=>byChannel(tx,scope.channel).input('subject',types.Char(64),scope.subjectId)
                 .input('key',types.UniqueIdentifier,idempotencyKey);
             const where='SiteId=@site AND ChannelId=@channel AND SubjectHash=@subject AND IdempotencyKey=@key';
-            const [saved]=(await request().query(`SELECT ValueJson FROM dbo.PortalV3BookingIntents WITH (UPDLOCK,HOLDLOCK) WHERE ${where};`)).recordset;
+            const [saved]=(await request().query(`SELECT BookingJson FROM dbo.BookingRequests WITH (UPDLOCK,HOLDLOCK) WHERE ${where};`)).recordset;
             const now=clock.getTime();
-            const previous=saved?JSON.parse(saved.ValueJson) as BookingIntent:undefined;
+            const previous=saved?JSON.parse(saved.BookingJson) as BookingIntent:undefined;
             const intent=createBookingIntent({id:randomUUID(),scope,serviceId,actionKey,idempotencyKey,expiresAt:now+30*60*1000},policy,now,previous);
             const result=handoffBookingIntent(intent,scope,policy,now);
             await request().input('intent',types.UniqueIdentifier,result.intent.id).input('value',types.NVarChar(types.MAX),JSON.stringify(result.intent))
-                .input('expires',types.DateTime2,new Date(result.intent.expiresAt)).query(`IF EXISTS(SELECT 1 FROM dbo.PortalV3BookingIntents WHERE ${where})
-                    UPDATE dbo.PortalV3BookingIntents SET ValueJson=@value WHERE ${where};
-                    ELSE INSERT dbo.PortalV3BookingIntents(SiteId,ChannelId,SubjectHash,IdempotencyKey,IntentId,ValueJson,ExpiresAt)
+                .input('expires',types.DateTime2,new Date(result.intent.expiresAt)).query(`IF EXISTS(SELECT 1 FROM dbo.BookingRequests WHERE ${where})
+                    UPDATE dbo.BookingRequests SET BookingJson=@value WHERE ${where};
+                    ELSE INSERT dbo.BookingRequests(SiteId,ChannelId,SubjectHash,IdempotencyKey,IntentId,BookingJson,ExpiresAt)
                     VALUES(@site,@channel,@subject,@key,@intent,@value,@expires);`);
             return result;
         },true);},
         async bookingStatus(scope:BookingScope,intentId:string,cancel:boolean,clock:Date) {return transaction(async tx=>{
             const request=()=>byChannel(tx,scope.channel).input('subject',types.Char(64),scope.subjectId).input('intent',types.UniqueIdentifier,intentId);
             const where='SiteId=@site AND ChannelId=@channel AND SubjectHash=@subject AND IntentId=@intent';
-            const [saved]=(await request().query(`SELECT ValueJson FROM dbo.PortalV3BookingIntents WITH (UPDLOCK,HOLDLOCK) WHERE ${where};`)).recordset;
+            const [saved]=(await request().query(`SELECT BookingJson FROM dbo.BookingRequests WITH (UPDLOCK,HOLDLOCK) WHERE ${where};`)).recordset;
             if(!saved) return missing('Không tìm thấy yêu cầu đặt chỗ.');
-            const intent=JSON.parse(saved.ValueJson) as BookingIntent;
+            const intent=JSON.parse(saved.BookingJson) as BookingIntent;
             const next=cancel?cancelBookingIntent(intent,scope,clock.getTime()):expireBookingIntent(intent,clock.getTime());
             if(next!==intent) await request().input('value',types.NVarChar(types.MAX),JSON.stringify(next))
-                .query(`UPDATE dbo.PortalV3BookingIntents SET ValueJson=@value WHERE ${where};`);
+                .query(`UPDATE dbo.BookingRequests SET BookingJson=@value WHERE ${where};`);
             return next;
         },true);},
         async pruneBookingIntents(clock:Date) {return transaction(async tx=>{
             await scoped(tx).input('cutoff',types.DateTime2,new Date(clock.getTime()-7*86400000)).query(
-                `DELETE FROM dbo.PortalV3BookingIntents WHERE SiteId=@site AND ExpiresAt<@cutoff;`);
+                `DELETE FROM dbo.BookingRequests WHERE SiteId=@site AND ExpiresAt<@cutoff;`);
         },true);},
         async writeProvider(value:ProviderProfile,expected:number,actor:string) {return transaction(async tx=>{
             const request=()=>scoped(tx).input('key',types.NVarChar(160),value.key);
-            const [current]=(await request().query(`SELECT Revision FROM dbo.PortalV3Providers WITH (UPDLOCK,HOLDLOCK)
+            const [current]=(await request().query(`SELECT Revision FROM dbo.Providers WITH (UPDLOCK,HOLDLOCK)
                 WHERE SiteId=@site AND ProviderKey=@key;`)).recordset;
             if((current?.Revision??0)!==expected) conflict('PROVIDER_REVISION_CHANGED','Cấu hình nguồn đã thay đổi. Tải lại trước khi lưu.');
             const revision=expected+1;
             await request().input('revision',types.Int,revision).input('value',types.NVarChar(types.MAX),JSON.stringify(value))
-                .input('actor',types.NVarChar(200),actor).query(`IF EXISTS(SELECT 1 FROM dbo.PortalV3Providers WHERE SiteId=@site AND ProviderKey=@key)
-                    UPDATE dbo.PortalV3Providers SET Revision=@revision,ValueJson=@value,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME() WHERE SiteId=@site AND ProviderKey=@key;
-                    ELSE INSERT dbo.PortalV3Providers(SiteId,ProviderKey,Revision,ValueJson,UpdatedBy) VALUES(@site,@key,@revision,@value,@actor);`);
+                .input('actor',types.NVarChar(200),actor).query(`IF EXISTS(SELECT 1 FROM dbo.Providers WHERE SiteId=@site AND ProviderKey=@key)
+                    UPDATE dbo.Providers SET Revision=@revision,ProfileJson=@value,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME() WHERE SiteId=@site AND ProviderKey=@key;
+                    ELSE INSERT dbo.Providers(SiteId,ProviderKey,Revision,ProfileJson,UpdatedBy) VALUES(@site,@key,@revision,@value,@actor);`);
             return {revision,value};
         },true);},
         async providerOverview(clock:Date) {return transaction(async tx=>{
-            const profiles=(await scoped(tx).query(`SELECT Revision,ValueJson,UpdatedAt,UpdatedBy FROM dbo.PortalV3Providers
-                WHERE SiteId=@site ORDER BY ProviderKey;`)).recordset.map(row=>({revision:row.Revision,value:JSON.parse(row.ValueJson) as ProviderProfile,
+            const profiles=(await scoped(tx).query(`SELECT Revision,ProfileJson,UpdatedAt,UpdatedBy FROM dbo.Providers
+                WHERE SiteId=@site ORDER BY ProviderKey;`)).recordset.map(row=>({revision:row.Revision,value:JSON.parse(row.ProfileJson) as ProviderProfile,
                     updatedAt:row.UpdatedAt,updatedBy:row.UpdatedBy}));
             const services=(await drafts(tx,'service')).map(decodeDraft<Service>).filter(row=>row.value.active);
             const states=(await scoped(tx).query(`SELECT ServiceId,ResourceKey,MappingHash,PeriodKey,EventJson
-                FROM dbo.PortalV3AvailabilityState WHERE SiteId=@site;`)).recordset;
+                FROM dbo.ServiceAvailability WHERE SiteId=@site;`)).recordset;
             const mappings=services.flatMap(service=>service.value.resources.filter(resource=>resource.externalRef).map(resource=>{
                 const matching=states.filter(row=>String(row.ServiceId).toLowerCase()===service.id&&row.ResourceKey===resource.key&&
                     row.MappingHash===snapshotDigest(resource.externalRef));
@@ -621,9 +739,9 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
         });},
         async acceptAvailability(event:AvailabilityEvent,actor:string,clock:Date) {return transaction(async tx=>{
             if(Date.parse(event.observedAt)>clock.getTime()+30000) invalid('Thời điểm quan sát đi trước đồng hồ quá 30 giây.');
-            const [profile]=(await scoped(tx).input('key',types.NVarChar(160),event.providerId).query(`SELECT ValueJson FROM dbo.PortalV3Providers
+            const [profile]=(await scoped(tx).input('key',types.NVarChar(160),event.providerId).query(`SELECT ProfileJson FROM dbo.Providers
                 WHERE SiteId=@site AND ProviderKey=@key;`)).recordset;
-            if(profile&&!(JSON.parse(profile.ValueJson) as ProviderProfile).active)
+            if(profile&&!(JSON.parse(profile.ProfileJson) as ProviderProfile).active)
                 conflict('PROVIDER_DISABLED','Nguồn kết nối đang tắt.');
             const service=await draft(tx,'service',event.serviceId);
             const value=service?decodeDraft<Service>(service).value:null;
@@ -632,7 +750,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 conflict('AVAILABILITY_MAPPING_REQUIRED','Sự kiện không khớp nguồn đã gán cho tài nguyên.');
             const digest=snapshotDigest(event),mapping=snapshotDigest(scope.externalRef);
             const receipt=()=>scoped(tx).input('provider',types.NVarChar(160),event.providerId).input('event',types.NVarChar(160),event.eventId);
-            const [received]=(await receipt().query(`SELECT ContentHash FROM dbo.PortalV3AvailabilityInbox
+            const [received]=(await receipt().query(`SELECT ContentHash FROM dbo.AvailabilityEvents
                 WHERE SiteId=@site AND ProviderId=@provider AND EventId=@event;`)).recordset;
             if(received) {
                 if(received.ContentHash!==digest) conflict('AVAILABILITY_EVENT_CONFLICT','Mã sự kiện đã dùng cho nội dung khác.');
@@ -642,15 +760,15 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
             const record=()=>byRelease(tx,event.serviceId).input('resource',types.NVarChar(160),event.resourceKey)
                 .input('map',types.Char(64),mapping).input('period',types.VarChar(21),period);
             const where='SiteId=@site AND ServiceId=@id AND ResourceKey=@resource AND MappingHash=@map AND PeriodKey=@period';
-            const [state]=(await record().query(`SELECT EventJson FROM dbo.PortalV3AvailabilityState WHERE ${where};`)).recordset;
+            const [state]=(await record().query(`SELECT EventJson FROM dbo.ServiceAvailability WHERE ${where};`)).recordset;
             const result=decideAvailabilityEvent(state?JSON.parse(state.EventJson):null,event);
             if(result.decision==='conflict') conflict('AVAILABILITY_EVENT_CONFLICT','Số thứ tự hoặc nội dung không khớp luồng đã nhận.');
-            await receipt().input('digest',types.Char(64),digest).query(`INSERT dbo.PortalV3AvailabilityInbox(SiteId,ProviderId,EventId,ContentHash)
+            await receipt().input('digest',types.Char(64),digest).query(`INSERT dbo.AvailabilityEvents(SiteId,ProviderId,EventId,ContentHash)
                 VALUES(@site,@provider,@event,@digest);`);
             if(result.accept) await record().input('json',types.NVarChar(types.MAX),JSON.stringify(event)).query(`
-                IF EXISTS(SELECT 1 FROM dbo.PortalV3AvailabilityState WHERE ${where})
-                    UPDATE dbo.PortalV3AvailabilityState SET EventJson=@json WHERE ${where};
-                ELSE INSERT dbo.PortalV3AvailabilityState(SiteId,ServiceId,ResourceKey,MappingHash,PeriodKey,EventJson)
+                IF EXISTS(SELECT 1 FROM dbo.ServiceAvailability WHERE ${where})
+                    UPDATE dbo.ServiceAvailability SET EventJson=@json WHERE ${where};
+                ELSE INSERT dbo.ServiceAvailability(SiteId,ServiceId,ResourceKey,MappingHash,PeriodKey,EventJson)
                     VALUES(@site,@id,@resource,@map,@period,@json);`);
             await audit(tx,'availability',event.serviceId,'receive',actor,null,null,{decision:result.decision,resourceKey:event.resourceKey});
             return result;
@@ -660,7 +778,7 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore}:
                 if((await head(tx,target)).releaseId!==releaseId) conflict('RELEASE_CHANGED','Bản phát hành đã đổi.');
                 const matches=new Map(resources.filter(resource=>resource.externalRef).map(resource=>[resource.key,snapshotDigest(resource.externalRef)]));
                 const rows=(await byRelease(tx,serviceId).input('period',types.VarChar(21),period).query(`
-                    SELECT ResourceKey,MappingHash,EventJson FROM dbo.PortalV3AvailabilityState
+                    SELECT ResourceKey,MappingHash,EventJson FROM dbo.ServiceAvailability
                     WHERE SiteId=@site AND ServiceId=@id AND PeriodKey=@period;`)).recordset;
                 return rows.filter(row=>matches.get(row.ResourceKey)===row.MappingHash).map(row=>JSON.parse(row.EventJson) as AvailabilityEvent);
             });

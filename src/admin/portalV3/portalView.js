@@ -319,6 +319,7 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     const cfg=configuration.value;
     closeEditor();parent.replaceChildren();
     const form=el(parent,'form',undefined,'stack-form v3-edit-form');
+    form.dataset.scopeAction=id?'edit':'create';
     el(form,'h3',id?(place.names.vi||'Chỉnh sửa hồ sơ'):'Địa điểm mới');
     if(id) el(form,'p',[`Place ID ${id}`,place.legacyAreaId?`Mã nguồn ${place.legacyAreaId}`:null,place.floorLabel,
       place.canNavigate?null:'Chưa có liên kết dẫn đường duy nhất'].filter(Boolean).join(' · '),'field-help');
@@ -394,6 +395,7 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     function open(record,defaults) {
       editor.replaceChildren();
       const form=el(editor,'form',undefined,'stack-form v3-edit-form');
+      form.dataset.scopeAction=record?'edit':'create';
       el(form,'h3',record?(record.value.name??record.value.names?.vi??record.id):`Thêm ${caption}`);
       const mount=kind==='partner'?mountPartnerEditor:kind==='campaign'?mountCampaignEditor:mountServiceEditor;
       const instance=mount(el(form,'div'),{value:record?.value??defaults,places:picker.items});
@@ -420,7 +422,7 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
         },save);
       });
     }
-    button(list,`Thêm ${caption}`,()=>open(null),{primary:true});
+    button(list,`Thêm ${caption}`,()=>open(null),{primary:true}).dataset.scopeAction='create';
     if(kind==='service') {
       const templates=mountServiceTemplateView(details(area,'Mẫu dịch vụ dùng lại'),{request,alive,onUse:value=>{
         if(alive()){open(null,value);editor.scrollIntoView?.({block:'nearest'});}

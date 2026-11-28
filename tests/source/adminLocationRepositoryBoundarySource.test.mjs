@@ -19,7 +19,8 @@ test('admin location saves use AreaInformation as source of truth', () => {
   assert.doesNotMatch(routeBlock, /upsertAdminLocation/);
 });
 
-test('admin location route delegates to area information repository and remains admin-only', () => {
+test('admin location writes require a versioned PATCH and admin authentication', () => {
   assert.match(serverSource, /app\.post\('\/api\/admin\/locations', requireAdmin/);
-  assert.match(serverSource, /upsertAreaInformation\(db,\s*sql,/);
+  assert.match(serverSource, /app\.patch\('\/api\/admin\/locations\/:mappedinId', requireAdmin/);
+  assert.match(serverSource, /patchAdminLocation\(db, sql,/);
 });

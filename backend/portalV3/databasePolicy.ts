@@ -4,11 +4,13 @@ export const STAGING_DATABASE = 'MappedIn3DModels_STG';
 export const OPERATIONAL_DATABASE = 'MappedIn3DModels_PORTAL';
 export const PRODUCTION_DATABASE = 'MappedIn3DModels';
 export const REHEARSAL_DATABASE = 'MappedIn3DModels_PORTAL_REHEARSAL';
-export type OperationalTarget = 'independent' | 'production' | 'rehearsal';
+export const SCHEMA_REHEARSAL_DATABASE = 'MappedIn3DModels_PORTAL_SCHEMA_REHEARSAL';
+export type OperationalTarget = 'independent' | 'production' | 'rehearsal' | 'schema-rehearsal';
 const targets = {
     independent: {database: OPERATIONAL_DATABASE, environment: 'operational'},
     production: {database: PRODUCTION_DATABASE, environment: 'production'},
     rehearsal: {database: REHEARSAL_DATABASE, environment: 'rehearsal'},
+    'schema-rehearsal': {database: SCHEMA_REHEARSAL_DATABASE, environment: 'rehearsal'},
 } as const;
 type Context = sql.ConnectionPool | sql.Transaction;
 type DatabaseIdentity = {db: string; id: number; sourceId: number | null; stagingId?: number | null};
@@ -31,7 +33,7 @@ export function createPortalDatabasePolicy(operationalIdentity?: string, target:
             // Check the marker on the same connection as the protected operation.
             try {
                 const {recordset} = await context.request().query<{identity: string}>(
-                    `SELECT CONVERT(varchar(36), DeploymentId) AS [identity] FROM dbo.PortalRuntimeIdentity WHERE SingletonId=1 AND Environment=N'${spec.environment}'`);
+                    `SELECT CONVERT(varchar(36), DeploymentId) AS [identity] FROM dbo.DeploymentIdentity WHERE SingletonId=1 AND Environment=N'${spec.environment}'`);
                 return recordset.length === 1 && recordset[0].identity?.toLowerCase() === operationalIdentity.toLowerCase();
             } catch { return false; }
         }

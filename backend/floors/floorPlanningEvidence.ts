@@ -31,14 +31,14 @@ export async function readCuratedFloorEvidence(
         .query<FloorEvidenceRecord>(`
             WITH LegacySource AS (
                 SELECT s.SourceArtifactId
-                FROM dbo.PortalSourceArtifacts s
+                FROM dbo.MapSources s
                 WHERE s.SourceKey COLLATE Latin1_General_100_BIN2 = @sourceKey
                   AND DATALENGTH(s.SourceKey) = DATALENGTH(@sourceKey)
                   AND s.IsPublished = 1
             ), ScopedBindings AS (
                 SELECT b.FloorId, b.SourceFloorKey,
                        COUNT(*) OVER (PARTITION BY LTRIM(RTRIM(b.SourceFloorKey))) AS keyUseCount
-                FROM dbo.PortalFloorBindingVersions b
+                FROM dbo.FloorBindingVersions b
                 JOIN LegacySource s ON s.SourceArtifactId = b.SourceArtifactId
                 WHERE b.VersionNo = @version AND b.ReleaseState = @published
             ), FloorBindings AS (
@@ -48,7 +48,7 @@ export async function readCuratedFloorEvidence(
                 GROUP BY FloorId
             ), PlaceCounts AS (
                 SELECT g.FloorId, COUNT(DISTINCT g.PlaceId) AS placeCount
-                FROM dbo.PortalGeometryBindingVersions g
+                FROM dbo.GeometryBindingVersions g
                 JOIN LegacySource s ON s.SourceArtifactId = g.SourceArtifactId
                 WHERE g.VersionNo = @version AND g.ReleaseState = @published AND g.IsCurrent = 1
                   AND g.FloorId IS NOT NULL
@@ -65,7 +65,7 @@ export async function readCuratedFloorEvidence(
                     WHERE NULLIF(LTRIM(RTRIM(r.FloorId)), N'') = f.LegacyFloorKey) AS kioskCount,
                    (SELECT COUNT(*) FROM dbo.LocationAsset r
                     WHERE NULLIF(LTRIM(RTRIM(r.FloorId)), N'') = f.LegacyFloorKey) AS assetCount
-            FROM dbo.PortalFloorRegistry f
+            FROM dbo.FloorRegistry f
             LEFT JOIN FloorBindings b ON b.FloorId = f.FloorId
             LEFT JOIN PlaceCounts p ON p.FloorId = f.FloorId
             ORDER BY f.LegacyFloorKey;

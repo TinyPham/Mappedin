@@ -19,7 +19,9 @@ test('area information stored procedure call lives in areaInfoRepository', () =>
   assert.doesNotMatch(routeBlock, /LocationDetail_KO/);
 });
 
-test('update-area-info route delegates to repository and remains admin-only', () => {
+test('unversioned update-area-info is rejected for safety; PATCH uses location repository', () => {
   assert.match(serverSource, /app\.post\('\/api\/update-area-info', requireAdmin/);
-  assert.match(serverSource, /upsertAreaInformation\(db,\s*sql,\s*req\.body\)/);
+  assert.match(serverSource, /app\.patch\('\/api\/admin\/locations\/:mappedinId', requireAdmin/);
+  assert.match(serverSource, /patchAdminLocation\(db, sql,/);
+  assert.match(serverSource, /REVISION_REQUIRED/);
 });

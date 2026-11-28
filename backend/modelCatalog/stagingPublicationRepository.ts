@@ -77,8 +77,8 @@ export function validatePublicationApply(value:unknown):ApplyCommand {
 }
 
 export async function assertStagingPublicationSchema(tx:sql.Transaction) {
-    const [state]=(await tx.request().query(`SELECT OBJECT_ID(N'dbo.PortalStagingPublicationHead',N'U') AS head,
-        OBJECT_ID(N'dbo.PortalStagingPublicationVersions',N'U') AS versions;`)).recordset;
+    const [state]=(await tx.request().query(`SELECT OBJECT_ID(N'dbo.MapPreviewState',N'U') AS head,
+        OBJECT_ID(N'dbo.MapPreviewVersions',N'U') AS versions;`)).recordset;
     if(!state?.head||!state.versions)
         throw new ReleaseError(503,'PUBLICATION_SCHEMA_REQUIRED','Apply the WP11-13 staging publication migration.');
 }
@@ -128,14 +128,14 @@ function decode(row:VersionRow):PublicationManifest {
 
 async function head(tx:sql.Transaction) {
     const [row]=(await tx.request().query<{Revision:number}>(`
-        SELECT Revision FROM dbo.PortalStagingPublicationHead WHERE SiteId=N'default';`)).recordset;
+        SELECT Revision FROM dbo.MapPreviewState WHERE SiteId=N'default';`)).recordset;
     if(!row||!revision(row.Revision)) return fail('PUBLICATION_INTEGRITY','Publication head is missing or invalid.');
     return row.Revision;
 }
 
 async function version(tx:sql.Transaction,types:Types,number:number) {
     const [row]=(await tx.request().input('revision',types.Int,number).query<VersionRow>(`
-        SELECT * FROM dbo.PortalStagingPublicationVersions WHERE SiteId=N'default' AND Revision=@revision;`)).recordset;
+        SELECT * FROM dbo.MapPreviewVersions WHERE SiteId=N'default' AND Revision=@revision;`)).recordset;
     if(!row) throw new ReleaseError(404,'PUBLICATION_NOT_FOUND','Publication revision was not found.');
     if(row.Revision!==number)
         return fail('PUBLICATION_INTEGRITY','Stored publication revision does not match the requested revision.');
@@ -256,7 +256,7 @@ export async function readStagingPublications(tx:sql.Transaction,types:Types) {
     const saved=currentRevision===0?null:await version(tx,types,currentRevision);
     const manifest=saved?.manifest??initial();
     const {recordset}=await tx.request().query<VersionRow>(`
-        SELECT TOP (100) * FROM dbo.PortalStagingPublicationVersions WHERE SiteId=N'default'
+        SELECT TOP (100) * FROM dbo.MapPreviewVersions WHERE SiteId=N'default'
         ORDER BY Revision DESC;`);
     for(const row of recordset) decode(row);
     return {mode:'staging-publications',publicRuntimeAllowed:false,revision:currentRevision,
@@ -274,7 +274,7 @@ export async function readCompletePublicationReferenceHistory(tx:sql.Transaction
     if(currentRevision>limit)
         return fail('PUBLICATION_RETENTION_LIMIT','Publication history exceeds the safe retention preview limit.');
     const {recordset}=await tx.request().query<VersionRow>(`
-        SELECT TOP (5001) * FROM dbo.PortalStagingPublicationVersions WHERE SiteId=N'default'
+        SELECT TOP (5001) * FROM dbo.MapPreviewVersions WHERE SiteId=N'default'
         ORDER BY Revision ASC;`);
     if(recordset.length!==currentRevision)
         return fail('PUBLICATION_INTEGRITY','Publication history is incomplete.');
@@ -296,7 +296,7 @@ export async function readStagingPublicationVersion(tx:sql.Transaction,types:Typ
 export async function applyStagingPublication(tx:sql.Transaction,types:Types,input:ApplyCommand,actor:string) {
     const requestSha256=hashJson({input,actor});
     const [existing]=(await tx.request().input('id',types.UniqueIdentifier,input.idempotencyKey)
-        .query<VersionRow>(`SELECT * FROM dbo.PortalStagingPublicationVersions WHERE RequestId=@id;`)).recordset;
+        .query<VersionRow>(`SELECT * FROM dbo.MapPreviewVersions WHERE RequestId=@id;`)).recordset;
     if(existing) {
         if(existing.RequestSha256!==requestSha256)
             return fail('PUBLICATION_REQUEST_CONFLICT','Request ID belongs to a different publication.');
@@ -317,12 +317,12 @@ export async function applyStagingPublication(tx:sql.Transaction,types:Types,inp
         .input('id',types.UniqueIdentifier,idempotencyKey)
         .input('requestSha',types.Char(64),requestSha256)
         .input('actor',types.NVarChar(200),actor).query(`
-        INSERT dbo.PortalStagingPublicationVersions
+        INSERT dbo.MapPreviewVersions
             (SiteId,Revision,ExpectedRevision,RestoreRevision,ManifestJson,ManifestSha256,
              RequestId,RequestSha256,Actor)
         VALUES (N'default',@revision,@expected,@restore,@manifest,@sha,@id,@requestSha,@actor);`);
     const updated=await tx.request().input('expected',types.Int,command.expectedRevision)
-        .input('revision',types.Int,next).query(`UPDATE dbo.PortalStagingPublicationHead
+        .input('revision',types.Int,next).query(`UPDATE dbo.MapPreviewState
             SET Revision=@revision WHERE SiteId=N'default' AND Revision=@expected;`);
     if(updated.rowsAffected[0]!==1) return fail('PUBLICATION_CONFLICT','Publication revision changed.');
     return {revision:next,manifest:reviewed.manifest,manifestSha256:reviewed.manifestSha256,

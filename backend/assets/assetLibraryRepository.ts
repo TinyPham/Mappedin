@@ -21,9 +21,9 @@ const revisionColumns=`r.AssetId AS assetId,h.Kind AS kind,r.Revision AS revisio
     r.OriginalFilename AS originalFilename,r.LicenseNote AS licenseNote,r.AltText AS altText,r.SourceSha256 AS sourceSha256,
     r.Sha256 AS sha256,r.MimeType AS mimeType,r.SizeBytes AS sizeBytes,r.Width AS width,r.Height AS height,
     r.CreatedAt AS createdAt,r.UploadedBy AS uploadedBy,v.Decision AS decision,v.Note AS note,v.Actor AS actor,v.ReviewedAt AS reviewedAt`;
-const revisionJoin=`FROM dbo.PortalAssetLibraryHeads h
-    JOIN dbo.PortalAssetLibraryRevisions r ON r.AssetId=h.AssetId
-    LEFT JOIN dbo.PortalAssetLibraryReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision`;
+const revisionJoin=`FROM dbo.ImageAssets h
+    JOIN dbo.ImageVersions r ON r.AssetId=h.AssetId
+    LEFT JOIN dbo.ImageReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision`;
 
 function revisionView({decision,note,actor,reviewedAt,createdAt,...row}:AssetRow) {
     return {...row,createdAt:createdAt.toISOString(),status:decision==='approve'?'ready':decision==='reject'?'rejected':'quarantined',
@@ -31,9 +31,9 @@ function revisionView({decision,note,actor,reviewedAt,createdAt,...row}:AssetRow
 }
 
 export async function assertAssetLibrarySchema(tx:sql.Transaction) {
-    const [schema]=(await tx.request().query(`SELECT OBJECT_ID(N'dbo.PortalAssetLibraryHeads',N'U') AS heads,
-        OBJECT_ID(N'dbo.PortalAssetLibraryRevisions',N'U') AS revisions,
-        OBJECT_ID(N'dbo.PortalAssetLibraryReviews',N'U') AS reviews;`)).recordset;
+    const [schema]=(await tx.request().query(`SELECT OBJECT_ID(N'dbo.ImageAssets',N'U') AS heads,
+        OBJECT_ID(N'dbo.ImageVersions',N'U') AS revisions,
+        OBJECT_ID(N'dbo.ImageReviews',N'U') AS reviews;`)).recordset;
     if(!schema?.heads||!schema.revisions||!schema.reviews){
         throw new PlaceReadError(503,'WP11_SCHEMA_REQUIRED','Chưa áp dụng migration WP11 trên staging.');
     }
@@ -51,7 +51,7 @@ async function readRevision(tx:sql.Transaction,types:SqlTypes,assetId:string,rev
 }
 
 export async function listAssetLibrary(tx:sql.Transaction,types:SqlTypes,{limit,offset}:{limit:number;offset:number}) {
-    const [count]=(await tx.request().query<{total:number}>(`SELECT COUNT(*) AS total FROM dbo.PortalAssetLibraryHeads;`)).recordset;
+    const [count]=(await tx.request().query<{total:number}>(`SELECT COUNT(*) AS total FROM dbo.ImageAssets;`)).recordset;
     const {recordset}=await tx.request().input('limit',types.Int,limit).input('offset',types.Int,offset).query<AssetRow>(`
         SELECT ${revisionColumns} ${revisionJoin} WHERE r.Revision=h.LatestRevision
         ORDER BY h.AssetId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;`);
@@ -104,19 +104,19 @@ export function assertAssetLibraryCapacity(stored:number|string|undefined,incomi
 async function findAssetWriteReplay(tx:sql.Transaction,types:SqlTypes,idempotencyKey:string,requestSha256:string) {
     const [saved]=(await tx.request().input('requestId',types.UniqueIdentifier,idempotencyKey).query<RequestRow>(`
         SELECT AssetId AS assetId,Revision AS revision,UploadRequestSha256 AS requestSha256
-        FROM dbo.PortalAssetLibraryRevisions WHERE UploadRequestId=@requestId;`)).recordset;
+        FROM dbo.ImageVersions WHERE UploadRequestId=@requestId;`)).recordset;
     return requestReplay(saved,requestSha256);
 }
 
 async function checkAssetWriteCapacity(tx:sql.Transaction,image:AssetImage) {
     const [usage]=(await tx.request().query<{total:number|string}>(`SELECT COALESCE(SUM(CONVERT(bigint,SizeBytes)),0) AS total
-        FROM dbo.PortalAssetLibraryRevisions;`)).recordset;
+        FROM dbo.ImageVersions;`)).recordset;
     assertAssetLibraryCapacity(usage?.total,image.sizeBytes);
 }
 
 async function createAssetHead(tx:sql.Transaction,types:SqlTypes,assetId:string,kind:Upload['kind']) {
     await tx.request().input('assetId',types.UniqueIdentifier,assetId).input('kind',types.VarChar(16),kind).query(`
-        INSERT dbo.PortalAssetLibraryHeads(AssetId,Kind,LatestRevision) VALUES (@assetId,@kind,1);`);
+        INSERT dbo.ImageAssets(AssetId,Kind,LatestRevision) VALUES (@assetId,@kind,1);`);
 }
 
 async function insertAssetRevision(tx:sql.Transaction,types:SqlTypes,assetId:string,revision:number,
@@ -130,7 +130,7 @@ async function insertAssetRevision(tx:sql.Transaction,types:SqlTypes,assetId:str
         .input('sourceHash',types.Char(64),image.sourceSha256).input('hash',types.Char(64),image.sha256)
         .input('mime',types.VarChar(20),image.mimeType).input('size',types.Int,image.sizeBytes)
         .input('width',types.Int,image.width).input('height',types.Int,image.height).input('bytes',types.VarBinary(types.MAX),bytes)
-        .query(`INSERT dbo.PortalAssetLibraryRevisions(AssetId,Revision,Label,OriginalFilename,LicenseNote,AltText,SourceSha256,
+        .query(`INSERT dbo.ImageVersions(AssetId,Revision,Label,OriginalFilename,LicenseNote,AltText,SourceSha256,
             Sha256,MimeType,SizeBytes,Width,Height,Bytes,UploadRequestId,UploadRequestSha256,UploadedBy)
             VALUES (@assetId,@revision,@label,@filename,@license,@alt,@sourceHash,@hash,@mime,@size,@width,@height,@bytes,@requestId,@requestHash,@actor);`);
 }
@@ -147,14 +147,14 @@ export async function saveAssetUpload(tx:sql.Transaction,types:SqlTypes,input:Up
     const revision=expectedRevision+1;
     if(metadata.assetId){
         const [head]=(await tx.request().input('assetId',types.UniqueIdentifier,assetId).query<{kind:string;revision:number}>(`
-            SELECT Kind AS kind,LatestRevision AS revision FROM dbo.PortalAssetLibraryHeads WHERE AssetId=@assetId;`)).recordset;
+            SELECT Kind AS kind,LatestRevision AS revision FROM dbo.ImageAssets WHERE AssetId=@assetId;`)).recordset;
         if(!head) throw notFound();
         if(head.revision!==expectedRevision||head.kind!==kind){
             return conflict('WP11_REVISION_CONFLICT','Tải lại tài nguyên và kiểm tra loại cùng phiên bản hiện tại.');
         }
         if(revision>maxRevisions) return conflict('WP11_REVISION_LIMIT','Đã đạt giới hạn phiên bản của tài nguyên.');
         const updated=await atRevision(tx,types,assetId,revision).input('previous',types.Int,expectedRevision).query(`
-            UPDATE dbo.PortalAssetLibraryHeads SET LatestRevision=@revision WHERE AssetId=@assetId AND LatestRevision=@previous;`);
+            UPDATE dbo.ImageAssets SET LatestRevision=@revision WHERE AssetId=@assetId AND LatestRevision=@previous;`);
         if(updated.rowsAffected[0]!==1) return conflict('WP11_REVISION_CONFLICT','Phiên bản hiện tại đã thay đổi.');
     }else{
         await createAssetHead(tx,types,assetId,kind);
@@ -166,7 +166,7 @@ export async function saveAssetUpload(tx:sql.Transaction,types:SqlTypes,input:Up
 
 async function assertDerivativeSchema(tx:sql.Transaction) {
     const [schema]=(await tx.request().query(
-        "SELECT OBJECT_ID(N'dbo.PortalAssetLibraryDerivatives',N'U') AS derivatives;"
+        "SELECT OBJECT_ID(N'dbo.ImageDerivatives',N'U') AS derivatives;"
     )).recordset;
     if(!schema?.derivatives) {
         throw new PlaceReadError(503,'WP11_SCHEMA_REQUIRED','Chưa áp dụng migration ảnh dẫn xuất WP11 trên staging.');
@@ -184,7 +184,7 @@ export async function getAssetLineage(tx:sql.Transaction,types:SqlTypes,assetId:
         SELECT AssetId AS assetId,Revision AS revision,ParentAssetId AS parentAssetId,ParentRevision AS parentRevision,
             ParentSha256 AS parentSha256,MaxWidth AS maxWidth,MaxHeight AS maxHeight,
             CropLeft AS cropLeft,CropTop AS cropTop,CropWidth AS cropWidth,CropHeight AS cropHeight
-        FROM dbo.PortalAssetLibraryDerivatives WHERE AssetId=@assetId AND Revision=@revision;`)).recordset;
+        FROM dbo.ImageDerivatives WHERE AssetId=@assetId AND Revision=@revision;`)).recordset;
     if(!row) throw notFound();
     const {cropLeft,cropTop,cropWidth,cropHeight,maxWidth,maxHeight,...identity}=row;
     const transform:AssetThumbnailTransform={maxWidth,maxHeight,crop:cropLeft===null?null:{
@@ -219,7 +219,7 @@ export async function saveAssetDerivation(tx:sql.Transaction,types:SqlTypes,pare
         .input('parentSha256',types.Char(64),parent.sha256).input('maxWidth',types.Int,maxWidth).input('maxHeight',types.Int,maxHeight)
         .input('cropLeft',types.Int,crop?.left??null).input('cropTop',types.Int,crop?.top??null)
         .input('cropWidth',types.Int,crop?.width??null).input('cropHeight',types.Int,crop?.height??null)
-        .query(`INSERT dbo.PortalAssetLibraryDerivatives(AssetId,Revision,ParentAssetId,ParentRevision,ParentSha256,
+        .query(`INSERT dbo.ImageDerivatives(AssetId,Revision,ParentAssetId,ParentRevision,ParentSha256,
             MaxWidth,MaxHeight,CropLeft,CropTop,CropWidth,CropHeight)
             VALUES (@assetId,@revision,@parentAssetId,@parentRevision,@parentSha256,
                 @maxWidth,@maxHeight,@cropLeft,@cropTop,@cropWidth,@cropHeight);`);
@@ -231,7 +231,7 @@ export async function reviewAssetRevision(tx:sql.Transaction,types:SqlTypes,asse
     const requestSha256=hashJson({assetId,revision,decision,note,expectedSha256,actor});
     const [saved]=(await tx.request().input('requestId',types.UniqueIdentifier,idempotencyKey).query<RequestRow>(`
         SELECT AssetId AS assetId,Revision AS revision,RequestSha256 AS requestSha256
-        FROM dbo.PortalAssetLibraryReviews WHERE RequestId=@requestId;`)).recordset;
+        FROM dbo.ImageReviews WHERE RequestId=@requestId;`)).recordset;
     const replay=requestReplay(saved,requestSha256);
     if(replay) return readRevision(tx,types,replay.assetId,replay.revision);
     const current=await readRevision(tx,types,assetId,revision);
@@ -241,7 +241,7 @@ export async function reviewAssetRevision(tx:sql.Transaction,types:SqlTypes,asse
     if(decision==='approve') await getAssetPreview(tx,types,assetId,revision);
     await atRevision(tx,types,assetId,revision).input('decision',types.VarChar(8),decision).input('note',types.NVarChar(500),note)
         .input('actor',types.NVarChar(200),actor).input('requestId',types.UniqueIdentifier,idempotencyKey)
-        .input('hash',types.Char(64),requestSha256).query(`INSERT dbo.PortalAssetLibraryReviews
+        .input('hash',types.Char(64),requestSha256).query(`INSERT dbo.ImageReviews
             (AssetId,Revision,Decision,Note,Actor,RequestId,RequestSha256) VALUES (@assetId,@revision,@decision,@note,@actor,@requestId,@hash);`);
     return readRevision(tx,types,assetId,revision);
 }

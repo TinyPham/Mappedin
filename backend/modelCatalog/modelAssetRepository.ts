@@ -16,14 +16,14 @@ const columns=`r.AssetId AS assetId,r.Revision AS revision,r.Label AS label,r.Or
     r.LicenseNote AS licenseNote,r.Sha256 AS sha256,r.Format AS format,r.SizeBytes AS sizeBytes,
     r.ReportJson AS reportJson,r.UploadedBy AS uploadedBy,r.CreatedAt AS createdAt,
     v.Decision AS decision,v.Note AS note,v.Actor AS actor,v.ReviewedAt AS reviewedAt`;
-const join=`FROM dbo.PortalModelAssetRevisions r LEFT JOIN dbo.PortalModelAssetReviews v
+const join=`FROM dbo.ModelAssetVersions r LEFT JOIN dbo.ModelReviews v
     ON v.AssetId=r.AssetId AND v.Revision=r.Revision`;
 const conflict=(code:string,message:string):never=>{throw new ReleaseError(409,code,message);};
 
 export async function assertModelAssetSchema(tx:sql.Transaction) {
-    const [schema]=(await tx.request().query(`SELECT OBJECT_ID(N'dbo.PortalModelAssetHeads',N'U') AS heads,
-        OBJECT_ID(N'dbo.PortalModelAssetRevisions',N'U') AS revisions,
-        OBJECT_ID(N'dbo.PortalModelAssetReviews',N'U') AS reviews;`)).recordset;
+    const [schema]=(await tx.request().query(`SELECT OBJECT_ID(N'dbo.ModelAssets',N'U') AS heads,
+        OBJECT_ID(N'dbo.ModelAssetVersions',N'U') AS revisions,
+        OBJECT_ID(N'dbo.ModelReviews',N'U') AS reviews;`)).recordset;
     if(!schema?.heads||!schema.revisions||!schema.reviews) {
         throw new ReleaseError(503,'WP11_MODEL_SCHEMA_REQUIRED','Apply the staging model assets migration.');
     }
@@ -50,7 +50,7 @@ async function get(tx:sql.Transaction,types:Types,id:string,revision:number) {
 
 export async function listModelAssets(tx:sql.Transaction,types:Types) {
     const {recordset}=await tx.request().query<Row>(`SELECT TOP (100) ${columns} ${join}
-        JOIN dbo.PortalModelAssetHeads h ON h.AssetId=r.AssetId AND h.LatestRevision=r.Revision
+        JOIN dbo.ModelAssets h ON h.AssetId=r.AssetId AND h.LatestRevision=r.Revision
         ORDER BY r.CreatedAt DESC,r.AssetId;`);
     return {mode:'staging-model-assets',assets:recordset.map(view),publicRuntimeAllowed:false};
 }
@@ -80,13 +80,13 @@ export async function uploadModelAsset(tx:sql.Transaction,types:Types,input:Inpu
     const [replay]=(await tx.request().input('requestId',types.UniqueIdentifier,input.idempotencyKey).query<{
         assetId:string;revision:number;requestHash:string}>(`
         SELECT AssetId AS assetId,Revision AS revision,UploadRequestSha256 AS requestHash
-        FROM dbo.PortalModelAssetRevisions WHERE UploadRequestId=@requestId;`)).recordset;
+        FROM dbo.ModelAssetVersions WHERE UploadRequestId=@requestId;`)).recordset;
     if(replay) {
         if(replay.requestHash!==requestHash) return conflict('WP11_MODEL_REQUEST_CONFLICT','Request ID was reused with other content.');
         return get(tx,types,replay.assetId,replay.revision);
     }
     const [usage]=(await tx.request().query<{total:number}>(`SELECT COALESCE(SUM(CONVERT(bigint,SizeBytes)),0) AS total
-        FROM dbo.PortalModelAssetRevisions;`)).recordset;
+        FROM dbo.ModelAssetVersions;`)).recordset;
     if(!Number.isSafeInteger(Number(usage?.total))||Number(usage.total)+model.bytes.length>256*1024*1024) {
         return conflict('WP11_MODEL_QUOTA','Model asset staging capacity is 256 MiB.');
     }
@@ -96,12 +96,12 @@ export async function uploadModelAsset(tx:sql.Transaction,types:Types,input:Inpu
     if(input.assetId) {
         const updated=await tx.request().input('id',types.UniqueIdentifier,assetId)
             .input('expected',types.Int,input.expectedRevision).input('revision',types.Int,revision)
-            .query(`UPDATE dbo.PortalModelAssetHeads SET LatestRevision=@revision
+            .query(`UPDATE dbo.ModelAssets SET LatestRevision=@revision
                 WHERE AssetId=@id AND LatestRevision=@expected;`);
         if(updated.rowsAffected[0]!==1) return conflict('WP11_MODEL_REVISION_CONFLICT','Model asset revision changed.');
     } else {
         await tx.request().input('id',types.UniqueIdentifier,assetId)
-            .query(`INSERT dbo.PortalModelAssetHeads(AssetId,LatestRevision) VALUES (@id,1);`);
+            .query(`INSERT dbo.ModelAssets(AssetId,LatestRevision) VALUES (@id,1);`);
     }
     const bytes=await assetBytesForInsert(tx,model.sha256,model.bytes);
     await tx.request().input('id',types.UniqueIdentifier,assetId).input('revision',types.Int,revision)
@@ -111,7 +111,7 @@ export async function uploadModelAsset(tx:sql.Transaction,types:Types,input:Inpu
         .input('report',types.NVarChar(types.MAX),JSON.stringify(model.report))
         .input('bytes',types.VarBinary(types.MAX),bytes)
         .input('requestId',types.UniqueIdentifier,input.idempotencyKey).input('requestHash',types.Char(64),requestHash)
-        .input('actor',types.NVarChar(200),actor).query(`INSERT dbo.PortalModelAssetRevisions
+        .input('actor',types.NVarChar(200),actor).query(`INSERT dbo.ModelAssetVersions
             (AssetId,Revision,Label,OriginalFilename,LicenseNote,Sha256,Format,SizeBytes,ReportJson,Bytes,
             UploadRequestId,UploadRequestSha256,UploadedBy)
             VALUES (@id,@revision,@label,@filename,@license,@sha,@format,@size,@report,@bytes,
@@ -125,7 +125,7 @@ export async function reviewModelAsset(tx:sql.Transaction,types:Types,id:string,
     const [replay]=(await tx.request().input('requestId',types.UniqueIdentifier,input.idempotencyKey).query<{
         assetId:string;revision:number;requestHash:string}>(`
         SELECT AssetId AS assetId,Revision AS revision,RequestSha256 AS requestHash
-        FROM dbo.PortalModelAssetReviews WHERE RequestId=@requestId;`)).recordset;
+        FROM dbo.ModelReviews WHERE RequestId=@requestId;`)).recordset;
     if(replay) {
         if(replay.requestHash!==requestHash) return conflict('WP11_MODEL_REQUEST_CONFLICT','Review ID was reused with other content.');
         return get(tx,types,replay.assetId,replay.revision);
@@ -140,7 +140,7 @@ export async function reviewModelAsset(tx:sql.Transaction,types:Types,id:string,
     await tx.request().input('id',types.UniqueIdentifier,id).input('revision',types.Int,revision)
         .input('decision',types.VarChar(8),input.decision).input('note',types.NVarChar(500),input.note)
         .input('actor',types.NVarChar(200),actor).input('requestId',types.UniqueIdentifier,input.idempotencyKey)
-        .input('requestHash',types.Char(64),requestHash).query(`INSERT dbo.PortalModelAssetReviews
+        .input('requestHash',types.Char(64),requestHash).query(`INSERT dbo.ModelReviews
         (AssetId,Revision,Decision,Note,Actor,RequestId,RequestSha256)
         VALUES (@id,@revision,@decision,@note,@actor,@requestId,@requestHash);`);
     return get(tx,types,id,revision);

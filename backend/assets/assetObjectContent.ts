@@ -29,8 +29,8 @@ export async function readAssetObjectBytes(tx: sql.Transaction, {bytes, sha256, 
 export async function assertAssetObjectSchema(context: sql.ConnectionPool | sql.Transaction) {
     const [state] = (await context.request().query<{ready:number}>(`
         SELECT CASE WHEN
-            COLUMNPROPERTY(OBJECT_ID(N'dbo.PortalAssetLibraryRevisions',N'U'),N'Bytes',N'AllowsNull')=1 AND
-            COLUMNPROPERTY(OBJECT_ID(N'dbo.PortalModelAssetRevisions',N'U'),N'Bytes',N'AllowsNull')=1
+            COLUMNPROPERTY(OBJECT_ID(N'dbo.ImageVersions',N'U'),N'Bytes',N'AllowsNull')=1 AND
+            COLUMNPROPERTY(OBJECT_ID(N'dbo.ModelAssetVersions',N'U'),N'Bytes',N'AllowsNull')=1
             THEN 1 ELSE 0 END AS ready;
     `)).recordset;
     if (state?.ready !== 1) {

@@ -15,7 +15,7 @@ export function startWp19Scheduler(dependencies: {
         if (!db || !dependencies.enabled() || stopping) return;
         const due = await stagingTransaction(db, dependencies.sql, true, async tx =>
             (await tx.request().query<{ApprovalId:string}>(`
-                SELECT TOP (5) ApprovalId FROM dbo.PortalWp19ReleaseApprovals
+                SELECT TOP (5) ApprovalId FROM dbo.MapReleaseApprovals
                 WHERE SiteId=N'default' AND ChannelId=N'internal-test'
                     AND Status=N'scheduled' AND RunAt<=SYSUTCDATETIME()
                 ORDER BY RunAt, ApprovalId`)).recordset);

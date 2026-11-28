@@ -41,7 +41,7 @@ test('admin write requests include credentials for JWT cookies', () => {
     '/areas/sync',
     '/categories/subcategory/${subCatId}/assign',
     '/api/upload-image',
-    '/api/update-area-info',
+    '/admin/locations/${encodeURIComponent(id)}`',
     '/area-colors'
   ];
 

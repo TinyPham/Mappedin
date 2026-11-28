@@ -58,6 +58,10 @@ async function run() {
         tokenVersion: 7
     }), false);
 
+    assert.equal(isAdminJwtCurrentForAccount(payload, {
+        id: 42, username: 'admin', role: 'operator', isActive: true, tokenVersion: 7
+    }), true);
+
     assert.equal(validateNewAdminPassword('short', 'admin')?.length > 0, true);
     assert.equal(validateNewAdminPassword('admin-admin-admin', 'admin')?.length > 0, true);
     assert.equal(validateNewAdminPassword('LongThanh-Portal-2026!', 'admin'), null);

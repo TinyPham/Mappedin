@@ -33,8 +33,8 @@ export async function withPlaceContentTransaction<T>(pool:sql.ConnectionPool,typ
             SELECT @status AS lockStatus;`)).recordset[0];
         if(!lock || lock.lockStatus<0) throw new PlaceContentError(409,'CONTENT_BUSY','A staging content operation is in progress. Retry.');
         const schema=(await tx.request().query(`SELECT CASE WHEN
-            OBJECT_ID(N'dbo.PortalPlaceContentOverrides',N'U') IS NOT NULL AND
-            OBJECT_ID(N'dbo.PortalPlaceContentAudit',N'U') IS NOT NULL THEN 1 ELSE 0 END AS ready;`)).recordset[0];
+            OBJECT_ID(N'dbo.PlaceContentOverrides',N'U') IS NOT NULL AND
+            OBJECT_ID(N'dbo.PlaceContentAudit',N'U') IS NOT NULL THEN 1 ELSE 0 END AS ready;`)).recordset[0];
         if(!schema?.ready) throw new PlaceContentError(503,'CONTENT_SCHEMA_NOT_READY','WP06 content migration is required.');
         const result=await work(tx);
         await tx.commit();return result;
@@ -52,10 +52,10 @@ export async function loadPlaceContentState(tx:sql.Transaction,types:typeof impo
             i.InformationVI,i.InformationEN,i.InformationZH,i.InformationJA,i.InformationKO,
             i.LocationDetail_VN,i.LocationDetail_EN,i.LocationDetail_ZH,i.LocationDetail_JA,i.LocationDetail_KO,
             i.Phone,i.OpeningHours
-        FROM dbo.PortalPlaceRegistry p
-        JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
+        FROM dbo.PlaceRegistry p
+        JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
             AND g.VersionNo=1 AND g.ReleaseState=N'published'
-        JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId
+        JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId
             AND s.SourceKey=@sourceKey AND s.IsPublished=1
         LEFT JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
         LEFT JOIN dbo.AreaInformation i ON i.AreaListID=a.AreaListID
@@ -68,7 +68,7 @@ export async function loadPlaceContentState(tx:sql.Transaction,types:typeof impo
     const source=projectPlaceContent(row),baseHash=hashPlaceContent(source);
     const heads=(await tx.request().input('placeId',types.UniqueIdentifier,placeId)
         .input('sourceId',types.UniqueIdentifier,row.SourceArtifactId).query(`
-        SELECT Revision,BaseContentHash,OverridesJson,ExtendedJson FROM dbo.PortalPlaceContentOverrides WITH (UPDLOCK,HOLDLOCK)
+        SELECT Revision,BaseContentHash,OverridesJson,ExtendedJson FROM dbo.PlaceContentOverrides WITH (UPDLOCK,HOLDLOCK)
         WHERE SourceArtifactId=@sourceId AND PlaceId=@placeId;`)).recordset;
     const head=heads[0];
     let overrides:Partial<PlaceContent>={};
@@ -142,18 +142,18 @@ export async function writePlaceContentState(tx:sql.Transaction,types:typeof imp
         .input('extended',types.NVarChar(types.MAX),JSON.stringify(extended))
         .input('actor',types.NVarChar(200),mutation.actor).query(`
         DECLARE @v3Owned bit=0;
-        IF OBJECT_ID(N'dbo.PortalV3Drafts',N'U') IS NOT NULL
-            EXEC sys.sp_executesql N'SELECT @owned=CASE WHEN EXISTS(SELECT 1 FROM dbo.PortalV3Drafts
-                WHERE SiteId=N''default'' AND Kind=''place'' AND EntityId=@id) THEN 1 ELSE 0 END',
+        IF OBJECT_ID(N'dbo.ContentDrafts',N'U') IS NOT NULL
+            EXEC sys.sp_executesql N'SELECT @owned=CASE WHEN EXISTS(SELECT 1 FROM dbo.ContentDrafts
+                WHERE SiteId=N''default'' AND EntityType=''place'' AND EntityId=@id) THEN 1 ELSE 0 END',
                 N'@id uniqueidentifier,@owned bit OUTPUT',@placeId,@v3Owned OUTPUT;
         IF @v3Owned=1 BEGIN SELECT -1 AS affected; RETURN; END;
         IF @expectedRevision=0
-            INSERT dbo.PortalPlaceContentOverrides(SourceArtifactId,PlaceId,Revision,BaseContentHash,OverridesJson,ExtendedJson,UpdatedBy)
+            INSERT dbo.PlaceContentOverrides(SourceArtifactId,PlaceId,Revision,BaseContentHash,OverridesJson,ExtendedJson,UpdatedBy)
             SELECT @sourceId,@placeId,@revision,@hash,@overrides,@extended,@actor
-            WHERE NOT EXISTS (SELECT 1 FROM dbo.PortalPlaceContentOverrides WITH (UPDLOCK,HOLDLOCK)
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.PlaceContentOverrides WITH (UPDLOCK,HOLDLOCK)
                 WHERE SourceArtifactId=@sourceId AND PlaceId=@placeId);
         ELSE
-            UPDATE dbo.PortalPlaceContentOverrides SET Revision=@revision,BaseContentHash=@hash,OverridesJson=@overrides,
+            UPDATE dbo.PlaceContentOverrides SET Revision=@revision,BaseContentHash=@hash,OverridesJson=@overrides,
                 ExtendedJson=@extended,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
             WHERE SourceArtifactId=@sourceId AND PlaceId=@placeId AND Revision=@expectedRevision AND BaseContentHash=@savedHash;
         SELECT @@ROWCOUNT AS affected;`);
@@ -169,7 +169,7 @@ export async function writePlaceContentState(tx:sql.Transaction,types:typeof imp
         .input('afterExtended',types.NVarChar(types.MAX),JSON.stringify(extended))
         .input('registryRevision',types.Int,profile.registryRevision)
         .input('previousHash',types.Char(64),state.savedBaseHash).query(`
-        INSERT dbo.PortalPlaceContentAudit(SourceArtifactId,PlaceId,Revision,BaseContentHash,ChangesJson,
+        INSERT dbo.PlaceContentAudit(SourceArtifactId,PlaceId,Revision,BaseContentHash,ChangesJson,
             BeforeOverridesJson,AfterOverridesJson,Actor,BeforeExtendedJson,AfterExtendedJson,RegistryRevision,PreviousBaseContentHash)
         VALUES(@sourceId,@placeId,@revision,@hash,@changes,@before,@after,@actor,@beforeExtended,@afterExtended,@registryRevision,@previousHash);`);
     return projectPlaceContentState(state,overrides,extended,revision);

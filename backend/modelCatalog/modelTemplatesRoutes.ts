@@ -1,6 +1,7 @@
 import type { Application, Request, RequestHandler } from 'express';
 import type sql from 'mssql';
 import type { AdminUserRecord } from '../auth/adminUserRepository';
+import { PortalWritePermissionError, portalWriteAuthorizer } from '../auth/portalPermissions';
 import { PlaceContentError } from '../places/placeContentModel';
 import { requirePlaceContentSameOrigin, verifiedPlaceContentActor } from '../places/placeContentRoutes';
 import { exactKeys, ReleaseError, uuid } from '../releases/manifest';
@@ -47,12 +48,14 @@ export function registerModelTemplatesRoutes(app: Application, deps: {
                 case 'preview': {
                     requireWriteActor(req);
                     const input = validateTemplatePreview(req.body);
+                    portalWriteAuthorizer(req, 'models')?.(input.expectedVersion === 0 ? 'create' : 'edit');
                     work = tx => previewModelTemplate(tx, types, input);
                     break;
                 }
                 case 'apply': {
                     const actor = requireWriteActor(req);
                     const input = validateTemplateApply(req.body);
+                    portalWriteAuthorizer(req, 'models')?.(input.expectedVersion === 0 ? 'create' : 'edit');
                     work = tx => applyModelTemplate(tx, types, input, actor);
                     break;
                 }
@@ -64,7 +67,7 @@ export function registerModelTemplatesRoutes(app: Application, deps: {
                 return work(tx);
             }, step === 'apply'));
         } catch (error) {
-            if (error instanceof ReleaseError || error instanceof PlaceContentError) {
+            if (error instanceof ReleaseError || error instanceof PlaceContentError || error instanceof PortalWritePermissionError) {
                 res.status(error.status).json({ code: error.code, error: error.message });
                 return;
             }
