@@ -5,6 +5,8 @@ import {PlaceContentError} from '../places/placeContentModel';
 import {PlaceReadError} from '../places/placeRepository';
 import {ReleaseError} from '../releases/manifest';
 import {getAdminAuthConfig} from '../auth';
+import type {AdminUserRecord} from '../auth/adminUserRepository';
+import {PortalWritePermissionError,portalWriteAuthorizer} from '../auth/portalPermissions';
 import {validatePartner,validateCampaign} from './commerce';
 import {evaluateOpeningSchedule,validateOpeningSchedule} from './openingHours';
 import {validateGallery} from './gallery';
@@ -16,7 +18,7 @@ import {validateProviderProfile} from './providerRegistry';
 import {BookingError,type BookingIntent,type BookingScope} from './booking';
 import {PortalError,channel,conflict,defaultSettings,flag,id,integer,invalid,locale,missing,object,pickText,resolvePlaceLink,
     snapshotDigest,text,validateProfile,validateSettings,type Channel,type Place,type Settings} from './model';
-import {createPortalV3Repository,validateProfileExtensions,type Kind,type Snapshot} from './repository';
+import {createPortalV3Repository,validateProfileExtensions,type EntityType,type Snapshot,type StoreActor} from './repository';
 
 type Repository=ReturnType<typeof createPortalV3Repository>;
 type RepositoryState=Awaited<ReturnType<Repository['published']>>;
@@ -25,9 +27,9 @@ const publicBase='/api/v1/sites/:siteId/channels/:channel';
 const revision=(value:unknown)=>integer(value,0,2147483646);
 const maxCycle=60000;
 const metricKinds=new Set(['search','place-open','campaign-impression','campaign-open','route-request','booking-referral']);
-const types=new Set(['place','partner','campaign','service']);
+const entityFeatures = {place:'places',partner:'partners',campaign:'campaigns',service:'services'} as const;
 const knownError=(error:unknown)=>error instanceof PortalError||error instanceof PlaceContentError||error instanceof PlaceReadError||
-    error instanceof ReleaseError||error instanceof GovernanceError;
+    error instanceof ReleaseError||error instanceof GovernanceError||error instanceof PortalWritePermissionError;
 const one=(value:unknown)=>typeof value==='string'?value:invalid('Tham số không hợp lệ.');
 const clean=(value:unknown,max:number)=>value===undefined||typeof value==='string'&&!value.trim()?'':text(value,max);
 const validDate=(value:unknown)=>{
@@ -161,11 +163,12 @@ function cursorCodec(secret:string) {
     };
 }
 
-export function registerPortalV3Routes(app:Application,{repository,requireAdmin,site,now=()=>new Date()}:{
-    repository:Repository;requireAdmin:RequestHandler;site:string;now?:()=>Date
+export function registerPortalV3Routes(app:Application,{repository,requireAdmin,site,now=()=>new Date(),storeWorkspace=false,publicReadOnly=false}:{
+    repository:Repository;requireAdmin:RequestHandler;site:string;now?:()=>Date;storeWorkspace?:boolean;publicReadOnly?:boolean
 }) {
     const cursors=cursorCodec(getAdminAuthConfig().jwtSecret);
     const handler=(work:(req:Request,res:Response)=>Promise<unknown>):RequestHandler=>async(req,res)=>{
+        if(publicReadOnly) res.set('Cache-Control','no-store');
         try {await work(req,res);}
         catch(error) {
             res.set('Cache-Control','no-store');
@@ -182,11 +185,47 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         requirePlaceContentSameOrigin(req);
         return actor;
     };
-    const contentKind=(value:unknown):Exclude<Kind,'settings'>=>typeof value==='string'&&types.has(value)
-        ?value as Exclude<Kind,'settings'>:invalid('Loại hồ sơ không hợp lệ.');
+    const contentKind=(value:unknown):Exclude<EntityType,'settings'>=>typeof value==='string'&&Object.prototype.hasOwnProperty.call(entityFeatures,value)
+        ?value as Exclude<EntityType,'settings'>:invalid('Loại hồ sơ không hợp lệ.');
     const validated=<T>(fn:()=>T):T=>{
         try {return fn();}catch(error) {if(knownError(error)) throw error;return invalid((error as Error)?.message??'Dữ liệu không hợp lệ.');}
     };
+    if(!publicReadOnly) {
+    if(storeWorkspace) {
+        const base=admin+'/store-workspace';
+        const storeActor=(req:Request):StoreActor=>{
+            const auth=req as Request & {adminAccount?:AdminUserRecord;adminAuthMode?:string};
+            const account=auth.adminAccount;
+            if(auth.adminAuthMode!=='database'||!account)
+                throw new PortalError(403,'DATABASE_ACCOUNT_REQUIRED','Cần tài khoản cơ sở dữ liệu.');
+            if(req.method==='POST') requirePlaceContentSameOrigin(req);
+            return {id:account.id,username:account.username,tokenVersion:account.tokenVersion};
+        };
+        app.get(base,requireAdmin,handler(async(req,res)=>res.json(await repository.storeWorkspace(storeActor(req)))));
+        app.get(base+'/places/:id',requireAdmin,handler(async(req,res)=>res.json(await repository.storePlace(storeActor(req),id(req.params.id)))));
+        app.post(base+'/places/:id',requireAdmin,handler(async(req,res)=>{
+            const actor=storeActor(req),body=object(req.body,['expectedRevision','sourceHash','value']);
+            const fields=object(body.value,['names','descriptions','phone','website','schedule']);
+            if(!Object.keys(fields).length) return invalid('Chọn ít nhất một trường thông tin để cập nhật.');
+            const value=validated(()=>validateProfileExtensions(validateProfile(fields)));
+            return res.json(await repository.storePlaceDraft(actor,id(req.params.id),revision(body.expectedRevision),value,
+                body.sourceHash===undefined?undefined:hash(body.sourceHash)));
+        }));
+        app.post(base+'/campaigns',requireAdmin,handler(async(req,res)=>{
+            const actor=storeActor(req),body=object(req.body,['id','expectedRevision','value','action']);
+            if(body.action!=='submit'&&body.action!=='publish') return invalid('Chọn gửi duyệt hoặc tự đăng.');
+            const key=body.id==null?null:id(body.id),expected=revision(body.expectedRevision);
+            if(!key&&expected!==0) return invalid('Ưu đãi mới phải có phiên bản 0.');
+            const value=validated(()=>validateCampaign(body.value));
+            if(value.asset||value.sponsored) return invalid('Ưu đãi cửa hàng dùng thông tin ưu đãi trực tiếp.');
+            return res.json(await repository.saveStoreCampaign(actor,key,expected,value,body.action));
+        }));
+        app.post(base+'/campaigns/:id/review',requireAdmin,handler(async(req,res)=>{
+            const actor=storeActor(req),body=object(req.body,['expectedRevision','action']);
+            if(body.action!=='approve'&&body.action!=='reject') return invalid('Chọn duyệt hoặc từ chối.');
+            return res.json(await repository.reviewStoreCampaign(actor,id(req.params.id),revision(body.expectedRevision),body.action));
+        }));
+    }
     app.get(admin+'/places',requireAdmin,handler(async(req,res)=>{
         checkQuery(req,['q','offset','limit','picker']);
         const q=clean(req.query.q,160);
@@ -223,7 +262,8 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         const actor=edit(req),action=req.params.action;
         if(action!=='preview'&&action!=='apply') return missing();
         const body=object(req.body,action==='apply'?['csv','digest']:['csv']);
-        res.json(await repository.importPlaces(body.csv,actor,action==='apply'?hash(body.digest):undefined));
+        res.json(await repository.importPlaces(body.csv,actor,action==='apply'?hash(body.digest):undefined,
+            portalWriteAuthorizer(req,'places')));
     }));
     app.get(admin+'/providers',requireAdmin,handler(async(req,res)=>{
         checkQuery(req,[]);
@@ -231,7 +271,9 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
     }));
     app.post(admin+'/providers',requireAdmin,handler(async(req,res)=>{
         const actor=edit(req),body=object(req.body,['expectedRevision','value']);
-        res.json(await repository.writeProvider(validateProviderProfile(body.value),revision(body.expectedRevision),actor));
+        const value=validateProviderProfile(body.value),expected=revision(body.expectedRevision);
+        portalWriteAuthorizer(req,'integrations')?.(expected===0?'create':'edit');
+        res.json(await repository.writeProvider(value,expected,actor));
     }));
     app.post(admin+'/availability/events',requireAdmin,handler(async(req,res)=>{
         const actor=edit(req),event=validated(()=>validateAvailabilityEvent(req.body));
@@ -264,7 +306,9 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
             kind==='partner'?validatePartner(body.value):kind==='campaign'?validateCampaign(body.value):validateService(body.value));
         if(!key&&expected!==0) invalid('Hồ sơ mới phải có phiên bản 0.');
         if(key&&kind!=='place'&&expected===0) invalid('Hồ sơ mới nhận mã từ máy chủ.');
-        res.json(await repository.write(kind,key,expected,value,actor,body.sourceHash===undefined?undefined:hash(body.sourceHash)));
+        const sourceHash=body.sourceHash===undefined?undefined:hash(body.sourceHash);
+        portalWriteAuthorizer(req,entityFeatures[kind])?.(key===null?'create':'edit');
+        res.json(await repository.write(kind,key,expected,value,actor,sourceHash));
     }));
     app.get(admin+'/history/:kind/:id',requireAdmin,handler(async(req,res)=>{
         res.json({items:await repository.history(contentKind(req.params.kind),id(req.params.id))});
@@ -293,6 +337,8 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         res.json(await repository.suppressCampaign(id(req.params.id),flag(body.suppressed),actor));
     }));
 
+    }
+
     const targetFor=(req:Request)=>{
         if(req.params.siteId!==site) return missing();
         return channel(req.params.channel);
@@ -314,6 +360,7 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
     };
     const bookingView=(intent:BookingIntent)=>({id:intent.id,serviceId:intent.serviceId,actionKey:intent.actionKey,status:intent.status,
         expiresAt:new Date(intent.expiresAt).toISOString(),handoffAt:intent.handoffAt===undefined?null:new Date(intent.handoffAt).toISOString()});
+    if(!publicReadOnly) {
     app.post(publicBase+'/bookings',handler(async(req,res)=>{
         requirePlaceContentSameOrigin(req);
         const scope=bookingScope(req),body=object(req.body,['serviceId','actionKey','idempotencyKey','releaseId']);
@@ -329,6 +376,7 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         object(req.body,[]);
         res.set('Cache-Control','no-store').json({intent:bookingView(await repository.bookingStatus(bookingScope(req),id(req.params.id),true,now()))});
     }));
+    }
     app.get('/api/v1/sites',handler(async(_req,res)=>res.json({items:[{id:site,channels:['web','kiosk','mobile']}]})));
     app.get(publicBase+'/bootstrap',handler(async(req,res)=>{
         checkQuery(req,[]);
@@ -343,7 +391,7 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         if(req.get('If-None-Match')===etag) return res.status(304).end();
         return res.json(body);
     }));
-    app.post(publicBase+'/metrics',handler(async(req,res)=>{
+    if(!publicReadOnly) app.post(publicBase+'/metrics',handler(async(req,res)=>{
         requirePlaceContentSameOrigin(req);
         const target=targetFor(req),body=object(req.body,['id','releaseId','kind','consent','entityId']);
         if(body.consent!==true||typeof body.kind!=='string'||!metricKinds.has(body.kind)) invalid('Sự kiện tương tác không hợp lệ.');

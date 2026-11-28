@@ -1,6 +1,7 @@
 import {json,type Application,type Request,type RequestHandler,type Response} from 'express';
 import type sql from 'mssql';
 import type {AdminUserRecord} from '../auth/adminUserRepository';
+import {PortalWritePermissionError,portalWriteAuthorizer} from '../auth/portalPermissions';
 import {PlaceContentError} from '../places/placeContentModel';
 import {requirePlaceContentSameOrigin,verifiedPlaceContentActor} from '../places/placeContentRoutes';
 import {PlaceReadError} from '../places/placeRepository';
@@ -16,7 +17,8 @@ import {assertAssetLibrarySchema,getAssetHistory,getAssetLineage,getAssetPreview
 type RequestWithAdmin=Request&{adminAccount?:AdminUserRecord;adminAuthMode?:string};
 
 function respondError(res:Response,error:unknown) {
-    if(error instanceof PlaceReadError||error instanceof PlaceContentError||error instanceof ReleaseError) {
+    if(error instanceof PlaceReadError||error instanceof PlaceContentError||error instanceof ReleaseError||
+        error instanceof PortalWritePermissionError) {
         return void res.status(error.status).json({code:error.code,error:error.message});
     }
     res.status(500).json({code:'WP11_FAILED',error:'Không thể xử lý yêu cầu tài nguyên trên staging.'});
@@ -109,6 +111,7 @@ export function registerAssetLibraryRoutes(app:Application,deps:{
     }));
     app.post(path+'/upload',noStore,deps.requireAdmin,writeGuard,uploadBody,handle(async(req,res)=>{
         const input=validateAssetUpload(req.body);
+        portalWriteAuthorizer(req,'assets')?.(input.assetId===null?'create':'edit');
         const image=await prepareAssetImage(input.image);
         res.json(await transaction(tx=>saveAssetUpload(tx,deps.sql,input,image,res.locals.assetActor),true));
     }));

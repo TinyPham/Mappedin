@@ -59,6 +59,8 @@ export function createModelTemplatesView({ request }) {
     item.templateId === el('publication-templates').value);
 
   function sync() {
+    form.dataset.scopeAction = current() ? 'edit' : 'create';
+    el('apply').dataset.scopeAction = proposal?.expectedVersion > 0 ? 'edit' : proposal ? 'create' : '';
     el('refresh').disabled = busy;
     el('new').disabled = busy || !writable || !registry;
     el('select').disabled = busy || !registry;

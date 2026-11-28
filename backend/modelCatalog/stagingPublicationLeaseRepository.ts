@@ -46,8 +46,8 @@ export function validateStagingPublicationLeaseRenewal(value:any):RenewCommand {
 
 export async function assertStagingPublicationLeaseSchema(tx:sql.Transaction) {
     const [schema]=(await tx.request().query<{leases:number|null;requests:number|null}>(`
-        SELECT OBJECT_ID(N'dbo.PortalStagingPublicationLeases',N'U') AS leases,
-            OBJECT_ID(N'dbo.PortalStagingPublicationLeaseRequests',N'U') AS requests;`)).recordset;
+        SELECT OBJECT_ID(N'dbo.MapPreviewLeases',N'U') AS leases,
+            OBJECT_ID(N'dbo.MapPreviewLeaseRequests',N'U') AS requests;`)).recordset;
     if(!schema?.leases||!schema.requests)
         throw new ReleaseError(503,'PUBLICATION_LEASE_SCHEMA_REQUIRED','Apply the WP11 staging publication lease migration.');
 }
@@ -83,7 +83,7 @@ function matchesBinding(left:Binding,right:Binding) {
 
 async function verifyPublication(tx:sql.Transaction,types:Types,binding:Binding,stored=false) {
     const [head]=(await tx.request().query<{currentRevision:number}>(`
-        SELECT Revision AS currentRevision FROM dbo.PortalStagingPublicationHead WHERE SiteId=N'default';`)).recordset;
+        SELECT Revision AS currentRevision FROM dbo.MapPreviewState WHERE SiteId=N'default';`)).recordset;
     if(!head||(head.currentRevision!==0&&!validInt(head.currentRevision,1000000)))
         return integrity();
     if(binding.publicationRevision>head.currentRevision) {
@@ -101,7 +101,7 @@ async function readOwnedLease(tx:sql.Transaction,types:Types,leaseId:string,owne
     const [row]=(await tx.request().input('leaseId',types.UniqueIdentifier,leaseId)
         .input('ownerAdminId',types.Int,ownerAdminId)
         .query<LeaseRow>(`SELECT ${leaseFields},OwnerAdminId AS ownerAdminId
-            FROM dbo.PortalStagingPublicationLeases
+            FROM dbo.MapPreviewLeases
             WHERE SiteId=N'default' AND LeaseId=@leaseId AND OwnerAdminId=@ownerAdminId;`)).recordset;
     if(!row||row.ownerAdminId!==ownerAdminId)
         throw new ReleaseError(404,'PUBLICATION_LEASE_NOT_FOUND','Staging publication lease was not found.');
@@ -123,7 +123,7 @@ async function saveStagingPublicationLease(tx:sql.Transaction,types:Types,comman
     const asOf=await readSqlUtc(tx);
     const [receipt]=(await tx.request().input('requestId',types.UniqueIdentifier,command.idempotencyKey)
         .query<Receipt>(`SELECT LeaseId AS leaseId,RequestSha256 AS requestSha256,AppliedLeaseRevision AS appliedLeaseRevision
-            FROM dbo.PortalStagingPublicationLeaseRequests WHERE RequestId=@requestId;`)).recordset;
+            FROM dbo.MapPreviewLeaseRequests WHERE RequestId=@requestId;`)).recordset;
     if(receipt) {
         if(receipt.requestSha256!==requestSha256)
             return conflict('PUBLICATION_LEASE_REQUEST_CONFLICT','Request ID belongs to a different lease command.');
@@ -160,7 +160,7 @@ async function saveStagingPublicationLease(tx:sql.Transaction,types:Types,comman
         .input('ttlSeconds',types.Int,command.ttlSeconds);
     const result=target
         ? await write.input('expectedLeaseRevision',types.Int,target.expectedLeaseRevision).query<LeaseRow>(`
-            UPDATE dbo.PortalStagingPublicationLeases
+            UPDATE dbo.MapPreviewLeases
             SET LeaseRevision=LeaseRevision+1,UpdatedAtUtc=@asOf,
                 ExpiresAtUtc=CASE WHEN ExpiresAtUtc>DATEADD(SECOND,@ttlSeconds,@asOf) THEN ExpiresAtUtc
                     ELSE DATEADD(SECOND,@ttlSeconds,@asOf) END
@@ -169,7 +169,7 @@ async function saveStagingPublicationLease(tx:sql.Transaction,types:Types,comman
                 AND PublicationRevision=@publicationRevision AND ManifestSha256=@manifestSha256
                 AND LeaseRevision=@expectedLeaseRevision AND ExpiresAtUtc>@asOf;`)
         : await write.query<LeaseRow>(`
-            INSERT dbo.PortalStagingPublicationLeases (SiteId,LeaseId,OwnerAdminId,PublicationRevision,
+            INSERT dbo.MapPreviewLeases (SiteId,LeaseId,OwnerAdminId,PublicationRevision,
                 ManifestSha256,LeaseRevision,CreatedAtUtc,UpdatedAtUtc,ExpiresAtUtc)
             OUTPUT ${outputFields}
             VALUES (N'default',@leaseId,@ownerAdminId,@publicationRevision,@manifestSha256,1,
@@ -185,7 +185,7 @@ async function saveStagingPublicationLease(tx:sql.Transaction,types:Types,comman
         .input('requestSha256',types.Char(64),requestSha256)
         .input('leaseId',types.UniqueIdentifier,leaseId)
         .input('leaseRevision',types.Int,lease.leaseRevision).query(`
-        INSERT dbo.PortalStagingPublicationLeaseRequests (RequestId,RequestSha256,LeaseId,AppliedLeaseRevision)
+        INSERT dbo.MapPreviewLeaseRequests (RequestId,RequestSha256,LeaseId,AppliedLeaseRevision)
         VALUES (@requestId,@requestSha256,@leaseId,@leaseRevision);`);
     if(recorded.rowsAffected[0]!==1) return integrity();
     return {...snapshot,appliedLeaseRevision:lease.leaseRevision,replayed:false};
@@ -207,7 +207,7 @@ export async function readActiveStagingPublicationLeases(tx:sql.Transaction,type
     const asOf=await readSqlUtc(tx);
     const {recordset}=await tx.request().input('asOf',types.DateTime2(3),asOf).query<LeaseReference>(`
         SELECT TOP (${maxActiveLeases+1}) ${leaseFields}
-        FROM dbo.PortalStagingPublicationLeases
+        FROM dbo.MapPreviewLeases
         WHERE SiteId=N'default' AND ExpiresAtUtc>@asOf
         ORDER BY ExpiresAtUtc,LeaseId;`);
     if(recordset.length>maxActiveLeases)

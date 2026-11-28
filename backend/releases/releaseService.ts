@@ -49,7 +49,7 @@ export function createReleaseService(pool:sql.ConnectionPool,types:typeof import
                     (SELECT COUNT(*) FROM OPENJSON(SnapshotJson,'$.places')) AS PlaceCount,
                     (SELECT COUNT(*) FROM OPENJSON(SnapshotJson,'$.floors.registry')) AS FloorCount,
                     (SELECT COUNT(*) FROM OPENJSON(SnapshotJson,'$.taxonomy.categories')) AS CategoryCount
-                    FROM dbo.PortalReleases WHERE SiteId=N'default' ORDER BY CreatedAt DESC,ReleaseId`)).recordset;
+                    FROM dbo.MapReleases WHERE SiteId=N'default' ORDER BY CreatedAt DESC,ReleaseId`)).recordset;
                 return {...scope,mode:MODE,assignment:head,releases:rows.map(row=>({releaseId:row.ReleaseId.toLowerCase(),
                     label:row.Label,createdAt:row.CreatedAt.toISOString(),restoredFromReleaseId:row.RestoredFromReleaseId?.toLowerCase()??null,
                     manifestSha256:row.ManifestSha256,counts:{places:row.PlaceCount,floors:row.FloorCount,categories:row.CategoryCount}}))};
@@ -109,10 +109,10 @@ export function createReleaseService(pool:sql.ConnectionPool,types:typeof import
                 const result=await tx.request().input('channel',types.NVarChar(50),input.channelId)
                     .input('id',types.UniqueIdentifier,row.releaseId).input('expected',types.Int,input.expectedRevision)
                     .input('previous',types.UniqueIdentifier,input.expectedActiveReleaseId).query(head.revision===0?
-                        `INSERT dbo.PortalReleaseAssignments(SiteId,ChannelId,ActiveReleaseId,Revision)
+                        `INSERT dbo.MapReleaseChannels(SiteId,ChannelId,ActiveReleaseId,Revision)
                             SELECT N'default',@channel,@id,1 WHERE NOT EXISTS(
-                                SELECT 1 FROM dbo.PortalReleaseAssignments WITH(UPDLOCK,HOLDLOCK) WHERE SiteId=N'default' AND ChannelId=@channel)`:
-                        `UPDATE dbo.PortalReleaseAssignments SET ActiveReleaseId=@id,Revision=Revision+1,UpdatedAt=SYSUTCDATETIME()
+                                SELECT 1 FROM dbo.MapReleaseChannels WITH(UPDLOCK,HOLDLOCK) WHERE SiteId=N'default' AND ChannelId=@channel)`:
+                        `UPDATE dbo.MapReleaseChannels SET ActiveReleaseId=@id,Revision=Revision+1,UpdatedAt=SYSUTCDATETIME()
                             WHERE SiteId=N'default' AND ChannelId=@channel AND Revision=@expected AND ActiveReleaseId=@previous`);
                 if(result.rowsAffected[0]!==1) throw new ReleaseError(409,'RELEASE_CONFLICT','Concurrent assignment change.');
                 const payload={eventId,siteId:'default',channelId:input.channelId,releaseId:row.releaseId,
@@ -121,7 +121,7 @@ export function createReleaseService(pool:sql.ConnectionPool,types:typeof import
                 await tx.request().input('eventId',types.UniqueIdentifier,eventId).input('channel',types.NVarChar(50),input.channelId)
                     .input('revision',types.Int,revision).input('releaseId',types.UniqueIdentifier,row.releaseId)
                     .input('payload',types.NVarChar(types.MAX),JSON.stringify(payload)).query(`
-                        INSERT dbo.PortalReleaseOutbox(EventId,SiteId,ChannelId,Revision,ReleaseId,PayloadJson)
+                        INSERT dbo.MapReleaseEvents(EventId,SiteId,ChannelId,Revision,ReleaseId,PayloadJson)
                         VALUES(@eventId,N'default',@channel,@revision,@releaseId,@payload)`);
                 return {releaseId:row.releaseId,eventId,assignment:{activeReleaseId:row.releaseId,revision}};
             }),true);

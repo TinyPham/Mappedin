@@ -59,21 +59,25 @@ export async function mountProviderView({area,request,status,alive=()=>true,fixt
   node(profiles,'p',fixtures?'Môi trường kiểm thử sử dụng dữ liệu giả lập. Hồ sơ REST, webhook và RabbitMQ chỉ lưu khai báo giao thức.':'Hồ sơ REST, webhook và RabbitMQ chỉ lưu khai báo giao thức. Chưa kết nối nguồn thực tế.', 'field-help');
   const source=field(profiles,'Nguồn','select');
   options(source,[['','Thêm nguồn mới'],...data.profiles.map(row=>[row.value.key,row.value.name])]);
-  const key=field(profiles,'Mã nguồn'),name=field(profiles,'Tên nguồn'),transport=field(profiles,'Giao thức','select');
+  const editor=node(profiles,'div',undefined,'stack-form');
+  editor.dataset.scopeEditor='provider';
+  editor.dataset.scopeAction='create';
+  const key=field(editor,'Mã nguồn'),name=field(editor,'Tên nguồn'),transport=field(editor,'Giao thức','select');
   options(transport,Object.entries(transportLabels).filter(([key])=>fixtures||key!=='fixture'));
-  const secret=field(profiles,'Tham chiếu bí mật');
-  const active=field(profiles,'Cho phép sử dụng cấu hình');active.type='checkbox';active.checked=true;
+  const secret=field(editor,'Tham chiếu bí mật');
+  const active=field(editor,'Cho phép sử dụng cấu hình');active.type='checkbox';active.checked=true;
   let revision=0;
   const updateSecret=()=>{secret.disabled=transport.value==='fixture';if(secret.disabled)secret.value='';};
   transport.onchange=updateSecret;
   source.onchange=()=>{
     const row=data.profiles.find(item=>item.value.key===source.value);
+    editor.dataset.scopeAction=row?'edit':'create';
     revision=row?.revision??0;key.value=row?.value.key??'';key.readOnly=Boolean(row);
     name.value=row?.value.name??'';transport.value=row?.value.transport??(fixtures?'fixture':'rest');
     secret.value=row?.value.secretRef??'';active.checked=row?.value.active??true;updateSecret();
   };
   updateSecret();
-  button(profiles,'Lưu cấu hình',async()=>{
+  button(editor,'Lưu cấu hình',async()=>{
     await post('',{expectedRevision:revision,value:{key:key.value.trim(),name:name.value.trim(),transport:transport.value,
       secretRef:transport.value==='fixture'?null:secret.value.trim(),active:active.checked}});
     await refresh();message('Đã lưu cấu hình.');
@@ -85,6 +89,7 @@ export async function mountProviderView({area,request,status,alive=()=>true,fixt
       counts.map(item=>`${decisionLabels[item.Decision]??item.Decision}: ${item.Total}`).join(' · ')||'—',last??'—'];
   }));
   const mapping=section('Mapping mã ngoài → tài nguyên');
+  mapping.dataset.scopeEditor='provider-mapping';
   node(mapping,'p','Chọn tài nguyên trong bản nháp, xem trước thay đổi rồi áp dụng. Phát hành dịch vụ theo quy trình phát hành hiện có.','field-help');
   const resource=field(mapping,'Dịch vụ / tài nguyên','select');
   options(resource,data.mappings.map((row,index)=>[String(index),`${row.serviceName} / ${row.resourceName}`]));

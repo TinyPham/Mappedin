@@ -49,6 +49,7 @@ export function mountPortalMapContent({ panel, legacyId, legacyImage, linkedFloo
     /** @type {Campaigns} */
     let badges = [];
     let campaignKey = '';
+    let placeKey = '';
     /** @type {string | undefined} */
     let routePlaceId;
     let clockOffset = 0;
@@ -87,6 +88,7 @@ export function mountPortalMapContent({ panel, legacyId, legacyImage, linkedFloo
         view?.clearTimeout(timer);
         timer = undefined;
         routePlaceId = undefined;
+        placeKey = '';
         while (undo.length) undo.pop()?.();
         badges = [];
         refreshCampaigns();
@@ -101,7 +103,7 @@ export function mountPortalMapContent({ panel, legacyId, legacyImage, linkedFloo
             Date.parse(badge.startsAt) <= now && now < Date.parse(badge.endsAt)
             && (badge.minZoom == null || (zoom !== undefined && zoom >= badge.minZoom))
             && (badge.maxZoom == null || (zoom !== undefined && zoom <= badge.maxZoom)));
-        const key = visible.map(({ id }) => id).join(',');
+        const key = JSON.stringify(visible);
         if (campaignKey === key) return;
         campaignKey = key;
         renderCampaignDisplay(campaignHost, { badges: visible.map(badge => ({ ...badge, imageUrl: badge.imageUrl ?? undefined })),
@@ -165,19 +167,25 @@ export function mountPortalMapContent({ panel, legacyId, legacyImage, linkedFloo
             }
         }
 
+    }
+
+    /** @param {PlaceDetail} place @param {PortalBootstrap} release */
+    function updateLiveContent(place, release) {
         const asOf = Date.parse(place.openingStatus.asOf);
         clockOffset = Number.isFinite(asOf) ? asOf - Date.now() : 0;
         badges = release.capabilities.campaigns && !critical && place.operational === false ? place.badges : [];
         refreshCampaigns();
         const now = Date.now() + clockOffset;
         const boundaries = [Date.parse(place.openingStatus.nextChangeAt ?? ''), ...badges.map(badge => Date.parse(badge.endsAt))];
-        const next = Math.min(...boundaries.filter(boundary => boundary > now));
-        if (Number.isFinite(next)) {
-            timer = view?.setTimeout(() => {
-                refreshCampaigns();
-                void load();
-            }, Math.min(2_147_483_647, Math.max(50, next - now)));
-        }
+        scheduleRefresh(Math.min(...boundaries.filter(boundary => boundary > now)) - now);
+    }
+
+    function scheduleRefresh(delay = 60000) {
+        view?.clearTimeout(timer);
+        if (!signal.aborted) timer = view?.setTimeout(() => {
+            refreshCampaigns();
+            void load();
+        }, Math.min(60000, Math.max(50, delay)));
     }
 
     async function load() {
@@ -188,13 +196,25 @@ export function mountPortalMapContent({ panel, legacyId, legacyImage, linkedFloo
                 if (link.state === 'resolved' && link.candidates.length === 1) {
                     return publicClient.getPlace(link.candidates[0].id, request);
                 }
-            }, { bootstrap, signal });
+            }, { signal });
             if (signal.aborted) return;
             bootstrap = result.bootstrap;
-            clearContent();
-            if (result.data) render(result.data, bootstrap);
+            if (result.data) {
+                const place = result.data;
+                const key = JSON.stringify([bootstrap.releaseId, bootstrap.galleryIntervalMs,
+                    {...place, badges: undefined, openingStatus: {...place.openingStatus, asOf: undefined}}]);
+                if (placeKey !== key) {
+                    clearContent();
+                    render(place, bootstrap);
+                    placeKey = key;
+                }
+                updateLiveContent(place, bootstrap);
+            } else {
+                clearContent();
+                scheduleRefresh();
+            }
         } catch {
-            if (!signal.aborted) clearContent();
+            if (!signal.aborted) { clearContent(); scheduleRefresh(); }
         }
     }
 

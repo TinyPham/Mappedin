@@ -63,3 +63,6 @@ scripts/renameAccessRoadAreas.cjs
 # Local generated Portal verification outputs
 .tmp-*
 artifacts/
+
+# Deployment-specific generated migration review SQL
+database/business-schema/*.review.sql

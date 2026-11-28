@@ -145,6 +145,8 @@ export function createAssetLibraryView({ request }) {
 
   function sync() {
     const disabled = locked();
+    form.dataset.scopeAction = appendTarget ? 'edit' : 'create';
+    el('retry').dataset.scopeAction = pending?.scopeAction ?? '';
     const file = el('file').files[0];
     for (const name of ['label', 'license', 'alt', 'file', 'cancel-append', 'append']) el(name).disabled = disabled;
     el('kind').disabled = disabled || Boolean(appendTarget);
@@ -441,6 +443,7 @@ export function createAssetLibraryView({ request }) {
       const image = await readDataUrl(file);
       if (signal.aborted) return;
       pending = {
+        scopeAction: payload.assetId ? 'edit' : 'create',
         path: `${API}/upload`, body: JSON.stringify({ ...payload, image, idempotencyKey: uuid() }),
         matches: result => result.revision === payload.expectedRevision + 1 && result.kind === payload.kind &&
           (!payload.assetId || sameAsset(result.assetId, payload.assetId)),
@@ -464,6 +467,7 @@ export function createAssetLibraryView({ request }) {
     const hidesPreview = decision === 'reject';
     if (hidesPreview) clearPreview();
     pending = {
+      scopeAction: 'approve',
       path: `${revisionPath(record)}/review`,
       body: JSON.stringify({ decision, note, expectedSha256: record.sha256, idempotencyKey: uuid() }),
       matches: result => sameAsset(result.assetId, record.assetId) && result.revision === record.revision &&
@@ -483,6 +487,7 @@ export function createAssetLibraryView({ request }) {
     const label = el('derive-label').value.trim();
     const altText = el('derive-alt').value.trim();
     pending = {
+      scopeAction: 'edit',
       path: `${revisionPath(record)}/derive-thumbnail`,
       body: JSON.stringify({ expectedSha256: record.sha256, ...transform, label, altText, idempotencyKey: uuid() }),
       matches: result => !sameAsset(result.assetId, record.assetId) && result.kind === 'thumbnail' &&

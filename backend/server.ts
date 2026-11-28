@@ -64,6 +64,7 @@ import { buildUniqueUploadName, parseImageDataUrl } from './uploads';
 import { registerKioskRoutes } from './kiosks/kioskRoutes';
 import { registerAirportOperationsRoutes } from './airportOperations/operationsRoutes';
 import { registerTomtomTileRoutes } from './maps/tomtomTiles';
+import {registerPublicPortalV3} from './portalV3/publicRuntime';
 
 const app = express();
 
@@ -917,6 +918,8 @@ app.get('/api/admin/floors', requireAdmin, async (req, res) => {
         res.json(await listPublishedFloors(db, sql, req.query.sourceKey));
     } catch (error) { adminPlaceFailure(res, error); }
 });
+
+registerPublicPortalV3(app,{getDbConnection,sql});
 
 // CATCH-ALL ROUTE: Hỗ trợ SPA (Sửa lỗi 404 khi truy cập /vn/...)
 // Chặn cuối cùng để nếu không khớp API hay file tĩnh thì mới trả về index.html

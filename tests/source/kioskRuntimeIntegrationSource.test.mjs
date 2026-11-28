@@ -74,7 +74,7 @@ test('draw, reset, clear and selection paths preserve kiosk origin', () => {
   assert.match(selectBlock, /type === ['"]origin['"] && kioskRuntime\.isKioskMode/);
 
   const searchBlock = blockBetween('(window as any).performWayfindingSearch =', 'const swapWayfindingPoints =');
-  assert.match(searchBlock, /nodeType === ['"]origin['"] && kioskRuntime\.isKioskMode/);
+  assert.match(searchBlock, /role\s*===\s*['"]origin['"]\s*&&\s*kioskRuntime\.isKioskMode/);
 });
 
 test('reorder, swap, info and map click paths cannot replace kiosk origin', () => {
@@ -118,7 +118,7 @@ test('drag start and drop independently reject kiosk reordering', () => {
 });
 
 test('kiosk origin UI is readonly, named by config and has no clear or drag action', () => {
-  const uiBlock = blockBetween('const updateWayfindingUI = () =>', '(window as any).performWayfindingSearch =');
+  const uiBlock = blockBetween('const updateWayfindingUI = (', '(window as any).performWayfindingSearch =');
   assert.match(uiBlock, /escapeHtmlAttribute\(kioskRuntime\.config\?\.displayName\s*\|\|\s*['"]['"]\)/);
   assert.match(uiBlock, /const originReadonly = kioskRuntime\.isKioskMode/);
   assert.match(uiBlock, /originReadonlyAttribute[\s\S]*readonly aria-readonly="true"/);

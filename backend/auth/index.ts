@@ -10,6 +10,9 @@ import {
     recordAdminLoginSuccess,
     type AdminUserRecord
 } from './adminUserRepository';
+import { registerAccountRoutes } from './accountRoutes';
+import { canAccessStoreWorkspace } from '../portalV3/storeCampaignPolicy';
+import { validatePermissions } from './portalPermissions';
 
 export type AdminJwtPayload = {
     sub: string;
@@ -178,7 +181,7 @@ export function isAdminJwtCurrentForAccount(
     payload: AdminJwtPayload | null,
     account: Pick<AdminUserRecord, 'id' | 'username' | 'role' | 'isActive' | 'tokenVersion'> | null
 ): boolean {
-    if (!payload || !account || !account.isActive || account.role !== 'admin') return false;
+    if (!payload || !account || !account.isActive || (account.role !== 'admin' && account.role !== 'operator')) return false;
     return payload.uid === account.id
         && payload.ver === account.tokenVersion
         && payload.sub === account.username
@@ -246,10 +249,27 @@ async function resolveAdminSession(req: Request): Promise<ResolvedAdminSession |
     return { payload, account: null, authMode: 'legacy' };
 }
 
-function publicSessionPayload(session: ResolvedAdminSession) {
+function sessionPermissions(account: AdminUserRecord | null): string[] | null {
+    if (!account || account.role === 'admin') return null;
+    if (account.placeRestricted) return [];
+    try {
+        return validatePermissions(account.permissions);
+    } catch {
+        return [];
+    }
+}
+
+function canManageAccounts(enabled: boolean, account: AdminUserRecord | null): boolean {
+    return enabled && account?.role === 'admin' && account.isActive && !account.mustChangePassword;
+}
+
+function publicSessionPayload(session: ResolvedAdminSession, accountRoutesEnabled: boolean) {
     return {
         authenticated: true,
-        role: 'admin',
+        role: session.account?.role ?? 'admin',
+        ...(session.account?.placeRestricted ? { placeRestricted: true } : {}),
+        permissions: sessionPermissions(session.account),
+        accountManagement: canManageAccounts(accountRoutesEnabled, session.account),
         username: session.payload.sub,
         mustChangePassword: Boolean(session.account?.mustChangePassword),
         authMode: session.authMode
@@ -260,10 +280,29 @@ function setAdminCookie(res: Response, config: ReturnType<typeof getAdminAuthCon
     res.cookie(config.cookieName, token, buildAdminCookieOptions(config.nodeEnv));
 }
 
+let operatorAccess: ((method: string, path: string, permissions: string[]) => boolean) | undefined;
+
+export function configureOperatorAccess(check: (method: string, path: string, permissions: string[]) => boolean) {
+    operatorAccess = check;
+}
+
 export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
     try {
         const session = await resolveAdminSession(req);
         if (!session) return res.status(401).json({ error: 'Admin authentication required' });
+        const path = (req.originalUrl || (req.baseUrl + req.path)).split('?')[0];
+        const passwordChange = req.method === 'POST' && path === '/api/auth/change-password';
+        if (session.account?.mustChangePassword && !passwordChange) {
+            return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', error: 'Change your password before continuing' });
+        }
+        if (session.account?.role === 'operator' && !passwordChange) {
+            const permissions = sessionPermissions(session.account);
+            const allowed = session.account.placeRestricted ? canAccessStoreWorkspace(req.method, path)
+                : permissions && !/^\/api\/auth\/users(?:\/|$)/i.test(path) && operatorAccess?.(req.method, path, permissions);
+            if (!allowed) {
+                return res.status(403).json({ error: 'Permission denied' });
+            }
+        }
         (req as any).admin = session.payload;
         (req as any).adminAccount = session.account;
         (req as any).adminAuthMode = session.authMode;
@@ -276,7 +315,7 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
 
 async function loginWithDatabase(username: string, password: string) {
     const account = await getAdminUserByUsername(username);
-    if (!account || !account.isActive) return { status: 401 as const, account: null };
+    if (!account || !account.isActive || !['admin', 'operator'].includes(account.role)) return { status: 401 as const, account: null };
 
     const now = Date.now();
     const lockoutEndMs = account.lockoutEnd ? new Date(account.lockoutEnd).getTime() : 0;
@@ -294,11 +333,13 @@ async function loginWithDatabase(username: string, password: string) {
         return { status: 401 as const, account: updated };
     }
 
-    const updated = await recordAdminLoginSuccess(account.id);
-    return { status: 200 as const, account: updated ?? account };
+    const updated = await recordAdminLoginSuccess(account.id, account.tokenVersion);
+    if (!updated || !updated.isActive || updated.tokenVersion !== account.tokenVersion) return { status: 401 as const, account: null };
+    return { status: 200 as const, account: updated };
 }
 
 export function registerAuthRoutes(app: { post: Function; get: Function }) {
+    const accountRoutesEnabled = Boolean(operatorAccess);
     app.post('/api/auth/login', async (req: Request, res: Response) => {
         try {
             const config = getAdminAuthConfig();
@@ -330,7 +371,10 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
                 setAdminCookie(res, config, token);
                 return res.json({
                     authenticated: true,
-                    role: 'admin',
+                    role: login.account.role,
+                    ...(login.account.placeRestricted ? { placeRestricted: true } : {}),
+                    permissions: sessionPermissions(login.account),
+                    accountManagement: canManageAccounts(accountRoutesEnabled, login.account),
                     username: login.account.username,
                     mustChangePassword: login.account.mustChangePassword,
                     authMode: 'database'
@@ -352,6 +396,8 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
             return res.json({
                 authenticated: true,
                 role: 'admin',
+                permissions: null,
+                accountManagement: false,
                 username: config.username,
                 mustChangePassword: false,
                 authMode: 'legacy'
@@ -376,7 +422,7 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
         try {
             const session = await resolveAdminSession(req);
             if (!session) return res.status(401).json({ authenticated: false });
-            return res.json(publicSessionPayload(session));
+            return res.json(publicSessionPayload(session, accountRoutesEnabled));
         } catch (error) {
             console.error('Admin session lookup error:', error);
             return res.status(503).json({ error: 'Admin authentication service unavailable' });
@@ -404,8 +450,8 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
                 return res.status(400).json({ error: 'New password must be different from the current password' });
             }
 
-            const updated = await changeAdminPassword(account.id, createScryptPasswordHash(newPassword));
-            if (!updated) return res.status(404).json({ error: 'Admin account no longer exists' });
+            const updated = await changeAdminPassword(account.id, createScryptPasswordHash(newPassword), account.tokenVersion);
+            if (!updated) return res.status(409).json({ error: 'Account changed; sign in again' });
 
             const config = getAdminAuthConfig();
             const token = createAdminJwt({
@@ -419,7 +465,10 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
                 changed: true,
                 authenticated: true,
                 username: updated.username,
-                role: 'admin',
+                role: updated.role,
+                ...(updated.placeRestricted ? { placeRestricted: true } : {}),
+                permissions: sessionPermissions(updated),
+                accountManagement: canManageAccounts(accountRoutesEnabled, updated),
                 mustChangePassword: false,
                 authMode: 'database'
             });
@@ -428,4 +477,5 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
             return res.status(503).json({ error: 'Password change service unavailable' });
         }
     });
+    if (accountRoutesEnabled) registerAccountRoutes(app, { requireAdmin, validateNewAdminPassword, createScryptPasswordHash });
 }

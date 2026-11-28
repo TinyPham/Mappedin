@@ -39,14 +39,14 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
     const txWork=<T>(work:(tx:sql.Transaction)=>Promise<T>,write=false)=>stagingTransaction(pool,types,true,work,write);
     const scoped=(tx:sql.Transaction)=>tx.request().input('site',types.NVarChar(50),site);
     async function drafts(tx:sql.Transaction):Promise<ProviderService[]> {
-        const rows=(await scoped(tx).query(`SELECT EntityId,Revision,ValueJson FROM dbo.PortalV3Drafts WHERE SiteId=@site AND Kind='service';`)).recordset;
-        return rows.map(row=>({id:String(row.EntityId).toLowerCase(),revision:row.Revision,value:JSON.parse(row.ValueJson)}));
+        const rows=(await scoped(tx).query(`SELECT EntityId,Revision,ContentJson FROM dbo.ContentDrafts WHERE SiteId=@site AND EntityType='service';`)).recordset;
+        return rows.map(row=>({id:String(row.EntityId).toLowerCase(),revision:row.Revision,value:JSON.parse(row.ContentJson)}));
     }
     async function profile(tx:sql.Transaction,key:string) {
-        const [row]=(await scoped(tx).input('key',types.NVarChar(160),key).query(`SELECT Revision,ValueJson FROM dbo.PortalV3Providers
+        const [row]=(await scoped(tx).input('key',types.NVarChar(160),key).query(`SELECT Revision,ProfileJson FROM dbo.Providers
             WHERE SiteId=@site AND ProviderKey=@key;`)).recordset;
         if(!row) return missing('Không tìm thấy nguồn kết nối.');
-        const value=validateProviderProfile(JSON.parse(row.ValueJson));
+        const value=validateProviderProfile(JSON.parse(row.ProfileJson));
         if(value.key!==key) return missing('Không tìm thấy nguồn kết nối.');
         return {revision:row.Revision as number,value};
     }
@@ -78,38 +78,38 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
             .input('version',types.Int,event?1:null).input('mode',types.VarChar(12),mode)
             .input('decision',types.VarChar(24),outcome.decision).input('reason',types.VarChar(64),outcome.reason??null)
             .input('missing',types.BigInt,outcome.missingSequences??null).input('observed',types.DateTime2,event?new Date(event.observedAt):null)
-            .input('actor',types.NVarChar(200),actor).query(`INSERT dbo.PortalV3ProviderReceipts
+            .input('actor',types.NVarChar(200),actor).query(`INSERT dbo.ProviderEventReceipts
             (SiteId,ProviderKey,RunId,RowNumber,EventId,SchemaVersion,Mode,Decision,Reason,MissingSequences,ObservedAt,Actor)
             VALUES(@site,@provider,@run,@row,@event,@version,@mode,@decision,@reason,@missing,@observed,@actor);`);
     }
     async function applyEvent(tx:sql.Transaction,event:AvailabilityEvent,mappingHash:string,row:number):Promise<FixtureOutcome> {
         const digest=snapshotDigest(event);
         const receipt=()=>scoped(tx).input('provider',types.NVarChar(160),event.providerId).input('event',types.NVarChar(160),event.eventId);
-        const [received]=(await receipt().query(`SELECT ContentHash FROM dbo.PortalV3AvailabilityInbox WHERE SiteId=@site AND ProviderId=@provider AND EventId=@event;`)).recordset;
+        const [received]=(await receipt().query(`SELECT ContentHash FROM dbo.AvailabilityEvents WHERE SiteId=@site AND ProviderId=@provider AND EventId=@event;`)).recordset;
         const base={row,eventId:event.eventId};
         if(received&&received.ContentHash!==digest) return {...base,decision:'conflict',reason:'AVAILABILITY_EVENT_CONFLICT'};
         const period=event.kind==='hotel'?`${event.data.checkIn}/${event.data.checkOut}`:'';
         const state=()=>scoped(tx).input('id',types.UniqueIdentifier,event.serviceId).input('resource',types.NVarChar(160),event.resourceKey)
             .input('map',types.Char(64),mappingHash).input('period',types.VarChar(21),period);
         const where='SiteId=@site AND ServiceId=@id AND ResourceKey=@resource AND MappingHash=@map AND PeriodKey=@period';
-        const [prior]=(await state().query(`SELECT EventJson FROM dbo.PortalV3AvailabilityState WHERE ${where};`)).recordset;
+        const [prior]=(await state().query(`SELECT EventJson FROM dbo.ServiceAvailability WHERE ${where};`)).recordset;
         if(received) return prior?{...base,decision:'duplicate'}:
             {...base,decision:'conflict',reason:'AVAILABILITY_MAPPING_CHANGED'};
         const decision=decideAvailabilityEvent(prior?JSON.parse(prior.EventJson):null,event);
         if(decision.decision==='conflict') return {...base,decision:'conflict',reason:'AVAILABILITY_EVENT_CONFLICT'};
-        await receipt().input('digest',types.Char(64),digest).query(`INSERT dbo.PortalV3AvailabilityInbox(SiteId,ProviderId,EventId,ContentHash)
+        await receipt().input('digest',types.Char(64),digest).query(`INSERT dbo.AvailabilityEvents(SiteId,ProviderId,EventId,ContentHash)
             VALUES(@site,@provider,@event,@digest);`);
         if(decision.accept) await state().input('json',types.NVarChar(types.MAX),JSON.stringify(event)).query(`
-            IF EXISTS(SELECT 1 FROM dbo.PortalV3AvailabilityState WHERE ${where})
-                UPDATE dbo.PortalV3AvailabilityState SET EventJson=@json WHERE ${where};
-            ELSE INSERT dbo.PortalV3AvailabilityState(SiteId,ServiceId,ResourceKey,MappingHash,PeriodKey,EventJson)
+            IF EXISTS(SELECT 1 FROM dbo.ServiceAvailability WHERE ${where})
+                UPDATE dbo.ServiceAvailability SET EventJson=@json WHERE ${where};
+            ELSE INSERT dbo.ServiceAvailability(SiteId,ServiceId,ResourceKey,MappingHash,PeriodKey,EventJson)
                 VALUES(@site,@id,@resource,@map,@period,@json);`);
         return {...base,decision:decision.decision,...(decision.decision==='gap'?{missingSequences:decision.missingSequences}:{}),
             ...(decision.decision==='out-of-order'?{reason:'AVAILABILITY_OUT_OF_ORDER'}:{})};
     }
     const byRun=(tx:sql.Transaction,runId:string)=>scoped(tx).input('run',types.UniqueIdentifier,runId);
     async function findJob(tx:sql.Transaction,runId:string) {
-        const [row]=(await byRun(tx,runId).query(`SELECT ${jobSummaryColumns},PayloadHash,EventsJson FROM dbo.PortalV3ProviderFixtureJobs
+        const [row]=(await byRun(tx,runId).query(`SELECT ${jobSummaryColumns},PayloadHash,EventsJson FROM dbo.ProviderSyncJobs
             WHERE SiteId=@site AND RunId=@run;`)).recordset as FixtureJob[];
         return row;
     }
@@ -126,7 +126,7 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
             await byRun(tx,runId).input('provider',types.NVarChar(160),providerKey)
                 .input('mode',types.VarChar(12),mode).input('actor',types.NVarChar(200),actor)
                 .input('hash',types.Char(64),hash).input('events',types.NVarChar(types.MAX),JSON.stringify(payload)).query(`
-                INSERT dbo.PortalV3ProviderFixtureJobs(SiteId,ProviderKey,RunId,Mode,Actor,LastActor,Status,AttemptCount,AvailableAt,PayloadHash,EventsJson)
+                INSERT dbo.ProviderSyncJobs(SiteId,ProviderKey,RunId,Mode,Actor,LastActor,Status,AttemptCount,AvailableAt,PayloadHash,EventsJson)
                 VALUES(@site,@provider,@run,@mode,@actor,@actor,'queued',0,SYSUTCDATETIME(),@hash,@events);`);
         },true);
     }
@@ -152,13 +152,13 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
             OUTER APPLY (
                 SELECT MAX(candidate.SequenceNumber) AS LastSequence FROM (
                     SELECT TRY_CONVERT(bigint,JSON_VALUE(availability.EventJson,'$.sequence')) AS SequenceNumber
-                    FROM dbo.PortalV3AvailabilityState availability
+                    FROM dbo.ServiceAvailability availability
                     WHERE availability.SiteId=@site AND availability.ServiceId=target.serviceId
                         AND availability.ResourceKey=target.resourceKey AND availability.MappingHash=target.mappingHash
                         AND availability.PeriodKey=target.periodKey
                     UNION ALL
                     SELECT pending.sequence
-                    FROM dbo.PortalV3ProviderFixtureJobs jobs
+                    FROM dbo.ProviderSyncJobs jobs
                     CROSS APPLY OPENJSON(jobs.EventsJson,'$.events') WITH(
                         resourceId nvarchar(160),kind varchar(12),sequence bigint,
                         checkIn varchar(10) '$.data.checkIn',checkOut varchar(10) '$.data.checkOut') pending
@@ -188,7 +188,7 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
     async function readJob(tx:sql.Transaction,job:FixtureJob) {
         const summary=jobSummary(job);
         if(job.Status!=='completed') return {...summary,outcomes:[],missingMappings:[]};
-        const [result]=(await byRun(tx,job.RunId).query(`SELECT ResultJson FROM dbo.PortalV3ProviderRuns WHERE SiteId=@site AND RunId=@run;`)).recordset;
+        const [result]=(await byRun(tx,job.RunId).query(`SELECT ResultJson FROM dbo.ProviderSyncRuns WHERE SiteId=@site AND RunId=@run;`)).recordset;
         const {outcomes,missingMappings}=JSON.parse(result.ResultJson) as {
             outcomes:FixtureOutcome[];missingMappings:ReturnType<typeof snapshotCoverage>;
         };
@@ -199,13 +199,13 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
             const job=await requireJob(tx,runId,providerKey);
             if(!job.CanRetry) return {result:await readJob(tx,job)};
             if(job.AttemptCount>=availabilityMaxAttempts) {
-                await byRun(tx,runId).input('actor',types.NVarChar(200),actor).query(`UPDATE dbo.PortalV3ProviderFixtureJobs
+                await byRun(tx,runId).input('actor',types.NVarChar(200),actor).query(`UPDATE dbo.ProviderSyncJobs
                     SET Status='dead-letter',AvailableAt=NULL,EventsJson=NULL,ErrorCode='RETRY_LIMIT',LastActor=@actor,UpdatedAt=SYSUTCDATETIME()
                     WHERE SiteId=@site AND RunId=@run;`);
                 return {result:await readJob(tx,await requireJob(tx,runId,providerKey))};
             }
             await byRun(tx,runId).input('actor',types.NVarChar(200),actor).input('lease',types.Int,fixtureLeaseMs).query(`
-                UPDATE dbo.PortalV3ProviderFixtureJobs SET Status='processing',AttemptCount=AttemptCount+1,
+                UPDATE dbo.ProviderSyncJobs SET Status='processing',AttemptCount=AttemptCount+1,
                     AvailableAt=DATEADD(millisecond,@lease,SYSUTCDATETIME()),LastActor=@actor,ErrorCode=NULL,UpdatedAt=SYSUTCDATETIME()
                 WHERE SiteId=@site AND RunId=@run;`);
             return {attempt:job.AttemptCount+1,payloadJson:job.EventsJson};
@@ -243,9 +243,9 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
         await byRun(tx,runId).input('provider',types.NVarChar(160),providerKey)
             .input('mode',types.VarChar(12),mode).input('actor',types.NVarChar(200),actor)
             .input('json',types.NVarChar(types.MAX),JSON.stringify({outcomes,missingMappings,eventCount:outcomes.length})).query(`
-            INSERT dbo.PortalV3ProviderRuns(SiteId,ProviderKey,RunId,Mode,Actor,ResultJson)
+            INSERT dbo.ProviderSyncRuns(SiteId,ProviderKey,RunId,Mode,Actor,ResultJson)
             VALUES(@site,@provider,@run,@mode,@actor,@json);
-            UPDATE dbo.PortalV3ProviderFixtureJobs SET Status='completed',EventsJson=NULL,AvailableAt=NULL,UpdatedAt=SYSUTCDATETIME()
+            UPDATE dbo.ProviderSyncJobs SET Status='completed',EventsJson=NULL,AvailableAt=NULL,UpdatedAt=SYSUTCDATETIME()
             WHERE SiteId=@site AND RunId=@run;`);
         return {...jobSummary(await requireJob(tx,runId,providerKey)),outcomes,missingMappings};
     }
@@ -282,7 +282,7 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
                 if(job.Status!=='processing'||job.AttemptCount!==attempt) return readJob(tx,job);
                 await byRun(tx,runId).input('status',types.VarChar(16),failure.status)
                     .input('delay',types.Int,failure.delayMs).input('error',types.VarChar(64),failure.errorCode).query(`
-                    UPDATE dbo.PortalV3ProviderFixtureJobs SET Status=@status,AvailableAt=DATEADD(millisecond,@delay,SYSUTCDATETIME()),
+                    UPDATE dbo.ProviderSyncJobs SET Status=@status,AvailableAt=DATEADD(millisecond,@delay,SYSUTCDATETIME()),
                         EventsJson=CASE WHEN @status='dead-letter' THEN NULL ELSE EventsJson END,ErrorCode=@error,UpdatedAt=SYSUTCDATETIME()
                     WHERE SiteId=@site AND RunId=@run;`);
                 return readJob(tx,await requireJob(tx,runId,providerKey));
@@ -302,9 +302,9 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
                 await scoped(tx).input('id',types.UniqueIdentifier,input.serviceId).input('revision',types.Int,revision)
                     .input('json',types.NVarChar(types.MAX),JSON.stringify(value)).input('before',types.NVarChar(types.MAX),JSON.stringify(previous))
                     .input('actor',types.NVarChar(200),actor).query(`
-                    UPDATE dbo.PortalV3Drafts SET Revision=@revision,ValueJson=@json,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
-                    WHERE SiteId=@site AND Kind='service' AND EntityId=@id;
-                    INSERT dbo.PortalV3Audit(SiteId,Kind,EntityId,Action,Revision,Actor,BeforeJson,AfterJson)
+                    UPDATE dbo.ContentDrafts SET Revision=@revision,ContentJson=@json,UpdatedBy=@actor,UpdatedAt=SYSUTCDATETIME()
+                    WHERE SiteId=@site AND EntityType='service' AND EntityId=@id;
+                    INSERT dbo.AuditLogs(SiteId,EntityType,EntityId,Action,Revision,Actor,BeforeJson,AfterJson)
                     VALUES(@site,'service',@id,'save',@revision,@actor,@before,@json);`);
                 return {...preview,revision};
             },true);
@@ -330,11 +330,11 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
         },
         async overview(clock:Date) {
             return txWork(async tx=>{
-                const profiles=(await scoped(tx).query(`SELECT Revision,ValueJson,UpdatedAt,UpdatedBy FROM dbo.PortalV3Providers
-                    WHERE SiteId=@site ORDER BY ProviderKey;`)).recordset.map(row=>({revision:row.Revision,value:validateProviderProfile(JSON.parse(row.ValueJson)),
+                const profiles=(await scoped(tx).query(`SELECT Revision,ProfileJson,UpdatedAt,UpdatedBy FROM dbo.Providers
+                    WHERE SiteId=@site ORDER BY ProviderKey;`)).recordset.map(row=>({revision:row.Revision,value:validateProviderProfile(JSON.parse(row.ProfileJson)),
                     updatedAt:row.UpdatedAt,updatedBy:row.UpdatedBy}));
                 const services=(await drafts(tx)).filter(row=>row.value.active&&['parking','hotel'].includes(row.value.kind));
-                const states=(await scoped(tx).query(`SELECT ServiceId,ResourceKey,MappingHash,PeriodKey,EventJson FROM dbo.PortalV3AvailabilityState WHERE SiteId=@site;`)).recordset;
+                const states=(await scoped(tx).query(`SELECT ServiceId,ResourceKey,MappingHash,PeriodKey,EventJson FROM dbo.ServiceAvailability WHERE SiteId=@site;`)).recordset;
                 const mappings=services.flatMap(service=>service.value.resources.map(resource=>{
                     const ref=resource.externalRef;
                     const observations=ref?states.filter(row=>String(row.ServiceId).toLowerCase()===service.id&&row.ResourceKey===resource.key&&
@@ -348,15 +348,15 @@ export function createProviderRepository({pool,sql:types,site}:Options) {
                         providerKey:ref?.providerKey??null,externalCode:ref?.code??null,observations};
                 }));
                 const receipts=(await scoped(tx).query(`SELECT TOP(100) ProviderKey,RunId,RowNumber,EventId,Mode,Decision,Reason,MissingSequences,ObservedAt,ReceivedAt
-                    FROM dbo.PortalV3ProviderReceipts WHERE SiteId=@site ORDER BY ReceiptId DESC;`)).recordset;
+                    FROM dbo.ProviderEventReceipts WHERE SiteId=@site ORDER BY ReceiptId DESC;`)).recordset;
                 const summaries=(await scoped(tx).query(`SELECT ProviderKey,Decision,COUNT_BIG(*) AS Total,MAX(ReceivedAt) AS LastReceivedAt
-                    FROM dbo.PortalV3ProviderReceipts WHERE SiteId=@site GROUP BY ProviderKey,Decision;`)).recordset;
-                const runs=(await scoped(tx).query(`SELECT TOP(20) ProviderKey,RunId,Mode,CompletedAt,ResultJson FROM dbo.PortalV3ProviderRuns
+                    FROM dbo.ProviderEventReceipts WHERE SiteId=@site GROUP BY ProviderKey,Decision;`)).recordset;
+                const runs=(await scoped(tx).query(`SELECT TOP(20) ProviderKey,RunId,Mode,CompletedAt,ResultJson FROM dbo.ProviderSyncRuns
                     WHERE SiteId=@site ORDER BY CompletedAt DESC,RunId;`)).recordset.map(({ResultJson,...row})=>{
                     const {missingMappings,eventCount}=JSON.parse(ResultJson);
                     return {...row,missingMappings,eventCount};
                 });
-                const jobs=(await scoped(tx).query(`SELECT TOP(100) ${jobSummaryColumns} FROM dbo.PortalV3ProviderFixtureJobs
+                const jobs=(await scoped(tx).query(`SELECT TOP(100) ${jobSummaryColumns} FROM dbo.ProviderSyncJobs
                     WHERE SiteId=@site ORDER BY CASE WHEN Status IN ('queued','processing','retry') THEN 0 ELSE 1 END,UpdatedAt DESC,RunId;`))
                     .recordset.map(jobSummary);
                 return {profiles:profiles.map(row=>{

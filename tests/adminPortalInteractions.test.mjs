@@ -3,9 +3,13 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as permissions from '../src/admin/account/permissions.js';
+import * as locationAdapter from '../src/admin/locations/locationAdapter.js';
+import * as portalRoutes from '../src/admin/portalRoutes.js';
+import * as placeInventoryView from '../src/admin/places/placeInventoryView.js';
 
 const source = readFileSync(new URL('../main/main-function/admin.ts', import.meta.url), 'utf8');
-const script = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+const script = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText;
 
 function createPortal(search = '') {
   const elements = new Map();
@@ -14,6 +18,8 @@ function createPortal(search = '') {
       type: id === 'admin-login-password' ? 'password' : '',
       attributes: new Map(id === 'hide-icon' ? [['hidden', '']] : []),
       handlers: new Map(),
+      dataset: {},
+      querySelectorAll() { return []; },
       addEventListener(name, handler) { this.handlers.set(name, handler); },
       setAttribute(name, value) { this.attributes.set(name, value); },
       toggleAttribute(name, force) {
@@ -25,8 +31,54 @@ function createPortal(search = '') {
   }
   const context = vm.createContext({
     window: { location: { hostname: 'localhost', origin: 'http://localhost:3000', search }, addEventListener() {} },
-    document: { getElementById: element, querySelectorAll: () => [] },
+    document: { getElementById: element, querySelector: () => null, querySelectorAll: () => [] },
     Headers, URL, URLSearchParams,
+    exports: {},
+    require: path => ({
+      '../../src/admin/account/permissions.js': permissions,
+      '../../src/admin/account/accountView.js': {createAccountManager: () => ({invalidate() {}, open() {}})},
+      '../../src/admin/account/scopedControls.js': {createScopedControls: () => ({refresh() {}})},
+      '../../src/admin/locations/locationAdapter.js': locationAdapter,
+      '../../src/admin/portalRoutes.js': portalRoutes,
+      '../../src/admin/places/placeInventoryView.js': { ...placeInventoryView,
+        // These interaction tests do not exercise the separately browser-tested inventory.
+        createPlaceInventoryView: () => ({invalidate() {}, setCategories() {}, load() {}})
+      },
+      '../../src/admin/releases/releasesView.js': {
+        // Releases have their own browser coverage, like the inventory above.
+        createReleasesView: () => ({invalidate() {}, load() {}})
+      },
+      '../../src/admin/floors/floorPlanningView.js': {
+        createFloorPlanningView: () => ({invalidate() {}, open() {}, isApplying: () => false})
+      },
+      '../../src/admin/categories/categoryPlanningView.js': {
+        createCategoryPlanningView: () => ({invalidate() {}, open() {}, isApplying: () => false})
+      },
+      '../../src/admin/assets/assetLibraryView.js': {
+        createAssetLibraryView: () => ({invalidate() {}, open() {}, isApplying: () => false})
+      },
+      '../../src/admin/models/modelCatalogView.js': {
+        createModelCatalogView: () => ({invalidate() {}})
+      },
+      '../../src/admin/models/modelTemplatesView.js': {
+        createModelTemplatesView: () => ({invalidate() {}, open() {}})
+      },
+      '../../src/admin/models/modelAssetsView.js': {
+        createModelAssetsView: () => ({invalidate() {}, open() {}})
+      },
+      '../../src/admin/models/modelFileCheckView.js': {
+        createModelFileCheckView: () => ({invalidate() {}})
+      },
+      '../../src/admin/runtime/runtimeConfigView.js': {
+        createRuntimeConfigView: () => ({invalidate() {}, open() {}})
+      },
+      '../../src/admin/stagingWorkflowView.js': {
+        createStagingWorkflowView: () => ({invalidate() {}, open() {}, isApplying: () => false})
+      },
+      '../../src/admin/portalV3/portalView.js': {
+        createPortalV3View: () => ({invalidate() {}, open() {}})
+      }
+    })[path],
     // Keep session loading pending; these tests exercise synchronous UI interactions.
     fetch: () => new Promise(() => {})
   });

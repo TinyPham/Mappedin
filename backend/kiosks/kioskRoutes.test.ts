@@ -93,6 +93,14 @@ async function invoke(route: RegisteredRoute, req: Record<string, unknown>) {
 
 async function run() {
     {
+        const app = new FakeApp();
+        const requireAdmin = function testRequireAdmin() {};
+        registerKioskRoutes(app as any, { requireAdmin: requireAdmin as any, publicConfigRequiresAdmin: true });
+        const route = app.routes.find(entry => entry.path === '/api/kiosks/:kioskId/config');
+        assert.equal(route?.handlers.length, 2);
+        assert.equal(route?.handlers[0], requireAdmin);
+    }
+    {
         let repositoryCalled = false;
         const harness = setup(createRepository({
             getKioskConfig: async () => {

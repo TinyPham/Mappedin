@@ -14,6 +14,7 @@ import {createEngagementService} from './engagementFixtures';
 import {registerEngagementRoutes} from './engagementRoutes';
 import {createServiceTemplateRepository} from './serviceTemplateRepository';
 import {registerServiceTemplateRoutes} from './serviceTemplateRoutes';
+import {registerStoreAccessRoutes} from '../auth/storeAccess';
 
 type Options = {
     pool: sql.ConnectionPool;
@@ -24,13 +25,15 @@ type Options = {
     repository?: ReturnType<typeof createPortalV3Repository>;
     partnerTrial: () => boolean;
     engagementFixtures: () => boolean;
+    storeWorkspace?: boolean;
 };
 
 export function registerPortalV3Api(app: Application, options: Options) {
-    const {pool, sql, site, requireAdmin, assetObjectStore, partnerTrial, engagementFixtures} = options;
-    const repository = options.repository ?? createPortalV3Repository({pool, sql, site, assetObjectStore});
+    const {pool, sql, site, requireAdmin, assetObjectStore, partnerTrial, engagementFixtures,storeWorkspace} = options;
+    const repository = options.repository ?? createPortalV3Repository({pool, sql, site, assetObjectStore,storeWorkspace});
     const enabled = () => true;
-    registerPortalV3Routes(app, {repository, requireAdmin, site});
+    registerPortalV3Routes(app, {repository, requireAdmin, site,storeWorkspace});
+    if(storeWorkspace) registerStoreAccessRoutes(app,{pool,sql,requireAdmin});
     registerProviderRoutes(app, {providerRepository: createProviderRepository({pool, sql, site}), requireAdmin});
     registerBookingRoutes(app, {repository: createBookingRepository({pool, sql, site}), requireAdmin, site});
     registerPartnerRoutes(app, {repository: createPartnerRepository({pool, sql, site, enabled: partnerTrial}), requireAdmin, enabled: partnerTrial});

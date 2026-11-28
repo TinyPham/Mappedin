@@ -77,6 +77,7 @@ export function mountServiceTemplateView(parent, { request, alive = () => true, 
     });
 
     const editor = node(root, 'div', undefined, 'stack-form v3-edit-form');
+    editor.dataset.scopeEditor = 'service-template';
     editor.hidden = true;
     const heading = node(editor, 'h4', '');
     const info = node(editor, 'div', undefined, 'form-grid two');
@@ -170,6 +171,7 @@ export function mountServiceTemplateView(parent, { request, alive = () => true, 
     }
     function edit(row) {
         editing = row;
+        editor.dataset.scopeAction = row ? 'edit' : 'create';
         label.value = row?.label ?? '';
         unit.value = row?.capacityUnit ?? '';
         starter.value = '';

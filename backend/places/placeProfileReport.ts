@@ -60,13 +60,13 @@ export async function readPlaceProfileReport(pool:sql.ConnectionPool,types:typeo
                 i.InformationVI,i.InformationEN,i.InformationZH,i.InformationJA,i.InformationKO,
                 i.LocationDetail_VN,i.LocationDetail_EN,i.LocationDetail_ZH,i.LocationDetail_JA,i.LocationDetail_KO,
                 i.Phone,i.OpeningHours,o.Revision,o.BaseContentHash,o.OverridesJson,o.ExtendedJson
-            FROM dbo.PortalPlaceRegistry p
-            JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
+            FROM dbo.PlaceRegistry p
+            JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
                 AND g.VersionNo=1 AND g.ReleaseState=N'published'
-            JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId AND s.SourceKey=@sourceKey AND s.IsPublished=1
+            JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId AND s.SourceKey=@sourceKey AND s.IsPublished=1
             JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
             LEFT JOIN dbo.AreaInformation i ON i.AreaListID=a.AreaListID
-            LEFT JOIN dbo.PortalPlaceContentOverrides o ON o.PlaceId=p.PlaceId AND o.SourceArtifactId=s.SourceArtifactId
+            LEFT JOIN dbo.PlaceContentOverrides o ON o.PlaceId=p.PlaceId AND o.SourceArtifactId=s.SourceArtifactId
             ORDER BY p.PlaceId`)).recordset;
         return buildPlaceProfileReport(rows,registry.registry,registry.registryRevision,query);
     });

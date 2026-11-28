@@ -1,4 +1,5 @@
 import type { RequestHandler, Response } from 'express';
+import { PortalWritePermissionError, portalWriteAuthorizer } from '../auth/portalPermissions';
 import {
     KioskDatabaseUnavailableError,
     KioskRepositoryValidationError,
@@ -54,6 +55,9 @@ export function toPublicKioskConfig(config: KioskConfig): PublicKioskConfig {
 }
 
 function sendKioskError(res: Response, error: unknown, operation: string) {
+    if (error instanceof PortalWritePermissionError) {
+        return res.status(error.status).json({ code: error.code, error: error.message });
+    }
     if (error instanceof KioskValidationError || error instanceof KioskRepositoryValidationError) {
         return res.status(400).json({ error: error.message });
     }
@@ -102,7 +106,7 @@ export function registerKioskRoutes(app: KioskRouteApp, dependencies: RegisterKi
         try {
             const input = parseKioskUpsertInput(req.params.kioskId, req.body);
             const updatedBy = (req as any).admin.sub;
-            const config = await repository.upsertKioskDevice(input, updatedBy);
+            const config = await repository.upsertKioskDevice(input, updatedBy, portalWriteAuthorizer(req, 'kiosks'));
             if (!config) throw new Error('Kiosk upsert returned no record');
             return res.json(config);
         } catch (error) {

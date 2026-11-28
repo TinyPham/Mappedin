@@ -113,12 +113,12 @@ async function readImpactInTransaction(tx:sql.Transaction,types:typeof import('m
                 g.BindingVersionId,g.VersionNo,g.ReleaseState,g.SourceAreaListID,g.SourceMappedinID,g.FloorId,
                 a.AreaListID AS CurrentAreaListID,a.MappedinID,NULLIF(LTRIM(RTRIM(a.FloorID)),N'') AS SourceFloorKey,
                 bf.LegacyFloorKey AS BindingSourceFloorKey,cf.FloorId AS CurrentFloorId,cf.Lifecycle AS FloorLifecycle
-            FROM dbo.PortalPlaceRegistry p
-            JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
-            JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId AND s.SourceKey=@sourceKey AND s.IsPublished=1
+            FROM dbo.PlaceRegistry p
+            JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
+            JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId AND s.SourceKey=@sourceKey AND s.IsPublished=1
             LEFT JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
-            LEFT JOIN dbo.PortalFloorRegistry bf ON bf.FloorId=g.FloorId
-            LEFT JOIN dbo.PortalFloorRegistry cf ON cf.LegacyFloorKey=NULLIF(LTRIM(RTRIM(a.FloorID)),N'')
+            LEFT JOIN dbo.FloorRegistry bf ON bf.FloorId=g.FloorId
+            LEFT JOIN dbo.FloorRegistry cf ON cf.LegacyFloorKey=NULLIF(LTRIM(RTRIM(a.FloorID)),N'')
             WHERE p.PlaceId=@placeId;`)).recordset;
         if(!identity.length) throw new PlaceReadError(404,'PLACE_NOT_FOUND','No stable Place binding exists for the requested source.');
         if(identity.length!==1) throw new PlaceReadError(409,'AMBIGUOUS_CURRENT_BINDING','The selected stable Place has multiple current bindings.');
@@ -132,10 +132,10 @@ async function readImpactInTransaction(tx:sql.Transaction,types:typeof import('m
         // Enumerate candidates only AFTER selecting stable PlaceId. The raw ID never picks a winner.
         const duplicates=(await request().query(`/* wp07:duplicates */
             SELECT p.PlaceId,a.AreaListID,a.MappedinID,COUNT(*) OVER(PARTITION BY a.MappedinID) AS DuplicateCount
-            FROM dbo.AreaList a LEFT JOIN dbo.PortalPlaceRegistry p ON p.LegacyAreaListID=a.AreaListID
+            FROM dbo.AreaList a LEFT JOIN dbo.PlaceRegistry p ON p.LegacyAreaListID=a.AreaListID
             WHERE a.MappedinID IN (@mappedinId,@bindingMappedinId);`)).recordset;
         const conflicts=(await request().query(`/* wp07:conflict */
-            SELECT ResolutionState,DistinctAreaListCount FROM dbo.PortalSourceIdentityConflicts
+            SELECT ResolutionState,DistinctAreaListCount FROM dbo.MapSourceConflicts
             WHERE SourceArtifactId=@sourceId AND SourceMappedinID IN (@mappedinId,@bindingMappedinId)
             ORDER BY SourceMappedinID;`)).recordset;
         const sourceContentRows=(await request().query(`/* wp07:content */
@@ -143,10 +143,10 @@ async function readImpactInTransaction(tx:sql.Transaction,types:typeof import('m
                 i.LocationDetail_VN,i.LocationDetail_EN,i.LocationDetail_ZH,i.LocationDetail_JA,i.LocationDetail_KO,i.Phone,i.OpeningHours
             FROM dbo.AreaList a LEFT JOIN dbo.AreaInformation i ON i.AreaListID=a.AreaListID WHERE a.AreaListID=@areaId;`)).recordset;
         const draftReady=(await tx.request().query(`/* wp07:schema */
-            SELECT CASE WHEN OBJECT_ID(N'dbo.PortalPlaceContentOverrides',N'U') IS NOT NULL THEN 1 ELSE 0 END AS draftReady;`)).recordset[0]?.draftReady;
+            SELECT CASE WHEN OBJECT_ID(N'dbo.PlaceContentOverrides',N'U') IS NOT NULL THEN 1 ELSE 0 END AS draftReady;`)).recordset[0]?.draftReady;
         const drafts=draftReady?(await request().query(`/* wp07:draft */
             SELECT Revision,BaseContentHash,LOWER(CONVERT(varchar(64),HASHBYTES('SHA2_256',CONVERT(varbinary(max),OverridesJson)),2)) AS DraftSha256
-            FROM dbo.PortalPlaceContentOverrides WHERE SourceArtifactId=@sourceId AND PlaceId=@placeId;`)).recordset:[];
+            FROM dbo.PlaceContentOverrides WHERE SourceArtifactId=@sourceId AND PlaceId=@placeId;`)).recordset:[];
         const sets=(await request().query(`/* wp07:references */
             SELECT i.InformationID,i.AreaListID,
                 LOWER(CONVERT(varchar(64),HASHBYTES('SHA2_256',CONVERT(varbinary(max),(

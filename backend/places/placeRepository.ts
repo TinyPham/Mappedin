@@ -87,16 +87,16 @@ async function findByPlaceId(db: sql.ConnectionPool, types: typeof import('mssql
                    COALESCE((SELECT ac.AssignmentID,ac.SubCategoryID FROM dbo.AreaCategory ac
                     WHERE ac.AreaListID=p.LegacyAreaListID
                     ORDER BY ac.AssignmentID,ac.SubCategoryID FOR JSON PATH),N'[]') AS LegacyAssignmentsJson
-            FROM dbo.PortalPlaceRegistry p
-            JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
+            FROM dbo.PlaceRegistry p
+            JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
                AND g.VersionNo=1 AND g.ReleaseState=N'published'
-            JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId
+            JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId
                AND s.SourceKey=@sourceKey AND s.IsPublished=1
-            JOIN dbo.PortalPlaceContentVersions c ON c.PlaceId=p.PlaceId
+            JOIN dbo.PlaceContentVersions c ON c.PlaceId=p.PlaceId
                AND c.SourceArtifactId=s.SourceArtifactId AND c.VersionNo=1 AND c.ReleaseState=N'published'
-            JOIN dbo.PortalPlaceClassificationVersions k ON k.PlaceId=p.PlaceId
+            JOIN dbo.PlaceClassificationVersions k ON k.PlaceId=p.PlaceId
                AND k.SourceArtifactId=s.SourceArtifactId AND k.VersionNo=1 AND k.ReleaseState=N'published'
-            LEFT JOIN dbo.PortalFloorRegistry f ON f.FloorId=g.FloorId
+            LEFT JOIN dbo.FloorRegistry f ON f.FloorId=g.FloorId
             LEFT JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
             LEFT JOIN dbo.AreaInformation i ON i.AreaListID=a.AreaListID
             WHERE p.PlaceId=@placeId
@@ -143,9 +143,9 @@ export async function resolveLegacyMappedin(db: sql.ConnectionPool, types: typeo
     const matches = (await db.request().input('sourceKey', types.NVarChar(150), scope)
         .input('mappedinId', types.NVarChar(100), mappedinId).query(`
             SELECT DISTINCT p.PlaceId
-            FROM dbo.PortalPlaceRegistry p
-            JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
-            JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId
+            FROM dbo.PlaceRegistry p
+            JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId AND g.IsCurrent=1
+            JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId
             WHERE g.SourceMappedinID=@mappedinId AND s.SourceKey=@sourceKey AND s.IsPublished=1
         `)).recordset;
     if (!matches.length) throw new PlaceReadError(404, 'LEGACY_ID_NOT_FOUND', 'Legacy Mappedin ID was not found in this source artifact.');
@@ -162,10 +162,10 @@ export async function listPublishedFloors(db: sql.ConnectionPool, types: typeof 
     const rows = (await db.request().input('sourceKey', types.NVarChar(150), scope).query(`
         SELECT f.FloorId,f.LegacyFloorKey,f.Lifecycle,b.SourceFloorKey,b.VersionNo,
                s.SourceArtifactId,s.SourceKind
-        FROM dbo.PortalFloorRegistry f
-        JOIN dbo.PortalFloorBindingVersions b ON b.FloorId=f.FloorId
+        FROM dbo.FloorRegistry f
+        JOIN dbo.FloorBindingVersions b ON b.FloorId=f.FloorId
            AND b.VersionNo=1 AND b.ReleaseState=N'published'
-        JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=b.SourceArtifactId
+        JOIN dbo.MapSources s ON s.SourceArtifactId=b.SourceArtifactId
         WHERE s.SourceKey=@sourceKey AND s.IsPublished=1
         ORDER BY f.LegacyFloorKey
     `)).recordset;

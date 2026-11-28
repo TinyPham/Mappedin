@@ -1,11 +1,8 @@
 import { getDbConnection, sql } from '../db';
+import type { PortalWriteAuthorizer } from '../auth/portalPermissions';
 import type { KioskConfig, KioskOriginType, KioskUpsertInput } from './kioskTypes';
 
-type SqlTypes = {
-    NVarChar: (length: number) => unknown;
-    Decimal: (precision: number, scale: number) => unknown;
-    Bit: unknown;
-};
+type SqlTypes = Pick<typeof sql, 'NVarChar' | 'Decimal' | 'Bit' | 'ISOLATION_LEVEL'>;
 
 type RepositoryDependencies = {
     getDbConnection: () => Promise<any>;
@@ -99,10 +96,33 @@ function mapKioskRow(row: any): KioskConfig {
 }
 
 export function createKioskRepository(dependencies: RepositoryDependencies) {
-    async function request() {
+    async function connection() {
         const db = await dependencies.getDbConnection();
         if (!db) throw new KioskDatabaseUnavailableError();
-        return db.request();
+        return db;
+    }
+
+    async function request() {
+        return (await connection()).request();
+    }
+
+    async function upsert(context: Pick<sql.Transaction, 'request'>, input: KioskUpsertInput, updatedBy: string) {
+        const result = await context.request()
+            .input('KioskId', dependencies.sql.NVarChar(100), input.kioskId)
+            .input('DisplayName', dependencies.sql.NVarChar(200), input.displayName)
+            .input('Description', dependencies.sql.NVarChar(500), input.description ?? null)
+            .input('OriginType', dependencies.sql.NVarChar(30), input.originType)
+            .input('OriginMappedinID', dependencies.sql.NVarChar(100), input.originMappedinId ?? null)
+            .input('FloorId', dependencies.sql.NVarChar(100), input.floorId ?? null)
+            .input('Latitude', dependencies.sql.Decimal(18, 10), input.latitude ?? null)
+            .input('Longitude', dependencies.sql.Decimal(18, 10), input.longitude ?? null)
+            .input('Heading', dependencies.sql.Decimal(10, 4), input.heading ?? null)
+            .input('DefaultZoom', dependencies.sql.Decimal(10, 4), input.defaultZoom ?? null)
+            .input('IsActive', dependencies.sql.Bit, input.isActive ?? true)
+            .input('UpdatedBy', dependencies.sql.NVarChar(100), updatedBy)
+            .execute('dbo.SP_UpsertKioskDevice');
+        const row = result.recordset?.[0];
+        return row ? mapKioskRow(row) : null;
     }
 
     return {
@@ -133,24 +153,27 @@ export function createKioskRepository(dependencies: RepositoryDependencies) {
             });
         },
 
-        async upsertKioskDevice(input: KioskUpsertInput, updatedBy: string): Promise<KioskConfig | null> {
+        async upsertKioskDevice(input: KioskUpsertInput, updatedBy: string, authorize?: PortalWriteAuthorizer): Promise<KioskConfig | null> {
             return executeSafely(async () => {
-                const result = await (await request())
-                    .input('KioskId', dependencies.sql.NVarChar(100), input.kioskId)
-                    .input('DisplayName', dependencies.sql.NVarChar(200), input.displayName)
-                    .input('Description', dependencies.sql.NVarChar(500), input.description ?? null)
-                    .input('OriginType', dependencies.sql.NVarChar(30), input.originType)
-                    .input('OriginMappedinID', dependencies.sql.NVarChar(100), input.originMappedinId ?? null)
-                    .input('FloorId', dependencies.sql.NVarChar(100), input.floorId ?? null)
-                    .input('Latitude', dependencies.sql.Decimal(18, 10), input.latitude ?? null)
-                    .input('Longitude', dependencies.sql.Decimal(18, 10), input.longitude ?? null)
-                    .input('Heading', dependencies.sql.Decimal(10, 4), input.heading ?? null)
-                    .input('DefaultZoom', dependencies.sql.Decimal(10, 4), input.defaultZoom ?? null)
-                    .input('IsActive', dependencies.sql.Bit, input.isActive ?? true)
-                    .input('UpdatedBy', dependencies.sql.NVarChar(100), updatedBy)
-                    .execute('dbo.SP_UpsertKioskDevice');
-                const row = result.recordset?.[0];
-                return row ? mapKioskRow(row) : null;
+                const db = await connection();
+                if (!authorize) return upsert(db, input, updatedBy);
+
+                const tx: sql.Transaction = db.transaction();
+                await tx.begin(dependencies.sql.ISOLATION_LEVEL.SERIALIZABLE);
+                try {
+                    // Lock the row or missing key until the procedure finishes.
+                    const { recordset } = await tx.request()
+                        .input('KioskId', dependencies.sql.NVarChar(100), input.kioskId)
+                        .query(`SELECT KioskId FROM dbo.KioskDevices WITH (UPDLOCK, HOLDLOCK)
+                            WHERE KioskId=UPPER(LTRIM(RTRIM(@KioskId)));`);
+                    authorize(recordset.length ? 'edit' : 'create');
+                    const result = await upsert(tx, input, updatedBy);
+                    await tx.commit();
+                    return result;
+                } catch (error) {
+                    await tx.rollback().catch(() => {});
+                    throw error;
+                }
             });
         },
 

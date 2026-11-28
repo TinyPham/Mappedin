@@ -29,19 +29,19 @@ const versionColumns = `v.TemplateId AS templateId, v.Version AS version, v.Docu
     v.ThumbnailAssetId AS assetId, v.ThumbnailRevision AS assetRevision, v.ThumbnailSha256 AS assetSha256,
     v.Note AS note, v.RestoredFromVersion AS restoredFromVersion, v.CreatedBy AS createdBy, v.CreatedAt AS createdAt,
     v.PreviewSha256 AS previewSha256, v.VersionSha256 AS versionSha256, v.RequestSha256 AS requestSha256,
-    (SELECT m.SubCategoryID AS id FROM dbo.PortalModelTemplateSubCategories m
+    (SELECT m.SubCategoryID AS id FROM dbo.ModelTemplateCategories m
         WHERE m.TemplateId=v.TemplateId AND m.Version=v.Version ORDER BY m.SubCategoryID FOR JSON PATH) AS subCategoriesJson`;
 
 export async function assertModelTemplatesSchema(tx: sql.Transaction) {
     const [schema] = (await tx.request().query(`SELECT
-        OBJECT_ID(N'dbo.PortalModelTemplateVersions', N'U') AS versions,
-        OBJECT_ID(N'dbo.PortalModelTemplateSubCategories', N'U') AS memberships,
-        OBJECT_ID(N'dbo.PortalAssetLibraryHeads', N'U') AS assetHeads,
-        OBJECT_ID(N'dbo.PortalAssetLibraryRevisions', N'U') AS assetRevisions,
-        OBJECT_ID(N'dbo.PortalAssetLibraryReviews', N'U') AS assetReviews,
-        OBJECT_ID(N'dbo.PortalModelAssetHeads', N'U') AS modelHeads,
-        OBJECT_ID(N'dbo.PortalModelAssetRevisions', N'U') AS modelRevisions,
-        OBJECT_ID(N'dbo.PortalModelAssetReviews', N'U') AS modelReviews;`)).recordset;
+        OBJECT_ID(N'dbo.ModelTemplateVersions', N'U') AS versions,
+        OBJECT_ID(N'dbo.ModelTemplateCategories', N'U') AS memberships,
+        OBJECT_ID(N'dbo.ImageAssets', N'U') AS assetHeads,
+        OBJECT_ID(N'dbo.ImageVersions', N'U') AS assetRevisions,
+        OBJECT_ID(N'dbo.ImageReviews', N'U') AS assetReviews,
+        OBJECT_ID(N'dbo.ModelAssets', N'U') AS modelHeads,
+        OBJECT_ID(N'dbo.ModelAssetVersions', N'U') AS modelRevisions,
+        OBJECT_ID(N'dbo.ModelReviews', N'U') AS modelReviews;`)).recordset;
     if (!schema?.versions || !schema.memberships || !schema.assetHeads || !schema.assetRevisions || !schema.assetReviews ||
         !schema.modelHeads || !schema.modelRevisions || !schema.modelReviews) {
         throw new ReleaseError(503, 'WP12_TEMPLATE_SCHEMA_REQUIRED', 'Apply WP11 asset and model asset migrations plus WP12 templates on staging.');
@@ -94,9 +94,9 @@ async function thumbnailOptions(tx: sql.Transaction, types: SqlTypes, reference?
     if (reference) request.input('assetId', types.UniqueIdentifier, reference.assetId).input('revision', types.Int, reference.revision);
     const { recordset } = await request.query<ThumbnailOption>(`
         SELECT r.AssetId AS assetId, r.Revision AS revision, r.Sha256 AS sha256, r.Label AS label
-        FROM dbo.PortalAssetLibraryHeads h
-        JOIN dbo.PortalAssetLibraryRevisions r ON r.AssetId=h.AssetId
-        JOIN dbo.PortalAssetLibraryReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision
+        FROM dbo.ImageAssets h
+        JOIN dbo.ImageVersions r ON r.AssetId=h.AssetId
+        JOIN dbo.ImageReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision
         WHERE h.Kind='thumbnail' AND v.Decision='approve'
         ${reference ? 'AND r.AssetId=@assetId AND r.Revision=@revision' : ''}
         ORDER BY r.AssetId, r.Revision DESC;`);
@@ -109,8 +109,8 @@ async function modelAssetOptions(tx: sql.Transaction, types: SqlTypes, reference
     const { recordset } = await request.query<ModelAssetOption>(`
         SELECT r.AssetId AS assetId, r.Revision AS revision, r.Sha256 AS sha256,
             r.Label AS label, r.Format AS format, r.OriginalFilename AS originalFilename
-        FROM dbo.PortalModelAssetRevisions r
-        JOIN dbo.PortalModelAssetReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision
+        FROM dbo.ModelAssetVersions r
+        JOIN dbo.ModelReviews v ON v.AssetId=r.AssetId AND v.Revision=r.Revision
         WHERE v.Decision='approve' AND JSON_VALUE(r.ReportJson,'$.status')='checked'
         ${reference ? 'AND r.AssetId=@assetId AND r.Revision=@revision' : ''}
         ORDER BY r.AssetId,r.Revision DESC;`);
@@ -119,8 +119,8 @@ async function modelAssetOptions(tx: sql.Transaction, types: SqlTypes, reference
 
 export async function readModelTemplates(tx: sql.Transaction, types: SqlTypes) {
     const { recordset } = await tx.request().query<StoredVersion>(`
-        SELECT ${versionColumns} FROM dbo.PortalModelTemplateVersions v
-        WHERE v.Version=(SELECT MAX(newest.Version) FROM dbo.PortalModelTemplateVersions newest WHERE newest.TemplateId=v.TemplateId)
+        SELECT ${versionColumns} FROM dbo.ModelTemplateVersions v
+        WHERE v.Version=(SELECT MAX(newest.Version) FROM dbo.ModelTemplateVersions newest WHERE newest.TemplateId=v.TemplateId)
         ORDER BY v.TemplateId;`);
     return {
         ...envelope, templates: recordset.map(decodeVersion),
@@ -135,14 +135,14 @@ export async function readModelTemplates(tx: sql.Transaction, types: SqlTypes) {
 
 export async function readModelTemplateHistory(tx: sql.Transaction, types: SqlTypes, templateId: string) {
     const { recordset } = await versionRequest(tx, types, templateId).query<StoredVersion>(`
-        SELECT ${versionColumns} FROM dbo.PortalModelTemplateVersions v WHERE v.TemplateId=@templateId ORDER BY v.Version DESC;`);
+        SELECT ${versionColumns} FROM dbo.ModelTemplateVersions v WHERE v.TemplateId=@templateId ORDER BY v.Version DESC;`);
     if (!recordset.length) throw new ReleaseError(404, 'WP12_TEMPLATE_NOT_FOUND', 'The template does not exist.');
     return { ...envelope, templateId, versions: recordset.map(decodeVersion) };
 }
 
 export async function readModelTemplateVersion(tx: sql.Transaction, types: SqlTypes, templateId: string, version: number) {
     const [row] = (await versionRequest(tx, types, templateId).input('version', types.Int, version)
-        .query<StoredVersion>(`SELECT ${versionColumns} FROM dbo.PortalModelTemplateVersions v
+        .query<StoredVersion>(`SELECT ${versionColumns} FROM dbo.ModelTemplateVersions v
             WHERE v.TemplateId=@templateId AND v.Version=@version;`)).recordset;
     if (!row) throw new ReleaseError(404, 'PUBLICATION_TEMPLATE_NOT_FOUND', 'The template version was not found.');
     return decodeVersion(row);
@@ -175,14 +175,14 @@ async function readSelectedReferences(tx: sql.Transaction, types: SqlTypes, cand
 
 export async function previewModelTemplate(tx: sql.Transaction, types: SqlTypes, input: PreviewInput) {
     const [head] = (await versionRequest(tx, types, input.templateId).query<StoredVersion>(`
-        SELECT TOP (1) ${versionColumns} FROM dbo.PortalModelTemplateVersions v
+        SELECT TOP (1) ${versionColumns} FROM dbo.ModelTemplateVersions v
         WHERE v.TemplateId=@templateId ORDER BY v.Version DESC;`)).recordset;
     const before = head ? decodeVersion(head) : null;
     if ((before?.version ?? 0) !== input.expectedVersion) return templateVersionConflict();
     let restore: TemplateVersion | null = null;
     if (input.change.kind === 'restore' && input.change.version < input.expectedVersion) {
         const [row] = (await versionRequest(tx, types, input.templateId).input('version', types.Int, input.change.version)
-            .query<StoredVersion>(`SELECT ${versionColumns} FROM dbo.PortalModelTemplateVersions v
+            .query<StoredVersion>(`SELECT ${versionColumns} FROM dbo.ModelTemplateVersions v
                 WHERE v.TemplateId=@templateId AND v.Version=@version;`)).recordset;
         if (row) restore = decodeVersion(row);
     }
@@ -194,7 +194,7 @@ export async function applyModelTemplate(tx: sql.Transaction, types: SqlTypes, i
     const { idempotencyKey, previewSha256, ...proposal } = input;
     const requestSha256 = hashJson({ proposal, previewSha256, actor });
     const [saved] = (await tx.request().input('requestId', types.UniqueIdentifier, idempotencyKey).query<StoredVersion>(`
-        SELECT ${versionColumns} FROM dbo.PortalModelTemplateVersions v WHERE v.RequestId=@requestId;`)).recordset;
+        SELECT ${versionColumns} FROM dbo.ModelTemplateVersions v WHERE v.RequestId=@requestId;`)).recordset;
     if (saved) {
         if (saved.requestSha256 !== requestSha256) {
             throw new ReleaseError(409, 'WP12_TEMPLATE_REQUEST_CONFLICT', 'This request ID already belongs to a different apply request.');
@@ -217,16 +217,16 @@ export async function applyModelTemplate(tx: sql.Transaction, types: SqlTypes, i
         .input('createdBy', types.NVarChar(200), actor).input('createdAt', types.DateTime2(3), createdAt)
         .input('previewSha256', types.Char(64), previewSha256).input('versionSha256', types.Char(64), hashJson(candidate))
         .input('requestId', types.UniqueIdentifier, idempotencyKey).input('requestSha256', types.Char(64), requestSha256)
-        .query(`INSERT dbo.PortalModelTemplateVersions (TemplateId, Version, DocumentJson, ThumbnailAssetId, ThumbnailRevision,
+        .query(`INSERT dbo.ModelTemplateVersions (TemplateId, Version, DocumentJson, ThumbnailAssetId, ThumbnailRevision,
             ThumbnailSha256, Note, RestoredFromVersion, CreatedBy, CreatedAt, PreviewSha256, VersionSha256, RequestId, RequestSha256)
             SELECT @templateId, @version, @documentJson, @assetId, @assetRevision, @assetSha256, @note, @restoredFromVersion,
                 @createdBy, @createdAt, @previewSha256, @versionSha256, @requestId, @requestSha256
-            WHERE @expectedVersion=COALESCE((SELECT MAX(Version) FROM dbo.PortalModelTemplateVersions WHERE TemplateId=@templateId), 0);`);
+            WHERE @expectedVersion=COALESCE((SELECT MAX(Version) FROM dbo.ModelTemplateVersions WHERE TemplateId=@templateId), 0);`);
     if (inserted.rowsAffected[0] !== 1) return templateVersionConflict();
     if (subCategoryIds.length) {
         await versionRequest(tx, types, templateId).input('version', types.Int, version)
             .input('subCategoryIds', types.NVarChar(types.MAX), JSON.stringify(subCategoryIds))
-            .query(`INSERT dbo.PortalModelTemplateSubCategories (TemplateId, Version, SubCategoryID)
+            .query(`INSERT dbo.ModelTemplateCategories (TemplateId, Version, SubCategoryID)
                 SELECT @templateId, @version, CONVERT(int, value) FROM OPENJSON(@subCategoryIds);`);
     }
     return { ...envelope, replayed: false, version: { ...candidate, createdBy: actor,

@@ -5,15 +5,16 @@ import { functionText, findNodes, sourceFile, ts } from '../helpers/mainSource.m
 
 const source = readFileSync(new URL('../../main/main-function/index.ts', import.meta.url), 'utf8');
 
-test('camera bearing/pitch logs remain enabled as requested, independently of debug switches', () => {
+test('camera bearing/pitch diagnostics require debug mode to avoid logging every gesture frame', () => {
   const handler = findNodes(node => ts.isCallExpression(node) &&
     node.expression.getText(sourceFile) === 'mapView.on' && node.arguments[0]?.text === 'camera-change' &&
     ts.isArrowFunction(node.arguments[1]) && node.arguments[1].parameters[0]?.name.getText(sourceFile) === 'transform')[0]?.arguments[1];
   assert.ok(handler, 'Missing camera transform handler');
-  const logging = handler.body.statements.find(statement => ts.isExpressionStatement(statement) &&
-    ts.isCallExpression(statement.expression) && statement.expression.expression.getText(sourceFile) === 'console.log');
-  assert.ok(logging, 'Camera logging must be unconditional, matching the approved console feature');
+  const logging = handler.body.statements.find(statement => ts.isIfStatement(statement) &&
+    statement.expression.getText(sourceFile) === 'isMapRuntimeDebugEnabled()');
+  assert.ok(logging, 'Camera logging must be gated behind the existing runtime debug switch');
   assert.match(logging.getText(sourceFile), /\[Camera\].*Bearing.*Pitch/);
+  assert.match(logging.getText(sourceFile), /mapDebugLog\(/);
 });
 
 test('map dumps remain callable manually without automatic printing', () => {

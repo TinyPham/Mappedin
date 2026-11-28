@@ -38,13 +38,13 @@ export function validatePlaceListQuery(query: Record<string, unknown>) {
 export async function listPlaceInventory(db: sql.ConnectionPool, types: typeof import('mssql'), query: Record<string, unknown>) {
     const filters = validatePlaceListQuery(query);
     await assertStaging(db, types);
-    const from = `FROM dbo.PortalPlaceRegistry p
-        JOIN dbo.PortalGeometryBindingVersions g ON g.PlaceId=p.PlaceId
+    const from = `FROM dbo.PlaceRegistry p
+        JOIN dbo.GeometryBindingVersions g ON g.PlaceId=p.PlaceId
             AND g.IsCurrent=1 AND g.VersionNo=1 AND g.ReleaseState=N'published'
-        JOIN dbo.PortalSourceArtifacts s ON s.SourceArtifactId=g.SourceArtifactId
+        JOIN dbo.MapSources s ON s.SourceArtifactId=g.SourceArtifactId
             AND s.SourceKey=@sourceKey AND s.IsPublished=1
         LEFT JOIN dbo.AreaList a ON a.AreaListID=p.LegacyAreaListID
-        LEFT JOIN dbo.PortalFloorRegistry f ON f.LegacyFloorKey=NULLIF(LTRIM(RTRIM(a.FloorID)),N'')`;
+        LEFT JOIN dbo.FloorRegistry f ON f.LegacyFloorKey=NULLIF(LTRIM(RTRIM(a.FloorID)),N'')`;
     const where = `WHERE (@search IS NULL OR a.VN LIKE @search ESCAPE N'~' OR a.Name LIKE @search ESCAPE N'~'
         OR a.EN LIKE @search ESCAPE N'~' OR a.ZH LIKE @search ESCAPE N'~'
         OR a.JA LIKE @search ESCAPE N'~' OR a.KO LIKE @search ESCAPE N'~'

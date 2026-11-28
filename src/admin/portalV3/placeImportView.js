@@ -9,6 +9,7 @@ export function mountPlaceImport(parent,{request,onSaved}) {
   const root=node(parent,'details');root.className='v3-details';
   node(root,'summary','Nhập nhiều hồ sơ từ CSV');
   const body=node(root,'div');body.className='stack-form';
+  body.dataset.scopeEditor='place-import';
   node(body,'p','Tối đa 100 dòng. Để trống place_id nếu tạo địa điểm. Ô trống giữ nguyên giá trị. Dùng #CLEAR để xóa một giá trị hoặc danh sách.');
   const download=node(body,'button','Tải CSV mẫu');download.type='button';download.className='secondary-button compact';
   download.onclick=()=>{

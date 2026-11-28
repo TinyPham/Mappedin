@@ -24,13 +24,13 @@ export function assertProfileSnapshotComplete(snapshot:Snapshot,registry:PlacePr
 export async function readPlaceContentOverrides(tx:sql.Transaction):Promise<PlaceContentOverrideRow[]> {
     try {
         const ready=(await tx.request().query(`SELECT
-            CASE WHEN OBJECT_ID(N'dbo.PortalPlaceContentOverrides',N'U') IS NOT NULL THEN 1 ELSE 0 END AS OverridesReady,
-            CASE WHEN OBJECT_ID(N'dbo.PortalPlaceContentAudit',N'U') IS NOT NULL THEN 1 ELSE 0 END AS AuditReady,
-            CASE WHEN COL_LENGTH(N'dbo.PortalPlaceContentOverrides',N'ExtendedJson') IS NOT NULL THEN 1 ELSE 0 END AS ExtendedReady`)).recordset[0];
+            CASE WHEN OBJECT_ID(N'dbo.PlaceContentOverrides',N'U') IS NOT NULL THEN 1 ELSE 0 END AS OverridesReady,
+            CASE WHEN OBJECT_ID(N'dbo.PlaceContentAudit',N'U') IS NOT NULL THEN 1 ELSE 0 END AS AuditReady,
+            CASE WHEN COL_LENGTH(N'dbo.PlaceContentOverrides',N'ExtendedJson') IS NOT NULL THEN 1 ELSE 0 END AS ExtendedReady`)).recordset[0];
         if(ready?.OverridesReady!==1||ready?.AuditReady!==1)
             throw new ReleaseError(503,'CONTENT_SCHEMA_NOT_READY','WP06 content tables are required before capturing release content.');
         return (await tx.request().query(`SELECT SourceArtifactId,PlaceId,Revision,BaseContentHash,OverridesJson${ready.ExtendedReady===1?',ExtendedJson':''}
-            FROM dbo.PortalPlaceContentOverrides ORDER BY SourceArtifactId,PlaceId`)).recordset;
+            FROM dbo.PlaceContentOverrides ORDER BY SourceArtifactId,PlaceId`)).recordset;
     } catch(error) {
         if(error instanceof ReleaseError) throw error;
         throw new ReleaseError(503,'CONTENT_CAPTURE_UNAVAILABLE','Unable to read WP06 content. No release content was captured.');
@@ -40,9 +40,9 @@ export async function readPlaceContentOverrides(tx:sql.Transaction):Promise<Plac
 export async function attachPlaceProfileSnapshot(tx:sql.Transaction,types:typeof import('mssql')|undefined,
     effective:Snapshot,heads:PlaceContentOverrideRow[]):Promise<Snapshot> {
     const status=(await tx.request().query(`SELECT
-        CASE WHEN OBJECT_ID(N'dbo.PortalPlaceProfileRegistry',N'U') IS NOT NULL THEN 1 ELSE 0 END AS ProfileRegistryReady,
-        CASE WHEN OBJECT_ID(N'dbo.PortalPlaceProfileRegistryAudit',N'U') IS NOT NULL THEN 1 ELSE 0 END AS ProfileAuditReady,
-        CASE WHEN COL_LENGTH(N'dbo.PortalPlaceContentOverrides',N'ExtendedJson') IS NOT NULL THEN 1 ELSE 0 END AS ProfileExtendedReady`)).recordset[0];
+        CASE WHEN OBJECT_ID(N'dbo.PlaceProfiles',N'U') IS NOT NULL THEN 1 ELSE 0 END AS ProfileRegistryReady,
+        CASE WHEN OBJECT_ID(N'dbo.PlaceProfileAudit',N'U') IS NOT NULL THEN 1 ELSE 0 END AS ProfileAuditReady,
+        CASE WHEN COL_LENGTH(N'dbo.PlaceContentOverrides',N'ExtendedJson') IS NOT NULL THEN 1 ELSE 0 END AS ProfileExtendedReady`)).recordset[0];
     const ready=[status?.ProfileRegistryReady,status?.ProfileAuditReady,status?.ProfileExtendedReady];
     if(!ready.some(value=>value===1))return effective; // Historical schema 1 capture before additive migration.
     if(!ready.every(value=>value===1)||!types)

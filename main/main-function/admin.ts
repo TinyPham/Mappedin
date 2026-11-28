@@ -1,3 +1,6 @@
+import { can, canManageAccounts, panelAllowed } from '../../src/admin/account/permissions.js';
+import { createAccountManager } from '../../src/admin/account/accountView.js';
+import { createScopedControls } from '../../src/admin/account/scopedControls.js';
 import { toLocationEditor, diffLocationEditor, locationSearchScore, applyPlaceContent, toPlaceContentChanges } from '../../src/admin/locations/locationAdapter.js';
 import { PORTAL_SECTIONS, resolvePortalRoute, portalSectionPath } from '../../src/admin/portalRoutes.js';
 import { createPlaceInventoryView } from '../../src/admin/places/placeInventoryView.js';
@@ -12,11 +15,15 @@ import { createModelAssetsView } from '../../src/admin/models/modelAssetsView.js
 import { createRuntimeConfigView } from '../../src/admin/runtime/runtimeConfigView.js';
 import { createStagingWorkflowView } from '../../src/admin/stagingWorkflowView.js';
 import { createPortalV3View } from '../../src/admin/portalV3/portalView.js';
+import { mountStoreWorkspace } from '../../src/admin/portalV3/storeWorkspaceView.js';
 
 interface AdminSession {
   authenticated: boolean;
   username: string;
-  role: string;
+  role: 'admin' | 'operator';
+  permissions: string[] | null;
+  accountManagement?: boolean;
+  placeRestricted?: boolean;
   mustChangePassword: boolean;
   authMode: 'database' | 'legacy';
 }
@@ -77,6 +84,12 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 const API_BASE_URL = `${window.location.origin}/api`;
 
 let session: AdminSession | null = null;
+let accountManager: ReturnType<typeof createAccountManager> | null = null;
+let scopedControls: ReturnType<typeof createScopedControls> | null = null;
+let closeStoreWorkspace: (() => void) | null = null;
+const has = (feature: string, ...actions: string[]) => can(session, feature, ...actions);
+const fullAdmin = () => Boolean(session?.authenticated && session.role === 'admin' && !session.mustChangePassword);
+const databaseWrite = (feature: string, ...actions: string[]) => session?.authMode === 'database' && has(feature, ...actions);
 let languages: Language[] = [];
 let categories: Category[] = [];
 // Inventory memberships are SubCategoryID, independent of parent CategoryID.
@@ -88,6 +101,7 @@ let currentLocation: LocationData | null = null;
 let legacyLocationWrites = false;
 let versionedLocationWrites = false;
 let stagingWorkflows = false;
+let storeWorkspaceEnabled = false;
 let kioskWrites = false;
 let legacyMapOrigin: string | null = null;
 let portalV3Site: string | null = null;
@@ -110,6 +124,20 @@ let stagingWorkflowView: ReturnType<typeof createStagingWorkflowView> | null = n
 let portalV3View: ReturnType<typeof createPortalV3View> | null = null;
 
 async function apiRequest(path: string, options: RequestInit = {}, responseType: 'json' | 'blob' = 'json') {
+  if (session?.role === 'operator' && /^\/v1(?:\/|$)/i.test(path)) throw new PortalApiError(403, 'Chức năng xem trước chỉ dành cho quản trị viên.');
+  const requestingSession = session;
+  if (session?.role === 'operator') {
+    const route = path.split('?')[0];
+    const read = !options.method || options.method === 'GET';
+    if (read && route === '/admin/releases' && !has('releases')) throw new PortalApiError(403, 'Cần quyền xem phát hành để chọn bản chụp. Vẫn có thể tải nhật ký nếu được cấp quyền duyệt.');
+    if (read && route.startsWith('/admin/staging-publications') && !has('models')) throw new PortalApiError(403, 'Cần quyền xem model để đọc bản phát hành nội bộ.');
+    if (read && route.startsWith('/admin/v3/settings/') && !has('runtime-settings')) throw new PortalApiError(403, 'Cần quyền xem cấu hình để mở hồ sơ địa điểm.');
+    if (read && route === '/admin/v3/places' && new URLSearchParams(path.split('?')[1]).get('picker') === 'true' && !has('places')) {
+      // The commerce list can be read without loading the separate place inventory.
+      // Scoped controls disallow saving linked entities when the picker is unavailable.
+      return {items: []};
+    }
+  }
   const headers = new Headers(options.headers || {});
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -122,7 +150,7 @@ async function apiRequest(path: string, options: RequestInit = {}, responseType:
   let data: any = null;
   try { data = await response.json(); } catch { data = null; }
   if (!response.ok) {
-    if (response.status === 401 && path !== '/auth/login' && !options.signal?.aborted) showLogin();
+    if (response.status === 401 && !['/auth/login','/auth/change-password'].includes(path) && !options.signal?.aborted && requestingSession === session) showLogin();
     throw new PortalApiError(response.status, data?.error || `Request failed (${response.status})`, data?.code);
   }
   return data;
@@ -135,6 +163,16 @@ function setMessage(id: string, message = '', error = false) {
 }
 
 function showLogin() {
+  session = null;
+  accountManager?.invalidate();
+  closeStoreWorkspace?.();
+  closeStoreWorkspace = null;
+  scopedControls?.refresh();
+  portalV3View?.invalidate();
+  byId<HTMLFormElement>('change-password-form').reset();
+  byId<HTMLFormElement>('admin-login-form').reset();
+  if (byId<HTMLDialogElement>('location-dialog').open) byId<HTMLDialogElement>('location-dialog').close();
+  locations = {}; languages = []; categories = []; placeCategories = []; kiosks = []; models = [];
   resetPortalCapabilities();
   locationLoadSequence++;
   currentLocation = null;
@@ -157,6 +195,10 @@ function showLogin() {
 
 function showPortal(current: AdminSession) {
   session = current;
+  byId<HTMLElement>('account-role').textContent = current.role === 'admin' ? 'Quản trị viên' : 'Vận hành';
+  updateScopedNavigation();
+  scopedControls?.refresh();
+  document.querySelectorAll<HTMLElement>('[data-section-panel]').forEach(panel=>panel.classList.remove('active'));
   byId<HTMLElement>('admin-login-view').hidden = true;
   byId<HTMLElement>('admin-portal-view').hidden = false;
   byId<HTMLElement>('admin-current-user').textContent = current.username;
@@ -170,7 +212,7 @@ function showPortal(current: AdminSession) {
     banner.textContent = 'Portal đang dùng tài khoản legacy từ biến môi trường. Hãy áp dụng migration AdminUsers để bật đổi mật khẩu trực tiếp và thu hồi phiên theo TokenVersion.';
   } else if (current.mustChangePassword) {
     banner.hidden = false;
-    banner.textContent = 'Tài khoản yêu cầu đổi mật khẩu. Hãy mở mục Tài khoản để cập nhật ngay.';
+    banner.textContent = 'Tài khoản yêu cầu đổi mật khẩu. Vui lòng đổi mật khẩu để tiếp tục.';
   } else {
     banner.hidden = true;
   }
@@ -191,23 +233,70 @@ function getRequestedAdminNextPath() {
 
 function continueToRequestedAdminRoute() {
   const next = getRequestedAdminNextPath();
-  if (!next || !legacyMapOrigin || !session) return false;
+  if (!next || !legacyMapOrigin || !fullAdmin()) return false;
   window.location.assign(new URL(next, legacyMapOrigin).href);
   return true;
 }
 
-const sectionTitles: Record<string, string> = { ...PORTAL_SECTIONS, 'not-found': 'Không tìm thấy trang' };
+const storeWorkspaceSection = 'store-workspace';
+const storeWorkspacePath = '/admin/store-workspace';
+const sectionTitles: Record<string, string> = {...PORTAL_SECTIONS, [storeWorkspaceSection]: 'Không gian cửa hàng', 'not-found': 'Không tìm thấy trang'};
 let activePortalUrl = `${window.location.pathname}${window.location.search}`;
 
 function sectionFromPath() {
+  if (window.location.pathname.replace(/\/+$/, '').toLowerCase() === storeWorkspacePath) return storeWorkspaceSection;
   return resolvePortalRoute(window.location.pathname)?.section || 'dashboard';
 }
 
+function sectionPath(section: string) {
+  return section === storeWorkspaceSection ? storeWorkspacePath : portalSectionPath(section);
+}
+
+function sectionAllowed(section: string, panel = 'places') {
+  if (!session?.authenticated) return false;
+  if (section === 'account') return true;
+  if (session.mustChangePassword) return false;
+  if (section === storeWorkspaceSection) {
+    return storeWorkspaceEnabled && (session.placeRestricted === true || (fullAdmin() && session.authMode === 'database'));
+  }
+  if (session.placeRestricted === true) return false;
+  if (section === 'not-found') return true;
+  if (stagingOnlySections.has(section) && !stagingWorkflows) return false;
+  if (section === 'place-management') {
+    return Boolean(portalV3Site) && panelAllowed(session, panel)
+      && (panel !== 'trial' || portalV3Features.partnerTrial)
+      && (panel !== 'engagement' || portalV3Features.engagementFixtures);
+  }
+  return has(section);
+}
+
+function updateScopedNavigation() {
+  document.querySelectorAll<HTMLElement>('[data-admin-section]').forEach(button => {
+    button.hidden = !sectionAllowed(button.dataset.adminSection || '', button.dataset.v3Panel || 'places');
+  });
+  document.querySelectorAll<HTMLElement>('.portal-nav .nav-group-label').forEach(label => {
+    let next = label.nextElementSibling as HTMLElement | null;
+    let visible = false;
+    while (next && !next.classList.contains('nav-group-label')) {
+      if (!next.hidden) visible = true;
+      next = next.nextElementSibling as HTMLElement | null;
+    }
+    label.hidden = !visible;
+  });
+}
+function fallbackSection() {
+  if (session?.mustChangePassword) return {section:'account',panel:undefined};
+  for (const button of document.querySelectorAll<HTMLElement>('.portal-nav [data-admin-section]')) {
+    const section = button.dataset.adminSection || '';
+    if (section !== 'account' && sectionAllowed(section, button.dataset.v3Panel || 'places'))
+      return {section,panel:button.dataset.v3Panel};
+  }
+  return {section:'account',panel:undefined};
+}
 function updateSidebar(section: string, panel: string | null = null) {
-  const parentSection = section === 'places' || (section === 'place-management' && (!panel || panel === 'places'))
-    ? 'locations' : section === 'approvals' ? 'releases' : section;
   document.querySelectorAll<HTMLElement>('.portal-nav [data-admin-section]').forEach(button => {
-    const selected = button.dataset.adminSection === parentSection;
+    const selected = button.dataset.adminSection === section &&
+      (section !== 'place-management' || button.dataset.v3Panel === (panel || 'places'));
     button.classList.toggle('active', selected);
     if (selected) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
@@ -215,15 +304,23 @@ function updateSidebar(section: string, panel: string | null = null) {
 }
 
 function activateSection(section: string, pushHistory = true, panel?: string) {
-  if ((placeInventory?.canLeave && !placeInventory.canLeave()) || floorPlanningView?.isApplying() ||
-      categoryPlanningView?.isApplying() || assetLibraryView?.isApplying() || stagingWorkflowView?.isApplying()) {
+  if (!session) return;
+  if (!session.mustChangePassword && ((placeInventory?.canLeave && !placeInventory.canLeave()) || floorPlanningView?.isApplying() ||
+      categoryPlanningView?.isApplying() || assetLibraryView?.isApplying() || stagingWorkflowView?.isApplying())) {
     if (!pushHistory) window.history.pushState({}, '', activePortalUrl);
     return;
   }
-  if (!sectionTitles[section]) section = 'dashboard';
-  if ((!stagingWorkflows && stagingOnlySections.has(section)) || (section === 'place-management' && !portalV3Site)) {
-    section = 'dashboard';
-    if (!pushHistory) window.history.replaceState({}, '', '/admin');
+  if (!sectionTitles[section]) section = 'not-found';
+  const requestedPanel = panel ?? (pushHistory ? 'places' : new URLSearchParams(window.location.search).get('panel') ?? 'places');
+  if (!sectionAllowed(section, requestedPanel)) {
+    const fallback = fallbackSection();
+    section = fallback.section;
+    panel = fallback.panel;
+    const path = sectionPath(section) + (panel ? '?' + new URLSearchParams({panel}) : '');
+    window.history.replaceState({}, '', path);
+    pushHistory = false;
+  } else if (section === 'place-management') {
+    panel = requestedPanel;
   }
   document.querySelectorAll<HTMLElement>('[data-section-panel]').forEach((panel) => {
     panel.classList.toggle('active', panel.dataset.sectionPanel === section);
@@ -236,30 +333,39 @@ function activateSection(section: string, pushHistory = true, panel?: string) {
   });
   byId<HTMLElement>('portal-page-title').textContent = sectionTitles[section];
   if (pushHistory) {
-    const nextPath = portalSectionPath(section) + (section === 'place-management' && panel ? `?${new URLSearchParams({panel})}` : '');
-    if (window.location.pathname !== portalSectionPath(section) || (section === 'place-management' && panel && activePortalUrl !== nextPath)) {
+    const nextPath = sectionPath(section) + (section === 'place-management' && panel ? `?${new URLSearchParams({panel})}` : '');
+    if (window.location.pathname !== sectionPath(section) || (section === 'place-management' && panel && activePortalUrl !== nextPath)) {
       window.history.pushState({ section }, '', nextPath);
     }
   }
   const params = new URLSearchParams(window.location.search);
   updateSidebar(section, params.get('panel'));
+  if (section === 'account' && canManageAccounts(session)) accountManager?.open({storeWorkspace:storeWorkspaceEnabled});
+  else accountManager?.invalidate();
+  if (section === storeWorkspaceSection) {
+    closeStoreWorkspace ??= mountStoreWorkspace(byId<HTMLElement>('store-workspace-content'), {request:apiRequest});
+  } else {
+    closeStoreWorkspace?.();
+    closeStoreWorkspace = null;
+  }
   if (section === 'places' && session) void placeInventory?.load({fromLocation: true});
   else placeInventory?.invalidate();
   if (section === 'place-management' && session && portalV3Site) {
     portalV3View?.open({site:portalV3Site,query:params.get('q')??'',placeId:params.get('place'),panel:params.get('panel')??'places',
       channel:params.get('channel')??'web',features:portalV3Features});
+    scopedControls?.refresh();
   } else portalV3View?.invalidate();
   if (section === 'releases' && session) void releasesView?.load({fromLocation: true});
   else releasesView?.invalidate();
   if (section === 'floors' && session && stagingWorkflows) {
-    void floorPlanningView?.open({canWrite: session.authMode === 'database' && !session.mustChangePassword});
+    void floorPlanningView?.open({canWrite: databaseWrite('floors','edit')});
   } else floorPlanningView?.invalidate();
   if (section === 'categories' && session && stagingWorkflows) {
-    void categoryPlanningView?.open({canWrite: session.authMode === 'database' && !session.mustChangePassword});
+    void categoryPlanningView?.open({canWrite: databaseWrite('categories','edit')});
   } else categoryPlanningView?.invalidate();
   if (section === 'assets' && session) {
     void assetLibraryView?.open({
-      allowed: session.authenticated && session.role === 'admin' && session.authMode === 'database' && !session.mustChangePassword
+      allowed: session.authMode === 'database' && has('assets')
     });
   } else assetLibraryView?.invalidate();
   if (section !== 'models') {
@@ -268,17 +374,18 @@ function activateSection(section: string, pushHistory = true, panel?: string) {
     modelAssetsView?.invalidate();
     modelTemplatesView?.invalidate();
   } else if (session && stagingWorkflows) {
-    const writable = session.role === 'admin' && session.authMode === 'database' && !session.mustChangePassword;
+    const writable = databaseWrite('models','create') || databaseWrite('models','edit') || databaseWrite('models','approve');
     void modelAssetsView?.open({writable});
     void modelTemplatesView?.open({writable});
   }
   if (section === 'runtime-settings' && session) {
-    void runtimeConfigView?.open({writable: session.authMode === 'database' && !session.mustChangePassword});
+    void runtimeConfigView?.open({writable: databaseWrite('runtime-settings','edit')});
   } else runtimeConfigView?.invalidate();
   if ((section === 'integrations' || section === 'approvals') && session) {
-    void stagingWorkflowView?.open(section, session.role === 'admin' && session.authMode === 'database' && !session.mustChangePassword);
+    void stagingWorkflowView?.open(section, session.authMode === 'database' && has(section));
   } else stagingWorkflowView?.invalidate();
   activePortalUrl = `${window.location.pathname}${window.location.search}`;
+  scopedControls?.refresh();
 }
 
 function getLocationName(location: LocationData) {
@@ -292,14 +399,15 @@ function getCategoryName(id: number) {
 }
 
 function setPortalCapabilities(data: any) {
-  legacyLocationWrites = data?.portalCapabilities?.legacyLocationWrites === true;
-  versionedLocationWrites = data?.portalCapabilities?.versionedLocationWrites === true;
+  legacyLocationWrites = fullAdmin() && data?.portalCapabilities?.legacyLocationWrites === true;
+  versionedLocationWrites = Boolean(has('places','edit') && data?.portalCapabilities?.versionedLocationWrites === true);
   stagingWorkflows = data?.portalCapabilities?.stagingWorkflows === true;
+  storeWorkspaceEnabled = data?.portalCapabilities?.storeWorkspace === true;
   const kioskCapability = data?.portalCapabilities?.kioskWrites;
   kioskWrites = kioskCapability === true || (kioskCapability === undefined && legacyLocationWrites);
   const configuredMapOrigin = data?.portalCapabilities?.legacyMapOrigin;
   legacyMapOrigin = legacyLocationWrites ? window.location.origin : null;
-  if (typeof configuredMapOrigin === 'string') {
+  if (fullAdmin() && typeof configuredMapOrigin === 'string') {
     try {
       const url = new URL(configuredMapOrigin);
       if (url.protocol === 'https:' && url.origin === configuredMapOrigin) legacyMapOrigin = url.origin;
@@ -308,7 +416,7 @@ function setPortalCapabilities(data: any) {
   portalV3Site = typeof data?.portalCapabilities?.portalV3?.siteId === 'string' ? data.portalCapabilities.portalV3.siteId : null;
   portalV3Features = {partnerTrial: data?.portalCapabilities?.portalV3?.partnerTrial === true,
     engagementFixtures: data?.portalCapabilities?.portalV3?.engagementFixtures === true,
-    fixtures: Boolean(portalV3Site) && data?.portalCapabilities?.portalV3?.fixtures === true};
+    fixtures: fullAdmin() && Boolean(portalV3Site) && data?.portalCapabilities?.portalV3?.fixtures === true};
   const banner = document.querySelector<HTMLElement>('.portal-environment');
   if (banner) {
     const environment = data?.portalCapabilities?.environment;
@@ -328,17 +436,11 @@ function setPortalCapabilities(data: any) {
       else { link.removeAttribute('target'); link.removeAttribute('rel'); }
     } else link.removeAttribute('href');
   });
-  document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>('#kiosk-admin-form input, #kiosk-admin-form textarea, #kiosk-admin-form select, #kiosk-save, #kiosk-new').forEach(control => {control.disabled = !kioskWrites;});
-  byId<HTMLElement>('kiosk-read-only').hidden = kioskWrites;
-  byId<HTMLElement>('kiosk-new').hidden = !kioskWrites;
-  byId<HTMLElement>('kiosk-save').hidden = !kioskWrites;
+  updateKioskWriteControls();
   updateKioskLaunchLink();
   if (!portalV3Site) portalV3View?.invalidate();
   document.querySelectorAll<HTMLElement>('[data-v3-only]').forEach(element => {element.hidden = !portalV3Site;});
-  document.querySelectorAll<HTMLElement>('.portal-nav [data-admin-section]').forEach(button => {
-    button.hidden = (!stagingWorkflows && stagingOnlySections.has(button.dataset.adminSection || ''))
-      || (button.hasAttribute('data-v3-only') && !portalV3Site);
-  });
+  updateScopedNavigation();
   document.querySelectorAll<HTMLElement>('[data-staging-content]').forEach(panel => {
     panel.hidden = !stagingWorkflows;
   });
@@ -377,26 +479,33 @@ async function loadInitialData() {
   const data = await apiRequest('/init-data');
   if (!loadingSession || session !== loadingSession) return;
   setPortalCapabilities(data);
+  if (loadingSession.placeRestricted === true) return;
   languages = Array.isArray(data?.languages) ? data.languages : [];
   categories = Array.isArray(data?.categories) ? data.categories : [];
   placeCategories = Array.isArray(data?.subcategories) ? data.subcategories : [];
   if (!stagingWorkflows) renderOperationalInventory(data);
   placeInventory?.setCategories(placeCategories);
-  locations = data?.locations && typeof data.locations === 'object' ? data.locations : {};
+  locations = has('locations') && data?.locations && typeof data.locations === 'object' ? data.locations : {};
   renderLocationFilters();
   renderLocations();
-  byId<HTMLElement>('dashboard-location-count').textContent = String(Object.keys(locations).length);
+  byId<HTMLElement>('dashboard-location-count').textContent = has('locations') && data?.locations ? String(Object.keys(locations).length) : '—';
 }
 
 async function loadKiosks() {
+  const loadingSession = session;
+  if (!has('kiosks')) return;
   const data = await apiRequest('/admin/kiosks');
+  if (!loadingSession || session !== loadingSession) return;
   kiosks = Array.isArray(data) ? data : [];
   renderKiosks();
   byId<HTMLElement>('dashboard-kiosk-count').textContent = String(kiosks.length);
 }
 
 async function loadModels() {
+  const loadingSession = session;
+  if (!has('models')) return;
   const data = await apiRequest('/models');
+  if (!loadingSession || session !== loadingSession) return;
   models = Array.isArray(data) ? data : [];
   renderModels();
   byId<HTMLElement>('dashboard-model-count').textContent = String(models.length);
@@ -406,8 +515,10 @@ async function loadPortalData() {
   resetPortalCapabilities();
   const loadingSession = session;
   const banner = byId<HTMLElement>('portal-global-message');
-  banner.hidden = true;
-  const results = await Promise.allSettled([loadInitialData(), loadKiosks(), loadModels()]);
+  if (!loadingSession || loadingSession.mustChangePassword) return;
+  banner.hidden = loadingSession.authMode !== 'legacy';
+  for (const id of ['dashboard-location-count','dashboard-kiosk-count','dashboard-model-count']) byId<HTMLElement>(id).textContent = '—';
+  const results = await Promise.allSettled([loadInitialData(), ...(has('kiosks') ? [loadKiosks()] : []), ...(has('models') ? [loadModels()] : [])]);
   if (!loadingSession || session !== loadingSession) return;
   const failed = results.filter((result) => result.status === 'rejected');
   if (failed.length) {
@@ -473,7 +584,7 @@ function selectKiosk(kiosk: KioskRecord) {
   byId<HTMLInputElement>('kiosk-heading').value = kiosk.heading === null ? '' : String(kiosk.heading);
   byId<HTMLInputElement>('kiosk-default-zoom').value = kiosk.defaultZoom === null ? '' : String(kiosk.defaultZoom);
   byId<HTMLInputElement>('kiosk-is-active').checked = kiosk.isActive;
-  byId<HTMLElement>('kiosk-form-title').textContent = kiosk.kioskId ? `${kioskWrites ? 'Sửa' : 'Chi tiết'} ${kiosk.kioskId}` : kioskWrites ? 'Kiosk mới' : 'Thông tin kiosk';
+  updateKioskWriteControls();
   updateKioskOriginFields();
   updateKioskLaunchLink();
   renderKiosks();
@@ -484,6 +595,29 @@ function updateKioskOriginFields() {
   const type = byId<HTMLSelectElement>('kiosk-origin-type').value;
   byId<HTMLElement>('kiosk-origin-object-fields').hidden = type !== 'mappedinObject';
   byId<HTMLElement>('kiosk-origin-coordinate-fields').hidden = type !== 'coordinate';
+}
+
+function kioskAction() {
+  return selectedKioskId ? 'edit' : 'create';
+}
+
+function updateKioskWriteControls() {
+  const action = kioskAction();
+  const canCreate = kioskWrites && has('kiosks', 'create');
+  const writable = kioskWrites && has('kiosks', action);
+  const form = byId<HTMLFormElement>('kiosk-admin-form');
+  form.dataset.scopeAction = action;
+  for (const control of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, textarea, select')) {
+    control.disabled = !writable;
+  }
+  const create = byId<HTMLButtonElement>('kiosk-new');
+  const save = byId<HTMLButtonElement>('kiosk-save');
+  create.hidden = create.disabled = !canCreate;
+  save.hidden = save.disabled = !writable;
+  byId<HTMLElement>('kiosk-read-only').hidden = writable;
+  byId<HTMLElement>('kiosk-form-title').textContent = selectedKioskId
+    ? `${writable ? 'Sửa' : 'Chi tiết'} ${selectedKioskId}`
+    : writable ? 'Kiosk mới' : 'Thông tin kiosk';
 }
 
 function updateKioskLaunchLink() {
@@ -516,7 +650,7 @@ function readKioskForm(): KioskRecord {
 
 async function saveKiosk(event: Event) {
   event.preventDefault();
-  if (!kioskWrites) return;
+  if (!kioskWrites || !has('kiosks', kioskAction())) return;
   const payload = readKioskForm();
   if (!payload.kioskId || !payload.displayName) {
     setMessage('kiosk-form-message', 'Mã kiosk và tên hiển thị là bắt buộc.', true);
@@ -621,7 +755,7 @@ function setLocationFieldsDisabled(disabled: boolean) {
 }
 
 async function openLocationDialog(mappedinId: string | null) {
-  if (portalV3Site && mappedinId) {
+  if (sectionAllowed('place-management','places') && mappedinId) {
     window.history.pushState({}, '', `/admin/place-management?${new URLSearchParams({q:mappedinId})}`);
     activateSection('place-management', false);
     return;
@@ -667,7 +801,7 @@ async function openLocationDialog(mappedinId: string | null) {
       byId<HTMLInputElement>('editorImageUrl').disabled = true;
     }
     byId<HTMLButtonElement>('btnSave').disabled = !editable;
-    placeLink.hidden = legacyLocationWrites;
+    placeLink.hidden = legacyLocationWrites || !sectionAllowed('places');
     setMessage('location-form-message', legacyLocationWrites ? '' : currentPlaceContent
       ? 'Lưu nội dung vào bản nháp. Quản lý ảnh trong hồ sơ Place.'
       : 'Dữ liệu nguồn chỉ đọc trong quy trình này. Mở hồ sơ Place để chỉnh sửa nội dung theo phiên bản.');
@@ -675,7 +809,7 @@ async function openLocationDialog(mappedinId: string | null) {
     if (token !== locationLoadSequence || !dialog.open) return;
     const duplicateSource = error.code === 'DUPLICATE_SOURCE_ID' || error.message === 'DUPLICATE_SOURCE_ID';
     const duplicateInformation = error.code === 'DUPLICATE_INFORMATION';
-    placeLink.hidden = !stagingWorkflows || !(duplicateSource || duplicateInformation || versionedLocationWrites);
+    placeLink.hidden = !sectionAllowed('places') || !(duplicateSource || duplicateInformation || versionedLocationWrites);
     setMessage('location-form-message', duplicateSource
       ? (stagingWorkflows ? 'Mappedin ID có nhiều bản ghi nguồn. Mở hồ sơ Place để chọn hồ sơ cần chỉnh sửa.' : 'Không xác định được bản ghi khu vực để chỉnh sửa.')
       : duplicateInformation ? (stagingWorkflows ? 'Khu vực có nhiều bản ghi thông tin nguồn. Mở hồ sơ Place để kiểm tra dữ liệu.' : 'Khu vực có nhiều bản ghi thông tin. Cần kiểm tra dữ liệu trước khi chỉnh sửa.')
@@ -684,6 +818,7 @@ async function openLocationDialog(mappedinId: string | null) {
 }
 
 async function saveLocation() {
+  if (!fullAdmin() && !has('places','edit')) return;
   if (!legacyLocationWrites && !currentPlaceContent) return setMessage('location-form-message', 'Mở hồ sơ Place để chỉnh sửa nội dung theo phiên bản.', true);
   if (!currentLocation || (!currentPlaceContent && !currentLocation.revision)) return setMessage('location-form-message', 'Cần tải lại hồ sơ trước khi sửa.', true);
   const token = locationLoadSequence;
@@ -756,19 +891,31 @@ function renderModels() {
 
 async function changePassword(event: Event) {
   event.preventDefault();
+  if (!session || session.authMode !== 'database') return;
+  const changingSession = session;
   const currentPassword = byId<HTMLInputElement>('current-password').value;
   const newPassword = byId<HTMLInputElement>('new-password').value;
   const confirm = byId<HTMLInputElement>('confirm-password').value;
   if (newPassword !== confirm) return setMessage('change-password-message', 'Mật khẩu nhập lại không khớp.', true);
+  byId<HTMLFormElement>('change-password-form').reset();
   try {
     const next = await apiRequest('/auth/change-password', {
       method: 'POST', body: JSON.stringify({ currentPassword, newPassword })
     });
-    session = { ...(session as AdminSession), ...next, authMode: 'database' };
+    if (session !== changingSession) return;
+    session = { ...changingSession, ...next, authMode: 'database' };
     byId<HTMLFormElement>('change-password-form').reset();
     setMessage('change-password-message', 'Đổi mật khẩu thành công. Các JWT cũ đã bị thu hồi.');
-    if (session) showPortal(session);
+    if (session) {
+      const updatedSession = session;
+      showPortal(updatedSession);
+      await loadPortalData();
+      if (session === updatedSession) {
+        activateSection(updatedSession.placeRestricted === true && storeWorkspaceEnabled ? storeWorkspaceSection : 'account', true);
+      }
+    }
   } catch (error: any) {
+    if (session !== changingSession) return;
     setMessage('change-password-message', error.message || 'Không thể đổi mật khẩu.', true);
   }
 }
@@ -777,13 +924,15 @@ async function login(event: Event) {
   event.preventDefault();
   const username = byId<HTMLInputElement>('admin-login-username').value.trim();
   const password = byId<HTMLInputElement>('admin-login-password').value;
+  byId<HTMLFormElement>('admin-login-form').reset();
   setMessage('admin-login-error');
   try {
     const current = await apiRequest('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }) as AdminSession;
     showPortal(current);
+    if (current.mustChangePassword) { activateSection('account', true); return; }
     await loadPortalData();
     if (continueToRequestedAdminRoute()) return;
-    if (session) activateSection(sectionFromPath(), false);
+    if (session === current) activateSection(sectionFromPath(), false);
   } catch (error: any) {
     const message = error.status === 429 ? 'Tài khoản đang tạm khóa do đăng nhập sai nhiều lần.' : 'Tên đăng nhập hoặc mật khẩu không đúng.';
     setMessage('admin-login-error', message, true);
@@ -819,7 +968,9 @@ function bindEvents() {
 
   byId<HTMLInputElement>('kiosk-search').addEventListener('input', renderKiosks);
   byId<HTMLButtonElement>('kiosk-refresh').addEventListener('click', () => void loadKiosks());
-  byId<HTMLButtonElement>('kiosk-new').addEventListener('click', () => { if (kioskWrites) selectKiosk(emptyKiosk()); });
+  byId<HTMLButtonElement>('kiosk-new').addEventListener('click', () => {
+    if (kioskWrites && has('kiosks', 'create')) selectKiosk(emptyKiosk());
+  });
   byId<HTMLFormElement>('kiosk-admin-form').addEventListener('submit', saveKiosk);
   byId<HTMLSelectElement>('kiosk-origin-type').addEventListener('change', updateKioskOriginFields);
   byId<HTMLInputElement>('kiosk-id').addEventListener('input', updateKioskLaunchLink);
@@ -832,6 +983,8 @@ function bindEvents() {
 }
 
 async function init() {
+  accountManager = createAccountManager({root:byId<HTMLElement>('account-manager'),request:apiRequest});
+  scopedControls = createScopedControls({getSession:()=>session});
   placeInventory = createPlaceInventoryView({request: apiRequest,
     categoryName: (id: number) => {
       const category = placeCategories.find(item => item.id === id);
@@ -849,6 +1002,7 @@ async function init() {
   stagingWorkflowView = createStagingWorkflowView({request: apiRequest});
   portalV3View = createPortalV3View({root:byId<HTMLElement>('portal-v3-content'),request:apiRequest,
     navigate: (panel: string, channel: string) => {
+      if (!sectionAllowed('place-management',panel)) return;
       const params = new URLSearchParams(window.location.search);
       if (panel === 'places') params.delete('panel');
       else { params.set('panel',panel); params.delete('q'); params.delete('place'); }
@@ -865,10 +1019,11 @@ async function init() {
   try {
     const current = await apiRequest('/auth/me') as AdminSession;
     showPortal(current);
+    if (current.mustChangePassword) { activateSection('account', true); return; }
     selectKiosk(emptyKiosk());
     await loadPortalData();
     if (continueToRequestedAdminRoute()) return;
-    if (session) activateSection(sectionFromPath(), false);
+    if (session === current) activateSection(sectionFromPath(), false);
   } catch {
     showLogin();
   }

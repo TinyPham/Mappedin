@@ -70,15 +70,26 @@
         <button type="button" class="nav-item" data-admin-section="kiosks">Kiosk</button>
         <span class="nav-group-label">Nội dung và dịch vụ</span>
         <button type="button" class="nav-item" data-admin-section="locations">Khu vực & POI</button>
+        <button type="button" class="nav-item" data-admin-section="places">Hồ sơ Place</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="places" data-v3-only hidden>Quản lý nội dung</button>
         <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="service" data-v3-only hidden>Dịch vụ sân bay</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="partner" data-v3-only hidden>Đối tác</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="campaign" data-v3-only hidden>Ưu đãi</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="bookings" data-v3-only hidden>Đặt chỗ</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="providers" data-v3-only hidden>Nguồn kết nối</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="settings" data-v3-only hidden>Cấu hình nội dung</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="metrics" data-v3-only hidden>Báo cáo tương tác</button>
+        <button type="button" class="nav-item" data-admin-section="place-management" data-v3-panel="release" data-v3-only hidden>Phát hành nội dung</button>
         <button type="button" class="nav-item" data-admin-section="categories">Danh mục</button>
         <button type="button" class="nav-item" data-admin-section="floors">Tòa nhà và tầng</button>
         <button type="button" class="nav-item" data-admin-section="assets">Thư viện tài nguyên</button>
         <button type="button" class="nav-item" data-admin-section="models">Model 3D</button>
         <span class="nav-group-label">Hệ thống</span>
         <button type="button" class="nav-item" data-admin-section="releases">Quản lý phát hành</button>
+        <button type="button" class="nav-item" data-admin-section="approvals">Duyệt và lên lịch</button>
         <button type="button" class="nav-item" data-admin-section="runtime-settings">Cấu hình hiển thị</button>
         <button type="button" class="nav-item" data-admin-section="integrations">Tích hợp dữ liệu</button>
+        <button type="button" class="nav-item" data-admin-section="store-workspace" hidden>Không gian cửa hàng</button>
         <button type="button" class="nav-item" data-admin-section="account">Tài khoản</button>
       </nav>
 
@@ -1031,6 +1042,10 @@
         </div>
       </section>
 
+      <section class="admin-section" id="section-store-workspace" data-section-panel="store-workspace">
+        <div id="store-workspace-content" class="stack-form"></div>
+      </section>
+
       <section class="admin-section" id="section-account" data-section-panel="account">
         <div class="section-toolbar">
           <div>
@@ -1042,7 +1057,7 @@
             <h3>Phiên hiện tại</h3>
             <dl class="definition-list">
               <div><dt>Tên đăng nhập</dt><dd id="account-username">—</dd></div>
-              <div><dt>Vai trò</dt><dd>Quản trị viên</dd></div>
+              <div><dt>Vai trò</dt><dd id="account-role">—</dd></div>
               <div><dt>Nguồn tài khoản</dt><dd id="account-auth-mode">—</dd></div>
             </dl>
           </article>
@@ -1068,6 +1083,51 @@
             </form>
           </article>
         </div>
+        <article id="account-manager" class="panel-card stack-form" hidden>
+          <div class="section-toolbar">
+            <h2>Quản lý tài khoản vận hành</h2>
+            <div class="form-actions">
+              <button id="account-user-refresh" class="secondary-button" type="button">Tải lại</button>
+              <button id="account-user-new" class="primary-button" type="button">Tạo tài khoản</button>
+            </div>
+          </div>
+          <p id="account-manager-message" class="form-message" role="status" aria-live="polite"></p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th>Yêu cầu đổi mật khẩu</th><th>Đăng nhập cuối</th><th>Thao tác</th></tr></thead>
+            <tbody id="account-users-body"></tbody>
+          </table></div>
+          <p id="account-users-empty" class="empty-state" hidden>Chưa có tài khoản.</p>
+          <form id="account-user-form" class="stack-form">
+            <h3 id="account-user-title">Tạo tài khoản vận hành</h3>
+            <label><span>Tên đăng nhập</span><input id="account-user-name" autocomplete="off" required></label>
+            <label id="account-create-password-field"><span>Mật khẩu tạm thời</span><input id="account-user-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+            <label id="account-active-field" hidden><span>Cho phép đăng nhập</span><input id="account-user-active" type="checkbox"></label>
+            <label id="account-store-restricted-field" class="toggle-line" hidden>
+              <input id="account-store-restricted" type="checkbox">Chỉ quản lý cửa hàng được giao
+            </label>
+            <div id="account-permission-fields">
+              <div class="table-wrap" id="account-permissions"></div>
+              <p class="field-help">Mỗi thao tác yêu cầu quyền xem và quyền tương ứng.</p>
+            </div>
+            <button type="submit" class="primary-button">Lưu tài khoản</button>
+          </form>
+          <section id="account-store-scope" class="store-access-panel stack-form" aria-label="Phạm vi cửa hàng" hidden></section>
+          <form id="account-reset-form" class="stack-form" hidden>
+            <h3>Đặt lại mật khẩu</h3>
+            <label><span>Mật khẩu tạm thời mới</span><input id="account-reset-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+            <button class="secondary-button" type="submit">Đặt lại mật khẩu</button>
+          </form>
+          <details id="account-history" hidden>
+            <summary>Lịch sử phân quyền</summary>
+            <p id="account-history-message" class="form-message" role="status"></p>
+            <div class="table-wrap" id="account-history-table" hidden><table>
+              <thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Thao tác</th><th>Quyền được cấp</th><th>Quyền bị thu hồi</th></tr></thead>
+              <tbody id="account-history-body"></tbody>
+            </table></div>
+            <button id="account-history-more" class="secondary-button" type="button" hidden>Xem thêm</button>
+          </details>
+          <section id="account-store-groups" class="store-access-panel stack-form" aria-label="Nhóm cửa hàng" hidden></section>
+        </article>
       </section>
     </section>
   </div>
