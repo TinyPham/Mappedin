@@ -331,7 +331,13 @@ function activateSection(section: string, pushHistory = true, panel?: string) {
     if (selected) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  byId<HTMLElement>('portal-page-title').textContent = sectionTitles[section];
+  const pageTitle = byId<HTMLElement>('portal-page-title');
+  pageTitle.textContent = sectionTitles[section];
+  const expandedMenu = document.querySelector<HTMLButtonElement>('.portal-menu-toggle[aria-expanded="true"]');
+  if (expandedMenu) {
+    expandedMenu.setAttribute('aria-expanded', 'false');
+    if (expandedMenu.offsetParent) pageTitle.focus();
+  }
   if (pushHistory) {
     const nextPath = sectionPath(section) + (section === 'place-management' && panel ? `?${new URLSearchParams({panel})}` : '');
     if (window.location.pathname !== sectionPath(section) || (section === 'place-management' && panel && activePortalUrl !== nextPath)) {
@@ -421,7 +427,8 @@ function setPortalCapabilities(data: any) {
   if (banner) {
     const environment = data?.portalCapabilities?.environment;
     banner.dataset.environment = environment || '';
-    banner.textContent = environment === 'production' ? 'Quản trị chính thức · Phát hành nội bộ'
+    banner.hidden = !stagingWorkflows || environment === 'production';
+    banner.textContent = environment === 'production' ? ''
       : environment === 'rehearsal' ? 'Môi trường diễn tập'
       : environment === 'operational' ? 'Môi trường vận hành nội bộ' : 'Môi trường kiểm thử';
   }
@@ -947,6 +954,16 @@ async function logout() {
 }
 
 function bindEvents() {
+  const menuToggle = document.querySelector<HTMLButtonElement>('.portal-menu-toggle');
+  menuToggle?.addEventListener('click', () => {
+    const open = menuToggle.getAttribute('aria-expanded') === 'true';
+    menuToggle.setAttribute('aria-expanded', String(!open));
+  });
+  menuToggle?.parentElement?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || menuToggle.getAttribute('aria-expanded') !== 'true' || !menuToggle.offsetParent) return;
+    menuToggle.setAttribute('aria-expanded', 'false');
+    menuToggle.focus();
+  });
   byId<HTMLFormElement>('admin-login-form').addEventListener('submit', login);
   byId<HTMLButtonElement>('admin-logout').addEventListener('click', logout);
   byId<HTMLButtonElement>('admin-login-password-toggle').addEventListener('click', () => {

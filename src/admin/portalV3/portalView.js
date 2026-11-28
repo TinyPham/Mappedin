@@ -206,14 +206,18 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     state.panel=panel;state.offset=0;
     const token=++sequence;
     closeEditor();root.replaceChildren();
-    const nav=el(root,'nav',undefined,'portal-subnav');nav.setAttribute('aria-label','Quản lý nội dung và phát hành');
+    const nav=el(root,'nav',undefined,'portal-subnav v3-module-nav');nav.setAttribute('aria-label','Quản lý nội dung và phát hành');
     for(const [key,title] of Object.entries(panels)) {
       if(!enabledPanel(key))continue;
       const item=button(nav,title,()=>{if(key!==panel){navigate(key,state.channel);show(key);}});
       item.classList.toggle('active',key===panel);
       if(key===panel) item.setAttribute('aria-current','page');
     }
-    const top=el(root,'div',undefined,'section-toolbar');
+    const selectedTab=nav.querySelector('[aria-current="page"]');
+    if(selectedTab&&nav.scrollWidth>nav.clientWidth) {
+      nav.scrollLeft=selectedTab.getBoundingClientRect().left-nav.getBoundingClientRect().left;
+    }
+    const top=el(root,'div',undefined,'section-toolbar v3-channel-toolbar');
     el(top,'h2',panels[panel]);
     const channel=field(top,'Kênh',state.channel,{tag:'select',options:Object.entries(channels)});
     channel.addEventListener('change',()=>{state.channel=channel.value;navigate(panel,state.channel);show(panel);});
@@ -241,14 +245,15 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
   }
 
   async function showMetrics(area,status,alive) {
-    const filters=el(area,'form',undefined,'v3-toolbar');
+    const filters=el(area,'form',undefined,'v3-toolbar v3-metrics-toolbar');
     const days=field(filters,'Kỳ báo cáo','30',{tag:'select',options:[['7','7 ngày'],['14','14 ngày'],['30','30 ngày']]});
     const target=field(filters,'Kênh báo cáo','',{tag:'select',options:[['','Tất cả kênh'],...Object.entries(channels)]});
     const detail=check(filters,'Chi tiết theo bản phát hành và đối tượng',false);
     const apply=button(filters,'Áp dụng bộ lọc',null,{submit:true});
-    const csv=href(area,'Tải báo cáo CSV','/api/admin/v3/metrics?format=csv');
-    el(area,'p','Lượt chia sẻ ẩn danh theo giờ Việt Nam. Lượt mở trang đối tác đo lượt giới thiệu.', 'field-help');
-    const results=el(area,'div');
+    const csv=href(filters,'Tải báo cáo CSV','/api/admin/v3/metrics?format=csv');
+    csv.classList.add('v3-metrics-export');
+    el(area,'p','Lượt chia sẻ ẩn danh theo giờ Việt Nam. Lượt mở trang đối tác đo lượt giới thiệu.', 'field-help v3-metrics-note');
+    const results=el(area,'div',undefined,'v3-metrics-results');
     const labels={search:'Tìm kiếm','place-open':'Mở địa điểm','campaign-impression':'Hiển thị ưu đãi','campaign-open':'Mở ưu đãi',
       'route-request':'Yêu cầu chỉ đường','booking-referral':'Mở trang đặt chỗ'};
     async function load() {

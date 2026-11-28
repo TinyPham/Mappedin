@@ -26,7 +26,7 @@ after(async () => {if (browser) await (await browser).close();});
 
 async function openPortal(t, {
   role = 'operator', enabled = true, actions = [[], []], path = '/admin', login = false, review = false,
-  campaign = null, publishError = null, staleAccount = false
+  campaign = null, publishError = null, staleAccount = false, environment
 } = {}) {
   browser ??= getChromium().launch({channel: 'chrome', headless: true});
   const page = await (await browser).newPage();
@@ -67,7 +67,9 @@ async function openPortal(t, {
       loggedIn = true;
       return json(session);
     }
-    if (pathname === '/api/init-data') return json({portalCapabilities: {storeWorkspace: enabled}});
+    if (pathname === '/api/init-data') return json({
+      portalCapabilities: {storeWorkspace: enabled, environment, stagingWorkflows: Boolean(environment)}
+    });
     if (pathname === '/api/admin/kiosks' || pathname === '/api/models') return json([]);
     if (pathname === '/api/auth/users') {
       if (method === 'GET') return json({items: users});
@@ -141,6 +143,41 @@ async function openPortal(t, {
 
 const button = (root, name) => root.getByRole('button', {name, exact: true});
 const check = (root, name) => root.getByRole('checkbox', {name, exact: true});
+
+test('environment badge is hidden in production and has no leading dot in staging', async t => {
+  const production = await openPortal(t, {role: 'admin', environment: 'production'});
+  await production.page.locator('#section-dashboard.active').waitFor();
+  assert.equal(await production.page.locator('.portal-environment').isVisible(), false);
+
+  const staging = await openPortal(t, {role: 'admin', environment: 'staging'});
+  const badge = staging.page.locator('.portal-environment');
+  await badge.waitFor();
+  assert.equal(await badge.textContent(), 'Môi trường kiểm thử');
+  assert.equal(await badge.evaluate(element => getComputedStyle(element, '::before').content), 'none');
+});
+
+test('mobile portal navigation opens on demand and returns focus to the selected page', async t => {
+  const {page} = await openPortal(t, {path: '/admin/store-workspace'});
+  await page.setViewportSize({width: 390, height: 844});
+  const menu = button(page, 'Menu quản trị');
+  const nav = page.getByRole('navigation', {name: 'Điều hướng quản trị', includeHidden: true});
+  await menu.waitFor();
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(await nav.isVisible(), false);
+
+  await menu.press('Enter');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+  assert.equal(await button(nav, 'Không gian cửa hàng').getAttribute('aria-current'), 'page');
+  await button(nav, 'Tài khoản').press('Escape');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(await menu.evaluate(element => element === document.activeElement), true);
+  await menu.press('Enter');
+  await button(nav, 'Tài khoản').click();
+  await page.waitForURL('**/admin/account');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(await nav.isVisible(), false);
+  assert.equal(await page.locator(':focus').getAttribute('id'), 'portal-page-title');
+});
 
 test('restricted login opens the workspace and keeps view-only operators out of create flows', async t => {
   const {page, requests} = await openPortal(t, {login: true});
