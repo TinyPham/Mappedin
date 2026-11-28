@@ -1,0 +1,81 @@
+name: Portal V3 CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portal-v3:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - name: Install locked project dependencies
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --prefix backend
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install isolated browser-test tooling
+        shell: pwsh
+        run: |
+          $tools = Join-Path ([IO.Path]::GetTempPath()) 'wp02-browser-test-tools'
+          npm install --prefix $tools --no-audit --no-fund playwright@1.59.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+          if (!(Test-Path $chrome)) { throw 'Chrome is required by the browser fixtures' }
+          "CHROME_PATH=$chrome" >> $env:GITHUB_ENV
+      - name: Build backend
+        run: npm --prefix backend run build
+      - name: Build public V3 frontend
+        env:
+          VITE_PORTAL_V3_PUBLIC: '1'
+        run: npm run build
+      - name: V3 offline and browser tests
+        run: node scripts/checkPortalV3Sequence.mjs --offline
+      - name: Account, schema and integration regression tests
+        shell: pwsh
+        env:
+          WP02_BROWSER_TEST: '1'
+        run: |
+          $dirs = @('auth','assets','categories','floors','kiosks','mapping','modelCatalog','places','releases','runtimeConfig') | ForEach-Object { "backend/dist/$_" }
+          $files = @(Get-ChildItem -Path $dirs -Filter '*.test.js' -File | ForEach-Object FullName)
+          $files += @(Get-ChildItem src/admin/account -Filter '*.test.mjs' -File | ForEach-Object FullName)
+          $files += @(
+            'backend/dist/dbDiagnostics.test.js',
+            'tests/accountPermissionAuditMigration.test.mjs',
+            'tests/storeAccessMigration.test.mjs',
+            'tests/campaignDisplay.test.mjs',
+            'tests/adminPortalInteractions.test.mjs',
+            'tests/adminLocationAdapter.test.mjs',
+            'tests/adminLocationPatch.test.mjs',
+            'tests/adminMapEntry.test.mjs',
+            'tests/adminPortalRoutes.test.mjs',
+            'tests/placeInventory.test.mjs',
+            'tests/wp03PlaceRead.test.mjs',
+            'tests/wp06ProfileRelease.test.mjs',
+            'tests/source/adminAuthUiSource.test.mjs',
+            'tests/source/adminLocationRepositoryBoundarySource.test.mjs',
+            'tests/source/areaInfoRepositoryBoundarySource.test.mjs',
+            'tests/source/kioskPerformanceSource.test.mjs',
+            'tests/source/kioskRuntimeIntegrationSource.test.mjs',
+            'tests/source/modelRepositoryBoundarySource.test.mjs',
+            'tests/e2e/accountManagerBrowser.test.mjs',
+            'tests/e2e/sharedOperatorControls.test.mjs'
+          )
+          node --test --test-reporter=tap @files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
