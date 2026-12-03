@@ -26,3 +26,30 @@ test('acks after persistence, retries temporary failures and dead-letters malfor
     await consumeAvailabilityDelivery({...delivery,raw:Buffer.from('{}')},async()=>{throw Error('should not run');});
     assert.deepEqual(calls,['persist','ack','retry:250','dead:INVALID_EVENT']);
 });
+
+test('delivery classifies transient and permanent errors and enforces retry limit',async()=>{
+    for (const [status,attempt,expected] of [[408,1,'retry:250'],[429,2,'retry:500'],[503,3,'retry:1000'],
+        [503,4,'dead:RETRY_LIMIT'],[400,1,'dead:REJECTED_EVENT']] as const) {
+        const calls:string[]=[];
+        await consumeAvailabilityDelivery({raw,attempt,ack:async()=>{calls.push('ack');},
+            retry:async ms=>{calls.push('retry:'+ms);},deadLetter:async reason=>{calls.push('dead:'+reason);}},
+            async()=>{throw Object.assign(Error('fixture'),{status});});
+        assert.deepEqual(calls,[expected]);
+    }
+});
+
+test('ack and retry/dead-letter handoff failures propagate, allowing safe redelivery',async()=>{
+    const events=new Set<string>();
+    const calls:string[]=[];
+    const delivery={raw,attempt:1,ack:async()=>{calls.push('ack');},retry:async()=>{throw Error('retry disconnected');},
+        deadLetter:async()=>{throw Error('dead-letter disconnected');}};
+    const persist=async value=>{events.add(value.eventId);};
+    await assert.rejects(consumeAvailabilityDelivery({...delivery,ack:async()=>{throw Error('ack disconnected');}},persist),/ack disconnected/);
+    assert.equal(events.size,1);
+    assert.equal(await consumeAvailabilityDelivery(delivery,persist),'accepted');
+    assert.equal(events.size,1);
+    await assert.rejects(consumeAvailabilityDelivery(delivery,async()=>{throw Error('temporary');}),/retry disconnected/);
+    await assert.rejects(consumeAvailabilityDelivery({...delivery,raw:Buffer.alloc(65537)},persist),/dead-letter disconnected/);
+    await assert.rejects(consumeAvailabilityDelivery({...delivery,attempt:0},persist),/Invalid delivery attempt/);
+    assert.deepEqual(calls,['ack']);
+});

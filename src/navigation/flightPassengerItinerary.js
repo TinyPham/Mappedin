@@ -46,7 +46,19 @@ function gateStep(flight, config, arrival) {
   });
 }
 
-/** Build a read-only T1 journey preview from simulated flight and observed map IDs. */
+/**
+ * Build a read-only T1 journey preview from simulated flight and observed map IDs.
+ * @param {{
+ *   flight?: (import('./groundFloorGateRoles.js').GateFlight & {
+ *     Gate?: number|null, DGATE?: number|null, AGATE?: number|null, Belt?: number|null,
+ *     CheckInIsland?: string|null, CheckInCounterSpec?: string|null,
+ *     PrimaryCheckIn_MappedinID?: string|null, Belt_MappedinID?: string|null
+ *   })|null,
+ *   entranceCode?: string, exitCode?: string, groundAccessCode?: string|null,
+ *   arrivalAccessMode?: string,
+ *   config?: {gates?: readonly import('./groundFloorGateRoles.js').NumberedGate[]}
+ * }} [options]
+ */
 export function buildFlightPassengerItinerary({flight, entranceCode='D1', exitCode='EXIT A', groundAccessCode=null,
   arrivalAccessMode='unspecified', config={}}={}) {
   if (!flight || !['D','A'].includes(flight.ArrDep)) throw new Error('UNKNOWN_DIRECTION');

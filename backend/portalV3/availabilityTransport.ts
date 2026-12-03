@@ -39,7 +39,7 @@ export async function consumeAvailabilityDelivery(delivery:Delivery,persist:(eve
     try {await persist(event);}
     catch(error) {
         const status=(error as {status?:number})?.status;
-        if(typeof status==='number'&&status>=400&&status<500&&status!==429) {
+        if(typeof status==='number'&&status>=400&&status<500&&status!==408&&status!==429) {
             await delivery.deadLetter('REJECTED_EVENT');return 'dead-letter';
         }
         if(delivery.attempt>=availabilityMaxAttempts){await delivery.deadLetter('RETRY_LIMIT');return 'dead-letter';}

@@ -1,10 +1,16 @@
 export const JOURNEY_OUTDOOR_MAX_ZOOM=18;
 export const JOURNEY_INDOOR_MAX_ZOOM=21;
 
-// Keep both renderers in a useful street-detail range during navigation.
-// Provider geometry can differ by meters; extreme overzoom magnifies that
-// difference and the native renderer's coordinate precision. No route snapping
-// or fabricated geometry is applied to conceal those differences.
+/**
+ * Keep both renderers in a useful street-detail range during navigation.
+ * Provider geometry can differ by meters; extreme overzoom magnifies that
+ * difference and the native renderer's coordinate precision. No route snapping
+ * or fabricated geometry is applied to conceal those differences.
+ * @param {{
+ *   mapView?: Pick<import('@mappedin/mappedin-js').MapView, 'Camera'|'on'|'off'>,
+ *   getContext?: () => {active: boolean, kind?: 'indoor'|'road'}|null|undefined
+ * }} [options]
+ */
 export function installJourneyZoomGuard({mapView,getContext=()=>({active:false})}={}){
  const camera=mapView?.Camera;
  if(!camera?.setMaxZoomLevel||!camera?.set)throw new TypeError('JOURNEY_CAMERA_REQUIRED');

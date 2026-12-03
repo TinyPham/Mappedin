@@ -35,7 +35,7 @@ test('directions info visibility is centralized with its stacking state', () => 
     executableSource,
     'const syncDirectionsInfoPanelVisibility = () =>'
   );
-  const clearNavigationBlock = getBalancedBlock(executableSource, 'const clearNavigation = () =>');
+  const clearNavigationBlock = getBalancedBlock(executableSource, 'const clearNavigation = (preserveLocation = false) =>');
   const drawNavigationBlock = getBalancedBlock(executableSource, 'const drawNavigation = async () =>');
   const renderRouteNotFoundBlock = getBalancedBlock(
     drawNavigationBlock,
@@ -43,7 +43,7 @@ test('directions info visibility is centralized with its stacking state', () => 
   );
   const updateWayfindingUiBlock = getBalancedBlock(
     executableSource,
-    'const updateWayfindingUI = () =>'
+    'const updateWayfindingUI = (preserveNodeInputs = false) =>'
   );
   const emptyStateBlock = getBalancedBlock(
     updateWayfindingUiBlock,

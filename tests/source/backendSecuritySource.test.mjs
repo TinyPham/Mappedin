@@ -35,8 +35,6 @@ test('admin write endpoints are protected by requireAdmin middleware', () => {
 test('public viewer read endpoints remain public', () => {
   const publicRoutes = [
     "app.get('/api/init-data'",
-    "app.get('/api/flights'",
-    "app.get('/api/flights/:id/navigation-targets'",
     "app.get('/api/models'",
     "app.get('/api/models/:uuid'",
     "app.get('/api/categories'",

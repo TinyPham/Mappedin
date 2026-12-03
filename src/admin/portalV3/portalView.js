@@ -590,7 +590,9 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
       }
     }
   }
-  return {open({site,query='',placeId=null,panel='places',channel='web',features={}}={}) {
+  return {
+    /** @param {{site?:string,query?:string,placeId?:string|null,panel?:string,channel?:string,features?:{partnerTrial?:boolean,engagementFixtures?:boolean,fixtures?:boolean}}} [options] */
+    open({site,query='',placeId=null,panel='places',channel='web',features={}}={}) {
     state={site,query,placeId,panel,features,channel:Object.hasOwn(channels,channel)?channel:'web',offset:0};show(panel);
   },invalidate};
 }

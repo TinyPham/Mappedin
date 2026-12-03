@@ -53,7 +53,8 @@ export function airportMetadataFromRow(row: AirportCatalogRow): FlightAirport | 
 
 export async function enrichFlightsWithAirportMetadata<T extends FlightRoute>(
   flights: readonly T[],
-  readAirports: AirportCatalogReader
+  readAirports: AirportCatalogReader,
+  catalogSource = AIRPORT_METADATA_SOURCE
 ): Promise<Array<T & FlightAirportMetadata>> {
   const routes = flights.map(parseFlightAirportCodes);
   const codes = Array.from(new Set(routes.flatMap(route => route ? [route.originCode, route.destinationCode] : [])));
@@ -77,7 +78,7 @@ export async function enrichFlightsWithAirportMetadata<T extends FlightRoute>(
       ...flight,
       OriginAirport,
       DestinationAirport,
-      ...(OriginAirport || DestinationAirport ? { AirportMetadataSource: AIRPORT_METADATA_SOURCE } : {})
+      ...(OriginAirport || DestinationAirport ? { AirportMetadataSource: catalogSource } : {})
     };
   });
 }

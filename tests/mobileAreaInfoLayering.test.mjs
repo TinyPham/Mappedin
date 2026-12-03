@@ -32,7 +32,7 @@ test('area info visibility is centralized with its stacking state', () => {
   const performSearchBlock = getBalancedBlock(source, 'const performSearch = async (query: string) =>');
   const drawNavigationBlock = getBalancedBlock(source, 'const drawNavigation = async () =>');
   const clearNodeBlock = getBalancedBlock(source, '(window as any).clearNode =');
-  const updateWayfindingUiBlock = getBalancedBlock(source, 'const updateWayfindingUI = () =>');
+  const updateWayfindingUiBlock = getBalancedBlock(source, 'const updateWayfindingUI = (preserveNodeInputs = false) =>');
   const executableSource = source
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');

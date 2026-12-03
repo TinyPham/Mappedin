@@ -28,7 +28,7 @@ async function main() {
   assert.equal(typeof config.enabled, 'boolean', 'Config enabled must be boolean.');
   if (fs.existsSync(backupPath)) validateBackup(JSON.parse(fs.readFileSync(backupPath, 'utf8')));
   const schema = fs.readFileSync(path.join(root, 'database/patches/add_roof_appearance.sql'), 'utf8');
-  require('dotenv').config({ path: path.join(root, '.env'), quiet: true });
+  Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
   assert.ok(['DB_SERVER', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].every(key => process.env[key]),
     'Database configuration is incomplete.');
 

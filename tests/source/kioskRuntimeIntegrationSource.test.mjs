@@ -5,12 +5,14 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../../main/main-function/index.ts', import.meta.url), 'utf8');
 
-function blockBetween(startMarker, endMarker) {
-  const start = source.indexOf(startMarker);
-  const end = source.indexOf(endMarker, start + startMarker.length);
+const flightSource = readFileSync(new URL('../../main/main-function/flightBoard.ts', import.meta.url), 'utf8');
+
+function blockBetween(startMarker, endMarker, sourceText = source) {
+  const start = sourceText.indexOf(startMarker);
+  const end = sourceText.indexOf(endMarker, start + startMarker.length);
   assert.notEqual(start, -1, `missing start marker: ${startMarker}`);
   assert.notEqual(end, -1, `missing end marker: ${endMarker}`);
-  return source.slice(start, end);
+  return sourceText.slice(start, end);
 }
 
 function extractFunction(functionName) {
@@ -74,7 +76,9 @@ test('draw, reset, clear and selection paths preserve kiosk origin', () => {
   assert.match(selectBlock, /type === ['"]origin['"] && kioskRuntime\.isKioskMode/);
 
   const searchBlock = blockBetween('(window as any).performWayfindingSearch =', 'const swapWayfindingPoints =');
-  assert.match(searchBlock, /role\s*===\s*['"]origin['"]\s*&&\s*kioskRuntime\.isKioskMode/);
+  assert.match(searchBlock, /wayfindingSearch\?\.search\(query, \{ role, index \}, edited\)/);
+  assert.match(source, /const isKioskOriginSearch = [^\n]+role === 'origin' && kioskRuntime\.isKioskMode/);
+  assert.match(source, /isSearchLocked: isKioskOriginSearch/);
 });
 
 test('reorder, swap, info and map click paths cannot replace kiosk origin', () => {
@@ -149,13 +153,13 @@ test('URL, home and flight routing use kiosk policies', () => {
   assert.match(homeBlock, /resetWayfinding\(false\)/);
   assert.match(homeBlock, /resetCameraToOverview\(\)/);
 
-  const flightBlock = blockBetween('const routeBetweenObjects = async', 'const fetchNavigationTargets = async');
+  const flightBlock = blockBetween('const routeBetweenObjects = async', 'const fetchNavigationTargets = async', flightSource);
   assert.match(flightBlock, /buildFlightWayfindingPlan\(\{/);
   assert.match(flightBlock, /action:\s*['"]route['"]/);
   assert.match(flightBlock, /checkin:\s*originObj/);
   assert.match(flightBlock, /gate:\s*destinationObj/);
   assert.match(flightBlock, /wayfindingStopovers\s*=\s*\[\.\.\.plan\.stopovers\]/);
-  assert.match(flightBlock, /getEffectiveWayfindingOrigin\(kioskRuntime, wayfindingOrigin\)/);
+  assert.match(flightBlock, /getEffectiveWayfindingOrigin\(kioskRuntime, context\.wayfindingOrigin\)/);
 });
 
 test('closing a kiosk destination clears the route and restores the overview camera', () => {

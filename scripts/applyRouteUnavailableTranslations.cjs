@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const sql = require('mssql');
-require('dotenv').config({path:path.resolve(__dirname,'../.env'),quiet:true});
+Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
 async function main() {
   if (!['DB_SERVER','DB_NAME','DB_USER','DB_PASSWORD'].every(key=>process.env[key])) {
     throw new Error('Database configuration is incomplete.');

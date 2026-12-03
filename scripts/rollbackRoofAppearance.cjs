@@ -19,7 +19,7 @@ async function main() {
     JSON.parse(original.ConfigJson);
     assert.match(original.UpdatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?$/);
   }
-  require('dotenv').config({ path: path.join(root, '.env'), quiet: true });
+  Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
   assert.ok(['DB_SERVER', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].every(key => process.env[key]),
     'Database configuration is incomplete.');
   const pool = await sql.connect({

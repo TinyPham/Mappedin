@@ -1,3 +1,4 @@
+import {mapAppSettings} from '../config/mapAppSettings';
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import {
@@ -215,9 +216,9 @@ function getCookieValue(req: Request, name: string): string | null {
 
 export function getAdminAuthConfig() {
     const nodeEnv = process.env.NODE_ENV || 'development';
-    const username = process.env.ADMIN_USERNAME || (nodeEnv === 'production' ? '' : 'admin');
+    const username = mapAppSettings.auth?.adminUsername ?? (process.env.ADMIN_USERNAME || (nodeEnv === 'production' ? '' : 'admin'));
     const passwordHash = process.env.ADMIN_PASSWORD_HASH || '';
-    const jwtSecret = process.env.JWT_ACCESS_SECRET || (nodeEnv === 'production' ? '' : 'local-development-jwt-secret-change-me');
+    const jwtSecret = process.env.JWT_ACCESS_SECRET || '';
 
     if (nodeEnv === 'production') {
         if (!jwtSecret) throw new Error('Missing required admin auth environment variable: JWT_ACCESS_SECRET');
@@ -235,6 +236,7 @@ export function getAdminAuthConfig() {
 
 async function resolveAdminSession(req: Request): Promise<ResolvedAdminSession | null> {
     const config = getAdminAuthConfig();
+    if (!config.jwtSecret) return null;
     const token = getCookieValue(req, config.cookieName);
     const payload = verifyAdminJwt(token, config.jwtSecret);
     if (!payload) return null;
@@ -343,6 +345,9 @@ export function registerAuthRoutes(app: { post: Function; get: Function }) {
     app.post('/api/auth/login', async (req: Request, res: Response) => {
         try {
             const config = getAdminAuthConfig();
+            if (!config.jwtSecret) {
+                return res.status(503).json({ error: 'Admin login is not configured' });
+            }
             const { username, password } = req.body || {};
             if (typeof username !== 'string' || typeof password !== 'string') {
                 return res.status(401).json({ error: 'Invalid credentials' });

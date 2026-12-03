@@ -115,7 +115,37 @@ export function createPlacementSession({render,clear,persist,makeId=()=>crypto.r
   return api;
 }
 
-/** Public Mappedin APIs only: position/rotation/scale updates reuse preview instances. */
+/**
+ * @typedef {'new' | 'copy' | 'move'} ModelPlacementMode
+ * @typedef {readonly number[] | {x: number, y: number, z: number}} ModelPlacementVector
+ * @typedef {{
+ *   uuid: string, url: string, latitude: number, longitude: number,
+ *   name?: string, desc?: string, floorId?: string, rotation?: ModelPlacementVector,
+ *   scale?: ModelPlacementVector, elevation?: number | null, revision?: number | null,
+ *   displayWebsite?: number | boolean, thumb?: string,
+ * }} ModelPlacementSource
+ * @typedef {Omit<ModelPlacementSource, 'rotation' | 'scale' | 'elevation' | 'floorId'> & {
+ *   rotation: number[], scale: number[], elevation: number, floorId: string,
+ * }} ModelPlacementRecord
+ */
+
+/**
+ * Public Mappedin APIs only: position/rotation/scale updates reuse preview instances.
+ * @template Result
+ * @param {{
+ *   mapView: Pick<import('@mappedin/mappedin-js').MapView,
+ *     'Models' | 'Shapes' | 'createCoordinate' | 'createCoordinateFromScreenCoordinate' |
+ *     'currentFloor' | 'on' | 'updateState'>,
+ *   mapElement: HTMLElement,
+ *   resolveUrl: (url: string) => string,
+ *   persist: (records: ModelPlacementRecord[]) => Result | PromiseLike<Result>,
+ *   makeId: (model: ModelPlacementSource) => string,
+ *   onActive?: (active: boolean) => void,
+ *   onCommitted?: (result: Exclude<Awaited<Result>, false>) => void,
+ *   isAllowed?: (models: readonly ModelPlacementSource[], mode: ModelPlacementMode) => boolean,
+ *   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null,
+ * }} options
+ */
 export function createModelPlacementEditor({mapView,mapElement,resolveUrl,persist,makeId,onActive=()=>{},onCommitted=()=>{},isAllowed=()=>true,storage=globalThis.localStorage}) {
   const doc=mapElement.ownerDocument;
   const view=doc.defaultView||globalThis;
@@ -226,6 +256,7 @@ export function createModelPlacementEditor({mapView,mapElement,resolveUrl,persis
     error(state.failedModels?`${state.error||'Chưa xác nhận lưu.'} Nhấn Đặt & lưu ngay để xác nhận lại cùng giao dịch trước khi hủy hoặc tạo thao tác mới.`:state.error);remember(state);
   }});
   const update=values=>{discardHover();return session.update(values).catch(e=>error(e.message));};
+  /** @returns {Promise<Exclude<Awaited<Result>, false>>} */
   const commit=()=>session.commit().then(result=>{frozen=false;onCommitted(result);return result;}).catch(e=>{error(e.message);throw e;});
   el('place').addEventListener('click',()=>{commit().catch(()=>{});});
   el('cancel').addEventListener('click',()=>session.cancel());
@@ -296,6 +327,7 @@ export function createModelPlacementEditor({mapView,mapElement,resolveUrl,persis
   mapView.on('floor-change',()=>{if(session.active&&!session.busy)update({floorId:floor().id});});
   return {
     get active(){return session.active;},get busy(){return session.busy;},get state(){return session.state;},
+    /** @param {{models: readonly ModelPlacementSource[], mode?: ModelPlacementMode, floorId?: string}} options */
     async start({models,mode='copy',floorId=floor().id}){
       if(session.busy||session.state?.failedModels)throw Error('Cần xác nhận lưu phiên trước trước khi tạo thao tác mới.');
       if(!isAllowed(models,mode))return;
@@ -304,6 +336,7 @@ export function createModelPlacementEditor({mapView,mapElement,resolveUrl,persis
       el('hint').textContent='Di chuyển chuột để xem trước. Click sàn cố định nháp, rồi Đặt & lưu ngay.';
       await session.start({models,mode,floorId});
     },
+    /** @param {{coordinate?: {latitude: number, longitude: number} | null}} event */
     async handleMapClick(event){
       if(!session.active)return false;
       if(dragging||suppressDragClick)return true;

@@ -10,6 +10,8 @@ uploads/
 
 # Environment
 .env
+.env.*
+!.env.example
 *.env.local
 appsettings.json
 backend/appsettings.json
@@ -66,3 +68,7 @@ artifacts/
 
 # Deployment-specific generated migration review SQL
 database/business-schema/*.review.sql
+
+# Build output for the local HTTPS proxy
+/tools/portal-proxy/bin/
+/tools/portal-proxy/obj/

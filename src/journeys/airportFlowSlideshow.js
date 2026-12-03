@@ -16,6 +16,7 @@ const copy={
 const normalizeLanguage=value=>/^(vn|vi)(-|$)/i.test(String(value||'vn'))?'vn':'en';
 
 /** Four approved, cropped stills; one persistent expanded/miniature carousel. */
+/** @param {{language?: string, onModeChange?: (mode: 'hidden'|'mini'|'expanded') => void}} [options] */
 export function mountAirportFlowSlideshow({language='vn',onModeChange}={}){
   const trigger=document.getElementById('btn-journey-simulation'),map=document.getElementById('mappedin-map');
   if(!trigger||!map)return null;

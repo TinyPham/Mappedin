@@ -191,6 +191,17 @@ test('RabbitMQ fixture reaches dead-letter without persisting after four failed 
     assert.equal(fixture.read().jobs.get(runId).EventsJson,null);
 });
 
+test('RabbitMQ event redelivery with another run ID does not duplicate durable observations',async()=>{
+    const fixture=fixtureDatabase();
+    const command={runId,mode:'events',events:[event],transport:{protocol:'rabbitmq',scenario:'valid'}};
+    const first=await fixture.repo.reconcile(profile.key,command,'operator',clock);
+    assert.equal(first.outcomes[0].decision,'newer');
+    const replay=await fixture.connect().reconcile(profile.key,{...command,runId:serviceId},'operator',clock);
+    assert.equal(replay.status,'completed');
+    assert.equal(replay.outcomes[0].decision,'duplicate');
+    assert.equal(fixture.read().inbox.size,1);
+});
+
 test('rolls back a partial batch, then replays the durable run without duplicate writes',async()=>{
     const fixture=fixtureDatabase();
     fixture.failOnReceipt(2);

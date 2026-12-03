@@ -2,6 +2,18 @@ const EARTH_RADIUS_METERS = 6371000;
 const REQUEST_TIMEOUT_MS = 15000;
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
+/**
+ * @typedef {{latitude: number, longitude: number, floorId?: string,
+ *   visualAltitudeMeters?: number, airDisplayFloorId?: string}} JourneyPoint
+ * @typedef {{latitude?: number|string, longitude?: number|string, lat?: number|string,
+ *   lng?: number|string, lon?: number|string, floorId?: string|null, floor?: {id: string}|null,
+ *   visualAltitudeMeters?: number, airDisplayFloorId?: string}} JourneyPointInput
+ * @typedef {'departure'|'arrival'} JourneyDirection
+ * @typedef {'all'|'road'|'indoor'} JourneyDisplayMode
+ * @typedef {'pedestrian'|'motorcycle'|'car'} JourneyTravelMode
+ * @typedef {'air'|'road'|'indoor'|'connector'|'gap'} JourneyLegKind
+ */
+
 export const WALKING_SPEED_MPS = 1.4;
 export const JOURNEY_TRAVEL_MODES = Object.freeze(['pedestrian', 'motorcycle', 'car']);
 
@@ -158,7 +170,11 @@ export async function resolveJourneyOutdoorEndpoint(input, {
   return endpointWithLabel(position, label);
 }
 
-/** Predictive search for addresses, neighborhoods and named POIs in Vietnam. */
+/**
+ * Predictive search for addresses, neighborhoods and named POIs in Vietnam.
+ * @param {string} query
+ * @param {{apiKey?: string, fetchImpl?: typeof fetch, signal?: AbortSignal, limit?: number}} options
+ */
 export async function searchJourneyOutdoorPlaces(query, {
   apiKey, fetchImpl = fetch, signal, limit = 5,
 } = {}) {

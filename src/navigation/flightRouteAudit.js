@@ -1,5 +1,7 @@
 import {routeIntersectsZone} from './airportRouteValidator.js';
 
+/** @typedef {{type: string, coordinates: readonly number[][][]|readonly number[][][][]}} ControlZoneGeometry */
+
 const requiredRoles = {
   departure: {
     domestic:['domestic-security'],
@@ -30,6 +32,13 @@ function firstContactFraction(a,b,zone) {
 
 /** Compare SDK path geometry with configured T1 control regions.
  *  Intersection alone cannot prove passage through an authorized checkpoint.
+ * @param {{
+ *   direction?: import('./fullJourneyRouting.js').JourneyDirection,
+ *   trafficClass?: string|null,
+ *   legs?: readonly {coordinates: readonly (import('./fullJourneyRouting.js').JourneyPoint & {floor?: {id: string}})[]}[],
+ *   zones?: readonly {role?: string, floorId: string,
+ *     geometry: ControlZoneGeometry|{geometry: ControlZoneGeometry}}[]
+ * }} [options]
  */
 export function auditFlightControlZoneVisits({direction,trafficClass,legs=[],zones=[]}={}) {
   const expectedRoles=requiredRoles[direction]?.[trafficClass] || [];
@@ -37,6 +46,7 @@ export function auditFlightControlZoneVisits({direction,trafficClass,legs=[],zon
     Array.isArray(leg?.coordinates)&&leg.coordinates.length>=2);
   if (!usable) return {usable:false,expectedRoles,observedRoles:[],missingRoles:[...expectedRoles],
     inExpectedOrder:false,operationallyVerified:false};
+  /** @type {Map<string, number>} */
   const observedByRole=new Map();
   let cursor=0;
   for(const leg of legs) {

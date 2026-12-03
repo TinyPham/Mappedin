@@ -1,6 +1,24 @@
 ﻿import { Font } from 'three/addons/loaders/FontLoader.js';
 import clipping from 'polygon-clipping';
 
+/**
+ * @typedef {{
+ *   id: string,
+ *   floorId: string,
+ *   text: string,
+ *   geometry: {
+ *     type: 'FeatureCollection',
+ *     features: Array<{
+ *       type: 'Feature',
+ *       properties: {word: string},
+ *       geometry: {type: 'MultiPolygon', coordinates: import('polygon-clipping').MultiPolygon},
+ *     }>,
+ *   },
+ *   fallbackTop: number,
+ *   coverage: {width: number, height: number},
+ * }} SelfBagDropLetteringSurface
+ */
+
 export const SELF_BAG_DROP_SUBCATEGORY_ID = 7951;
 export const SELF_BAG_DROP_AREA_COLOR = '#214CA6';
 const LETTERING_SCALE = 2 / 3;
@@ -26,6 +44,7 @@ export function prepareSelfBagDropLettering(mvf, locations = {}, fontData) {
   const assigned = new Set(Object.entries(locations).filter(([,loc])=>isSelfBagDropLocation(loc))
     .map(([id,loc])=>loc.MappedinID||loc.mappedinId||id));
   const styles = Object.values(mvf?.['styles.json'] || {});
+  /** @type {SelfBagDropLetteringSurface[]} */
   const plan = [];
   for (const [floorId,fc] of Object.entries(mvf?.space || {})) for (const feature of fc.features || []) {
     const id = feature.properties?.id;
@@ -48,6 +67,7 @@ export function prepareSelfBagDropLettering(mvf, locations = {}, fontData) {
     const width=b.maxX-b.minX,height=b.maxY-b.minY,cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2;
     const usedWidth=width*.86*LETTERING_SCALE,usedHeight=height*.84*LETTERING_SCALE,lineHeight=usedHeight/3;
     const toMap=(px,py)=>[origin[0]+(x.x*px+y.x*py)/longitudeScale,origin[1]+(x.y*px+y.y*py)/METERS_PER_DEGREE];
+    /** @type {SelfBagDropLetteringSurface['geometry']['features']} */
     const features=[];
     words.forEach(({word,glyphs,bounds:g},row)=>{
       const sx=usedWidth/(g.maxX-g.minX),sy=lineHeight*.82/(g.maxY-g.minY);
@@ -67,7 +87,14 @@ export function prepareSelfBagDropLettering(mvf, locations = {}, fontData) {
   return plan;
 }
 
-/** Raised white floor lettering, owned per floor and non-interactive. */
+/**
+ * Raised white floor lettering, owned per floor and non-interactive.
+ * @param {{
+ *   mapView: Pick<import('@mappedin/mappedin-js').MapView, 'currentFloor' | 'Shapes' | 'getState' | 'on' | 'off'>,
+ *   mapData: Pick<import('@mappedin/mappedin-js').MapData, 'getById'>,
+ *   plan?: readonly SelfBagDropLetteringSurface[],
+ * }} options
+ */
 export function installSelfBagDropTextLabels({mapView,mapData,plan=[]}) {
   const drawings=new Map();
   let disposed=false;

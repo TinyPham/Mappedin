@@ -45,9 +45,15 @@ async function readSnapshot(port:number,token:string,signal:AbortSignal):Promise
             headers:{Accept:'application/json','X-WP31-Fixture-Key':token}},resolve);
         request.once('error',reject);
     });
-    if(response.statusCode===429||response.statusCode>=500) throw unavailable();
+    if(response.statusCode===408||response.statusCode===429||response.statusCode>=500) {
+        response.destroy();
+        throw unavailable();
+    }
     if(response.statusCode!==200||response.headers['content-type']!=='application/json'||response.headers['content-encoding']||
-        Number(response.headers['content-length'])>fixtureMaxBytes) throw invalidResponse();
+        Number(response.headers['content-length'])>fixtureMaxBytes) {
+        response.destroy();
+        throw invalidResponse();
+    }
     const chunks:Buffer[]=[];
     let bytes=0;
     for await(const chunk of response) {

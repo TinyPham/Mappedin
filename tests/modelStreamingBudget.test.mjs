@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { functionText, ts } from './helpers/mainSource.mjs';
+import { createModelEditorPersistence } from '../src/map/modelEditorPersistence.js';
+import { modelRequestUrl, modelTransformChanged } from '../src/map/modelRenderReconciliation.js';
 import { getModelStreamingZoomThresholds } from '../src/performance/modelStreamingThresholds.js';
 
 const approved = JSON.parse(readFileSync(new URL('./fixtures/approved-model-streaming.json', import.meta.url)));
 
-function session({ baseline = false, models = [], zoom = 20, mobile = false, loadedCount = 0, pendingCount = 0, delaySdk = false } = {}) {
+function session({ baseline = false, models = [], zoom = 20, mobile = false, loadedCount = 0, pendingCount = 0, delaySdk = false, persistence = false } = {}) {
   const instances = new Map(), metadata = new Map(), pending = new Map(), added = [], removed = [], completions = [];
   const floor = { id: 'floor3', name: 'Check-in', elevation: 3 };
   const floors = [{ id: 'floor1', name: 'Arrivals', elevation: 1 }, floor];
@@ -30,7 +32,11 @@ function session({ baseline = false, models = [], zoom = 20, mobile = false, loa
     }
   };
   const input = models.map(model => ({ floorId: floor.id, latitude: 0, longitude: 0, name: 'Tree', url: 'data:fixture', ...model }));
+  const modelPersistence = persistence ? createModelEditorPersistence({
+    initialModels: input, commit: async () => { throw new Error('Unexpected editor write'); }
+  }) : null;
   const context = {
+    modelPersistence, modelRequestUrl, modelTransformChanged, isViewOnly: true,
     debounce: callback => callback, window, isGlobalSwitchingFloor: false, _loadedFloors: new Set(),
     mapView, mapData: { getByType: () => floors }, getCameraZoom: () => zoom, isMobile: mobile,
     getModelStreamingZoomThresholds,
@@ -48,7 +54,7 @@ function session({ baseline = false, models = [], zoom = 20, mobile = false, loa
   const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const functions = Function(...Object.keys(context), `${compiled}; return { ${names.join(',')} };`)(...Object.values(context));
   window.updateModelStreaming = functions.updateModelStreaming;
-  return { ...functions, added, removed, instances, pending, completions, mapView,
+  return { ...functions, added, removed, instances, pending, completions, mapView, modelPersistence, input,
     result: () => ({ uuids: [...instances.keys()], added, removed, pending: pending.size }) };
 }
 
@@ -102,4 +108,37 @@ test('eligible lower-floor models finishing during a floor switch match the appr
   }
   assert.deepEqual(current.result(), old.result());
   assert.ok(current.instances.has('lift'));
+});
+
+
+test('a removed persisted model cannot reappear when an in-flight SDK load completes', async () => {
+  const current = session({ models: [{ uuid: 'removed-model', revision: 1 }], delaySdk: true, persistence: true });
+  const loading = current._addSingleModelToMap(current.input[0]);
+  await Promise.resolve();
+  assert.equal(current.added.length, 1);
+  current.modelPersistence.hydrate([]);
+  current.completions[0]();
+  await loading;
+  assert.deepEqual(current.removed, ['sdk-0']);
+  assert.equal(current.instances.size, 0);
+  await current._addSingleModelToMap(current.input[0]);
+  assert.equal(current.added.length, 1);
+});
+
+test('a persisted transform change during SDK loading retries with the current transform', async () => {
+  const current = session({ models: [{ uuid: 'updated-model', revision: 1 }], delaySdk: true, persistence: true });
+  const original = current.input[0];
+  const loading = current._addSingleModelToMap(original);
+  await Promise.resolve();
+  current.modelPersistence.hydrate([{ ...original, revision: 2, latitude: 1 }]);
+  current.completions[0]();
+  await loading;
+  assert.deepEqual(current.removed, ['sdk-0']);
+  assert.equal(current.instances.size, 0);
+  const retry = current._addSingleModelToMap(original);
+  await Promise.resolve();
+  assert.equal(current.added[1].coordinate.latitude, 1);
+  current.completions[1]();
+  await retry;
+  assert.equal(current.instances.size, 1);
 });

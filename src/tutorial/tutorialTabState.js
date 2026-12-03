@@ -1,9 +1,15 @@
+/** @typedef {'search' | 'directions' | null} TutorialTab */
+/** @typedef {{openedAtMobileWidth: boolean, entryTab: TutorialTab}} TutorialTabSession */
+
+/** @param {Document} documentRef @returns {TutorialTab} */
 export function captureActiveTutorialTab(documentRef) {
   if (documentRef.getElementById('tab-directions')?.classList.contains('active')) return 'directions';
   if (documentRef.getElementById('tab-search')?.classList.contains('active')) return 'search';
   return null;
 }
 
+/** @param {Document} documentRef @param {boolean} openedAtMobileWidth
+ * @param {TutorialTabSession | null} existingSession @returns {TutorialTabSession} */
 export function beginTutorialTabSession(documentRef, openedAtMobileWidth, existingSession = null) {
   if (existingSession) return existingSession;
   return {

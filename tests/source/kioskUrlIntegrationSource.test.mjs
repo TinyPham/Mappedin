@@ -19,5 +19,5 @@ test('syncURL delegates final URL construction to the pure builder', () => {
   assert.notEqual(syncEnd, -1, 'syncURL assignment must exist');
 
   const syncBlock = source.slice(syncStart, syncEnd);
-  assert.match(syncBlock, /const\s+fullURL\s*=\s*buildMapUrl\(window\.location\.search,\s*\{/);
+  assert.match(syncBlock, /const\s+fullURL\s*=\s*withPortalContentQuery\(buildMapUrl\(window\.location\.search,\s*\{/);
 });

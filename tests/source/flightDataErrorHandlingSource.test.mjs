@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const serverSource = readFileSync(new URL('../../backend/server.ts', import.meta.url), 'utf8');
+const flightRoutesPath = new URL('../../backend/flights/mapFlightRoutes.ts', import.meta.url);
 const repositorySource = readFileSync(new URL('../../backend/flights/flightRepository.ts', import.meta.url), 'utf8');
-const frontendSource = readFileSync(new URL('../../main/main-function/index.ts', import.meta.url), 'utf8');
+const frontendSource = readFileSync(new URL('../../main/main-function/flightBoard.ts', import.meta.url), 'utf8');
 
 function blockBetween(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -14,11 +15,23 @@ function blockBetween(source, startMarker, endMarker) {
   return source.slice(start, end);
 }
 
+test('the map server registers the public flight routes after ACIS and before the model detail route', () => {
+  const registration = blockBetween(serverSource, 'registerAcisFlightRoutes(app);', "app.get('/api/models/:uuid'");
+  assert.match(registration, /registerMapFlightRoutes\(app\);/);
+  assert.doesNotMatch(serverSource, /app\.get\('\/api\/flights(?:\/|')/);
+
+  const flightRoutes = readFileSync(flightRoutesPath, 'utf8');
+  assert.deepEqual(
+    [...flightRoutes.matchAll(/app\.get\('([^']+)',\s*async\b/g)].map(match => match[1]),
+    ['/api/flights', '/api/flights/:id/path', '/api/flights/:id/navigation-targets']
+  );
+});
+
 test('flight list API returns a stable unavailable contract without SQL details', () => {
   const route = blockBetween(
-    serverSource,
+    readFileSync(flightRoutesPath, 'utf8'),
     "app.get('/api/flights',",
-    "app.get('/api/flights/:id/navigation-targets'"
+    "app.get('/api/flights/:id/path'"
   );
 
   assert.match(route, /res\.status\(503\)\.json\(\{[\s\S]*code:\s*['"]FLIGHT_DATA_UNAVAILABLE['"]/);

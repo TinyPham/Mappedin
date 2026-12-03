@@ -1,4 +1,7 @@
+import './config/initializeMapAppSettings';
+import {mapAppSettings} from './config/mapAppSettings';
 import {registerAcisFlightRoutes} from './flights/acisFlightRoutes';
+import {translateText, TranslationError} from './integrations/translation';
 // =============================================
 // Backend API for 3D Models - Node.js + Express + SQL Server
 // =============================================
@@ -41,14 +44,8 @@ import { registerFloorPlanningRoutes } from './floors/floorPlanningRoutes';
 import { registerReleaseRoutes, startReleaseOutbox } from './releases/releaseRoutes';
 import { registerProviderProbePlanRoutes } from './providers/providerProbeRoutes';
 import { parseOverviewFloorSyncPayload } from './overviewFloorSync';
-import {
-    getFlightNavigationTargets,
-    getFlights
-} from './flights/flightRepository';
 import { getInitialData } from './initDataRepository';
-import {getFlightPath} from './flights/flightPathProvider';
-import {getPublishedFlightPath} from './flights/publishedFlightPath';
-import {flightPathConfig} from './config/flightPathConfig';
+import { registerMapFlightRoutes } from './flights/mapFlightRoutes';
 import {
     deleteModel,
     getAllModels,
@@ -72,14 +69,14 @@ const app = express();
 // We just need PORT
 const appSettingsPath = path.join(__dirname, 'appsettings.json');
 let appSettings: any = {};
-if (fs.existsSync(appSettingsPath)) {
+if (process.env.EMAP_CONFIG_SOURCE !== 'environment' && fs.existsSync(appSettingsPath)) {
     try {
         appSettings = JSON.parse(fs.readFileSync(appSettingsPath, 'utf-8'));
     } catch (e) { }
 }
 
-const PORT = process.env.PORT || appSettings.AppSettings?.Port || 3002;
-const HOST = process.env.HOST || '0.0.0.0';
+const PORT = mapAppSettings.web?.backendPort ?? (process.env.PORT || appSettings.AppSettings?.Port || 3002);
+const HOST = mapAppSettings.web?.host ?? (process.env.HOST || '0.0.0.0');
 
 // Determine root and dist directories
 const ROOT_DIR = __filename.endsWith('.js')
@@ -90,7 +87,7 @@ const FRONTEND_DIST = path.join(ROOT_DIR, 'dist');
 // Middleware
 // Bật nén Gzip/Brotli tự động cho mọi response HTTP (giảm ~30% bandwidth)
 app.use(compression());
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+const allowedOrigins = mapAppSettings.web?.allowedOrigins ?? (process.env.ALLOWED_ORIGINS || '')
     .split(',')
     .map(origin => origin.trim())
     .filter(Boolean);
@@ -178,17 +175,10 @@ app.post('/api/upload-image', requireAdmin, async (req, res) => {
 
 // POST: Translate Text (Google Translate Proxy)
 app.post('/api/translate', async (req, res) => {
-    const { text, to } = req.body;
-    if (!text) return res.json({ translatedText: "" });
     try {
-        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${to}&dt=t&q=${encodeURIComponent(text)}`;
-        const response = await fetch(url);
-        const data = await response.json();
-        // Google returns [[["translated_text", "original", ...], ...]]
-        const translated = data[0][0][0];
-        res.json({ translatedText: translated });
-    } catch (err: any) {
-        console.error('Translation error:', err);
+        res.json({ translatedText: await translateText(req.body) });
+    } catch (error) {
+        if (error instanceof TranslationError) return res.status(error.status).json({ error: error.message });
         res.status(500).json({ error: 'Translation failed' });
     }
 });
@@ -271,84 +261,7 @@ app.post('/api/models/sync-overview-floor', requireAdmin, async (req, res) => {
 
 registerAcisFlightRoutes(app);
 
-app.get('/api/flights', async (req, res) => {
-    const startedAt = Date.now();
-
-    try {
-        const date = typeof req.query.date === 'string' ? req.query.date : null;
-        const arrDep = typeof req.query.arrDep === 'string' ? req.query.arrDep.trim().toUpperCase() : null;
-        const search = typeof req.query.search === 'string' ? req.query.search : null;
-
-        if (arrDep && arrDep !== 'A' && arrDep !== 'D') {
-            return res.status(400).json({ error: 'arrDep must be A or D' });
-        }
-
-        const flights = await getFlights({
-            date,
-            arrDep,
-            search
-        });
-
-        console.info('[FlightData] List request completed:', {
-            durationMs: Date.now() - startedAt,
-            flightCount: flights.length,
-            date,
-            arrDep
-        });
-        res.json(flights);
-    } catch (err: any) {
-        console.error('[FlightData] List request failed:', {
-            durationMs: Date.now() - startedAt,
-            error: err
-        });
-        res.status(503).json({
-            code: 'FLIGHT_DATA_UNAVAILABLE',
-            error: 'Flight data is currently unavailable'
-        });
-    }
-});
-
-app.get('/api/flights/:id/path', async (req,res) => {
-    res.setHeader('Cache-Control','no-store');
-    const flightId=Number(req.params.id);
-    if(!Number.isSafeInteger(flightId)||flightId<=0)return res.status(400).json({error:'Invalid flight id'});
-    try {
-        const {flight}=await getFlightNavigationTargets(flightId);
-        if(!flight)return res.status(404).json({error:'Flight not found'});
-        if(!flight.FlightNo||!flight.FlightDate)return res.json({flightId,path:{source:flightPathConfig.mode==='auto'?'flightradar24':flightPathConfig.mode,
-            geometryKind:flightPathConfig.mode==='published-network'?'published-reference':'observed-track',
-            status:'unavailable',segments:[],reason:'FLIGHT_IDENTITY_INCOMPLETE',provenance:{}}});
-        // Source selection, credentials and limits live in flightPathConfig.ts.
-        // The browser cannot override provider mode or receive the API token.
-        const path=await getFlightPath({...flight,FlightNo:flight.FlightNo,FlightDate:flight.FlightDate},
-            {publishedProvider:getPublishedFlightPath});
-        return res.json({flightId,path});
-    } catch {
-        return res.status(503).json({code:'FLIGHT_PATH_UNAVAILABLE',error:'Flight path data is currently unavailable'});
-    }
-});
-
-app.get('/api/flights/:id/navigation-targets', async (req, res) => {
-    try {
-        const flightId = Number(req.params.id);
-        if (!Number.isInteger(flightId) || flightId <= 0) {
-            return res.status(400).json({ error: 'Invalid flight id' });
-        }
-
-        const payload = await getFlightNavigationTargets(flightId);
-        if (!payload.flight) {
-            return res.status(404).json({ error: 'Flight not found' });
-        }
-
-        res.json({
-            flight: payload.flight,
-            counters: payload.counters
-        });
-    } catch (err: any) {
-        console.error('Flight navigation target error:', err);
-        res.status(500).json({ error: err.message || 'Failed to fetch flight navigation targets' });
-    }
-});
+registerMapFlightRoutes(app);
 
 // GET model by UUID
 app.get('/api/models/:uuid', async (req, res) => {
@@ -954,7 +867,8 @@ app.listen(Number(PORT), HOST, async () => {
             console.log("✅ Database connection established.");
 
             // 2. Chạy việc đồng bộ file (Categories & Models) ở chế độ chạy ngầm
-            if (process.env.STARTUP_CATALOG_SYNC === '1') start().then(() => {
+            const syncCatalog = mapAppSettings.web?.syncCatalogOnStartup ?? (process.env.STARTUP_CATALOG_SYNC === '1');
+            if (syncCatalog) start().then(() => {
                 console.log("✅ Background synchronization (Categories & Models) completed.");
             }).catch(err => {
                 console.error("❌ Error during background sync:", err);

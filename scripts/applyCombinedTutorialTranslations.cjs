@@ -12,7 +12,7 @@ async function main() {
   assert.equal(keys.length, 14);
   assert.ok(keys.every(key => /^guide_(title|desc)_/.test(key)));
   assert.ok(keys.every(key => languages.every(lang => typeof copy[key][lang] === 'string' && copy[key][lang].trim())));
-  require('dotenv').config({ path: path.join(root, '.env'), quiet: true });
+  Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
   assert.ok(['DB_SERVER', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].every(key => process.env[key]), 'Database configuration is incomplete.');
   const output = path.join(root, 'diagnostics/existing-test-fixes-2026-10-12');
   fs.mkdirSync(output, { recursive: true });

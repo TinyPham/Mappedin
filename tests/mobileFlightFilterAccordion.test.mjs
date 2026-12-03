@@ -5,6 +5,7 @@ import { bindMobileFlightFilterAccordion } from '../src/ui/mobileFlightFilterAcc
 
 const html = readFileSync(new URL('../main/html/index.html', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../main/main-function/index.ts', import.meta.url), 'utf8');
+const flightSource = readFileSync(new URL('../main/main-function/flightBoard.ts', import.meta.url), 'utf8');
 const responsiveCss = readFileSync(new URL('../main/css/responsive.css', import.meta.url), 'utf8');
 
 function getBalancedBlock(text, marker, startIndex = 0) {
@@ -142,13 +143,13 @@ test('controller toggles actual accordion state without resetting filters or rel
 });
 
 test('flight UI delegates accordion behavior to the tested controller', () => {
-  assert.match(source, /import\s+\{\s*bindMobileFlightFilterAccordion\s*\}/);
-  assert.match(source, /const\s+flightFilterAccordion\s*=\s*bindMobileFlightFilterAccordion\(\{/);
-  assert.doesNotMatch(source, /filterToggle\.addEventListener\('click'/);
+  assert.match(flightSource, /import\s+\{\s*bindMobileFlightFilterAccordion\s*\}/);
+  assert.match(flightSource, /const\s+flightFilterAccordion\s*=\s*bindMobileFlightFilterAccordion\(\{/);
+  assert.doesNotMatch(flightSource, /filterToggle\.addEventListener\('click'/);
 });
 
 test('every modal open collapses filters before revealing the modal', () => {
-  const openModalBlock = getBalancedBlock(source, 'const openModal = () =>');
+  const openModalBlock = getBalancedBlock(flightSource, 'const openModal = () =>');
   const collapseIndex = openModalBlock.indexOf('flightFilterAccordion.setExpanded(false)');
   const revealIndex = openModalBlock.indexOf("modal.classList.remove('hidden')");
 

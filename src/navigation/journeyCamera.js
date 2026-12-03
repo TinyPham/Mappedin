@@ -140,6 +140,12 @@ export function installJourneyCameraPolicy({mapView, mapData, regionRadiusMeters
     }
   }
 
+  /**
+   * @param {readonly import('./fullJourneyRouting.js').JourneyPointInput[]} [coordinates]
+   * @param {string} [mode] The supported camera modes are validated below.
+   * @param {{isCurrent?: () => boolean, screenOffsets?: Partial<import('@mappedin/mappedin-js').InsetPadding>,
+   *   duration?: number}} [options]
+   */
   async function focus(coordinates = startupRegion, mode = 'all', {isCurrent = () => true, screenOffsets, duration = 650} = {}) {
     if (disposed || !isCurrent()) return false;
     const points = normalizeJourneyCoordinates(coordinates);

@@ -34,6 +34,7 @@ test('logout on admin login URL returns to the login dialog', () => {
 });
 
 test('admin write requests include credentials for JWT cookies', () => {
+  const writeSource = source + readFileSync(new URL('../../main/main-function/locationAdmin.ts', import.meta.url), 'utf8');
   const writeMarkers = [
     '/models/sync-overview-floor',
     '/models`,',
@@ -46,9 +47,9 @@ test('admin write requests include credentials for JWT cookies', () => {
   ];
 
   for (const marker of writeMarkers) {
-    const markerIndex = source.indexOf(marker);
+    const markerIndex = writeSource.indexOf(marker);
     assert.notEqual(markerIndex, -1, `Missing write request marker ${marker}`);
-    const requestBlock = source.slice(markerIndex, markerIndex + 500);
+    const requestBlock = writeSource.slice(markerIndex, markerIndex + 500);
     assert.match(requestBlock, /credentials:\s*['"]include['"]/, `Write request ${marker} must include credentials`);
   }
 });

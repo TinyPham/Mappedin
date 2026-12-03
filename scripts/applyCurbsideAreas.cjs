@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),sql=require('mssql');
-require('dotenv').config({path:path.resolve(__dirname,'../.env'),quiet:true});
+Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
 const rows=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../database/curbside-areas.json'),'utf8'));
 async function main(){
  const pool=await sql.connect({server:process.env.DB_SERVER,database:process.env.DB_NAME,user:process.env.DB_USER,password:process.env.DB_PASSWORD,options:{encrypt:process.env.DB_ENCRYPT!=='false',trustServerCertificate:process.env.DB_TRUST_SERVER_CERTIFICATE==='true'},connectionTimeout:10000,requestTimeout:30000});

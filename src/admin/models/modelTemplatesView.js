@@ -9,10 +9,7 @@ const sameAsset = (left, right) => !!left && !!right && left.assetId === right.a
   left.revision === right.revision && left.sha256 === right.sha256;
 
 function modelDownloadUrl(path) {
-  // Follow the portal's API origin in both its local and hosted modes.
-  const { hostname, origin } = window.location;
-  const local = hostname === 'localhost' || hostname === '127.0.0.1' || /^(192\.168\.|10\.|172\.)/.test(hostname);
-  return `${local ? `http://${hostname}:3002` : origin}/api${path}`;
+  return `${window.location.origin}/api${path}`;
 }
 
 function option(value, label) {

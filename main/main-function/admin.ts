@@ -179,7 +179,7 @@ function showLogin() {
   currentPlaceContent = null;
   placeInventory?.invalidate();
   releasesView?.invalidate({logout: true});
-  floorPlanningView?.invalidate({logout: true});
+  floorPlanningView?.invalidate();
   categoryPlanningView?.invalidate();
   assetLibraryView?.invalidate();
   modelCatalogView?.invalidate();
@@ -399,7 +399,7 @@ function getLocationName(location: LocationData) {
     || (location as any).names?.vn || (location as any).names?.vi || (location as any).names?.en || 'Chưa đặt tên';
 }
 
-function getCategoryName(id: number) {
+function getCategoryName(id: number | null) {
   const category = categories.find((item) => item.id === id);
   return category?.names?.vn || category?.names?.vi || category?.names?.en || category?.code || '—';
 }

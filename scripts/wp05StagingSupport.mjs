@@ -2,12 +2,13 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-import dotenv from 'dotenv';
+import {fileURLToPath} from 'node:url';
+import {readDatabaseEnvironment} from '../config/appsettings.cjs';
 const require=createRequire(import.meta.url);
 export const sql=require('mssql');
 export async function connectStaging(driver=sql) {
   if(process.env.PORTAL_SCHEMA_REHEARSAL_TEST!=='1')throw Error('Dedicated schema rehearsal opt-in required');
-  const config=dotenv.parse(readFileSync(new URL('../.env',import.meta.url)));
+  const config=readDatabaseEnvironment(fileURLToPath(new URL('../',import.meta.url)));
   const pool=await new driver.ConnectionPool({server:config.DB_SERVER,user:config.DB_USER,password:config.DB_PASSWORD,
     database:'MappedIn3DModels_PORTAL_SCHEMA_REHEARSAL',options:{encrypt:true,trustServerCertificate:true},
     connectionTimeout:15000,requestTimeout:90000,pool:{max:12,min:0,idleTimeoutMillis:30000}}).connect();

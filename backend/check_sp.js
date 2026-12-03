@@ -1,11 +1,20 @@
 const sql = require('mssql');
-const cfg = {
-  server: '152.42.217.126',
-  database: 'MappedIn3DModels',
-  user: 'sa',
-  password: 'Longthanh@2026',
-  options: { encrypt: true, trustServerCertificate: true }
+const {resolve} = require('node:path');
+const {readDatabaseEnvironment} = require('../config/appsettings.cjs');
+const env = readDatabaseEnvironment(resolve(__dirname, '..'));
+const cfg = env.DB_CONNECTION_STRING || {
+  server: env.DB_SERVER,
+  database: env.DB_NAME,
+  user: env.DB_USER,
+  password: env.DB_PASSWORD,
+  options: {
+    encrypt: env.DB_ENCRYPT !== 'false',
+    trustServerCertificate: env.DB_TRUST_SERVER_CERTIFICATE === 'true'
+  }
 };
+if (typeof cfg !== 'string' && (!cfg.server || !cfg.database || !cfg.user || !cfg.password)) {
+  throw new Error('Provide the connection settings in the process environment.');
+}
 
 // Bản dịch cho các subcategory bị thiếu
 const translations = {

@@ -1158,11 +1158,12 @@ test('index post-aggregation filtering preserves zero-distance structural action
     'exit'
   ]) {
     assert.equal(
-      predicate({ action: { type }, distance: 0 }, renderByDistance),
+      predicate({ action: { type, ...(type === 'takeconnection' ? { connection: { id: 'elevator' } } : {}) }, distance: 0 }, renderByDistance),
       true,
       `${type} should survive zero-distance filtering`
     );
   }
+  assert.equal(predicate({ action: { type: 'takeconnection' }, distance: 0 }, renderByDistance), false);
   assert.equal(
     predicate({ action: { type: 'continue' }, distance: 0 }, renderByDistance),
     false

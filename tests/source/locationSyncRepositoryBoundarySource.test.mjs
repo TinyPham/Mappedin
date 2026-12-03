@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const serverSource = readFileSync(new URL('../../backend/server.ts', import.meta.url), 'utf8');
 const repositorySource = readFileSync(new URL('../../backend/locationSyncRepository.ts', import.meta.url), 'utf8');
-const frontendSource = readFileSync(new URL('../../main/main-function/index.ts', import.meta.url), 'utf8');
+const frontendSource = ['index.ts', 'locationAdmin.ts'].map(file => readFileSync(new URL('../../main/main-function/' + file, import.meta.url), 'utf8')).join('\n');
 
 test('mappedin location sync logic lives in locationSyncRepository', () => {
   assert.match(repositorySource, /syncMappedinLocations/);

@@ -6,6 +6,8 @@ export interface AcisFlightQueryConfig {
   arrDep?: FlightDirection | null;
   base?: 'LTH';
   source?: 'acisplth';
+  database?: string;
+  schema?: string;
 }
 
 export interface AcisFlightRecord extends FlightRecord {
@@ -27,6 +29,13 @@ export interface AcisFlightRecord extends FlightRecord {
   EstimatedDateTime: string | null;
   ActualDateTime: string | null;
   EIBTDateTime: string | null;
+}
+
+export function acisSqlNamespace(database = 'ACISPLTH', schema = 'dbo') {
+  for (const identifier of [database, schema]) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(identifier)) throw new Error('Invalid ACIS SQL namespace');
+  }
+  return `[${database}].[${schema}]`;
 }
 
 function validDate(value: unknown): value is string {
@@ -53,6 +62,7 @@ export function buildAcisFlightQuery(config: AcisFlightQueryConfig) {
   // TimeMinute contains signed day offsets; TimeFIDS alone loses that sign.
   const resolvedTime = (alias: string) =>
     `CONVERT(varchar(19), DATEADD(MINUTE, [${alias}].[TimeMinute], CAST([v].[FlightDate] AS datetime2)), 126)`;
+  const source = acisSqlNamespace(config.database, config.schema);
   const sql = `SELECT
   [v].[FlightId], [v].[FlightNo], CONVERT(char(10), [v].[FlightDate], 23) AS [FlightDate],
   [v].[ArrDep], [v].[Route], [v].[Carrier] AS [Airline], [v].[CarrierName] AS [AirlineName],
@@ -64,32 +74,32 @@ export function buildAcisFlightQuery(config: AcisFlightQueryConfig) {
   ${resolvedTime('estimated')} AS [EstimatedDateTime],
   ${resolvedTime('actual')} AS [ActualDateTime],
   ${resolvedTime('eibt')} AS [EIBTDateTime]
-FROM [ACISPLTH].[dbo].[vw_FIDS_Flights] AS [v]
+FROM ${source}.[vw_FIDS_Flights] AS [v]
 OUTER APPLY (
   SELECT MAX(CASE WHEN [fi].[ListFlightInfoId] = 1 THEN [fi].[InfoValue] END) AS [OperationalStatus],
     MAX(CASE WHEN [fi].[ListFlightInfoId] = 10 THEN [fi].[InfoValue] END) AS [EstimatedRaw],
     MAX(CASE WHEN [fi].[ListFlightInfoId] = 9 THEN [fi].[InputSource] END) AS [InputSource]
-  FROM [ACISPLTH].[dbo].[FlightInfo] AS [fi]
+  FROM ${source}.[FlightInfo] AS [fi]
   WHERE [fi].[FlightId] = [v].[FlightId] AND [fi].[ListFlightInfoId] IN (1, 9, 10)
 ) AS [info]
 OUTER APPLY (
   SELECT TOP (1) [remark].[DesVn] AS [PassengerStatusText], [remark].[DesEng] AS [PassengerStatusTextEn]
-  FROM [ACISPLTH].[dbo].[FIDS_Remark] AS [remark]
+  FROM ${source}.[FIDS_Remark] AS [remark]
   WHERE [remark].[Code] = [v].[FIDS_Remark] AND [remark].[ArrDep] = [v].[ArrDep]
     AND [remark].[Status] = 1
   ORDER BY CASE WHEN [remark].[Priority] IS NULL THEN 1 ELSE 0 END,
     [remark].[Priority], [remark].[FIDS_RemarkId]
 ) AS [passenger]
-LEFT JOIN [ACISPLTH].[dbo].[ListTime] AS [scheduled]
+LEFT JOIN ${source}.[ListTime] AS [scheduled]
   ON [scheduled].[TimeSTR] = CASE WHEN [v].[ArrDep] = 'A' THEN [v].[SIBT] ELSE [v].[SOBT] END
-LEFT JOIN [ACISPLTH].[dbo].[ListTime] AS [estimated]
+LEFT JOIN ${source}.[ListTime] AS [estimated]
   -- Seek using the varchar index. Retain the Unicode comparison as a residual
   -- so code-page conversion cannot introduce matches; max avoids truncation.
   ON [estimated].[TimeSTR] = CONVERT(varchar(max), [info].[EstimatedRaw])
     AND CONVERT(nvarchar(max), [estimated].[TimeSTR]) = [info].[EstimatedRaw]
-LEFT JOIN [ACISPLTH].[dbo].[ListTime] AS [actual]
+LEFT JOIN ${source}.[ListTime] AS [actual]
   ON [actual].[TimeSTR] = CASE WHEN [v].[ArrDep] = 'A' THEN [v].[ALDT] ELSE [v].[ATOT] END
-LEFT JOIN [ACISPLTH].[dbo].[ListTime] AS [eibt]
+LEFT JOIN ${source}.[ListTime] AS [eibt]
   ON [eibt].[TimeSTR] = [v].[EIBT]
 WHERE [v].[FlightDate] = @FlightDate
   AND (@ArrDep IS NULL OR [v].[ArrDep] = @ArrDep)

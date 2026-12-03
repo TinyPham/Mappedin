@@ -1,5 +1,7 @@
 import {readAcisFlights,readAcisFlight,selectFlightSource} from './acisFlightRepository';
 import {readRemoteFlights,readRemoteFlight} from './remoteFlightFeed';
+import {acisSqlNamespace} from './acisFlightAdapter';
+import {mapAppSettings} from '../config/mapAppSettings';
 import { getDbConnection, sql } from '../db';
 import fs from 'fs';
 import path from 'path';
@@ -51,11 +53,11 @@ function loadFlightDataSettings(): Partial<FlightDataSettings> {
 }
 
 function getFlightDataSettings(): FlightDataSettings {
-  const appSettings = loadFlightDataSettings();
+  const appSettings = process.env.EMAP_CONFIG_SOURCE === 'environment' ? {} : loadFlightDataSettings();
 
   return {
-    databaseName: process.env.FLIGHT_DB_NAME || appSettings.databaseName || DEFAULT_FLIGHT_DATABASE_NAME,
-    schema: process.env.FLIGHT_DB_SCHEMA || appSettings.schema || DEFAULT_FLIGHT_SCHEMA
+    databaseName: mapAppSettings.flights?.legacy?.database ?? (process.env.FLIGHT_DB_NAME || appSettings.databaseName || DEFAULT_FLIGHT_DATABASE_NAME),
+    schema: mapAppSettings.flights?.legacy?.schema ?? (process.env.FLIGHT_DB_SCHEMA || appSettings.schema || DEFAULT_FLIGHT_SCHEMA)
   };
 }
 
@@ -230,6 +232,11 @@ function mappedGateNumber(flight: Pick<FlightRecord, 'ArrDep' | 'AGATE' | 'DGATE
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
+function airportCatalogSource() {
+  const acis = mapAppSettings.flights?.acis;
+  return `${acis?.database ?? 'ACISPLTH'}.${acis?.schema ?? 'dbo'}.ListAirport`;
+}
+
 async function queryAirportCatalog(
   db: Awaited<ReturnType<typeof getDbConnection>>,
   codes: string[]
@@ -239,9 +246,11 @@ async function queryAirportCatalog(
     request.input(`airport_${index}`, sql.Char(3), code);
     return `@airport_${index}`;
   });
+  const acis = mapAppSettings.flights?.acis;
+  const source = acisSqlNamespace(acis?.database, acis?.schema);
   const result = await request.query(`
     SELECT [IATACode], [ICAOCode], [AirportName], [CityName], [Country], [Latitude], [Longitude]
-    FROM [ACISPLTH].[dbo].[ListAirport]
+    FROM ${source}.[ListAirport]
     WHERE [IATACode] IN (${parameters.join(', ')});
   `);
   return result.recordset || [];
@@ -305,7 +314,8 @@ export async function getFlights(params: {
 
   return enrichFlightsWithAirportMetadata(
     enrichFlightsWithNavigationMappings(flights, gateMap, beltMap, checkInMap),
-    codes => measureFlightStage('airport-catalog', () => queryAirportCatalog(db, codes))
+    codes => measureFlightStage('airport-catalog', () => queryAirportCatalog(db, codes)),
+    airportCatalogSource()
   );
 }
 
@@ -336,7 +346,8 @@ export async function getFlightNavigationTargets(flightId: number, options: {sou
 
   const [flight] = await enrichFlightsWithAirportMetadata(
     [{ ...navigationFlight, ...(acis ? {} : await queryFlightDetails(db, flightId)) }],
-    codes => queryAirportCatalog(db, codes)
+    codes => queryAirportCatalog(db, codes),
+    airportCatalogSource()
   );
 
   const gateNumber = mappedGateNumber(flight);

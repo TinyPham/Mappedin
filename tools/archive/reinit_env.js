@@ -1,11 +1,15 @@
 
 const sql = require('mssql');
 
+for (const key of ['ARCHIVE_DB_SERVER', 'ARCHIVE_DB_USER', 'ARCHIVE_DB_PASSWORD']) {
+    if (!process.env[key]) throw new Error('Missing archive connection setting: ' + key);
+}
+
 const config = {
-    user: 'sa',
-    password: 'Longthanh@2026',
-    server: '152.42.217.126',
-    port: 1433,
+    user: process.env.ARCHIVE_DB_USER,
+    password: process.env.ARCHIVE_DB_PASSWORD,
+    server: process.env.ARCHIVE_DB_SERVER,
+    port: Number(process.env.ARCHIVE_DB_PORT || 1433),
     options: {
         encrypt: false,
         trustServerCertificate: true,

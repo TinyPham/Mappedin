@@ -40,27 +40,11 @@ npm run dev
 
 ---
 
-## 📝 FILE CONFIG - appsettings.json
+## Cấu hình triển khai
 
-**Giống Visual Studio 2022:**
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=..."
-  },
-  "AppSettings": {
-    "Port": 3000
-  }
-}
-```
+Sao chép `appsettings.example.json` thành `appsettings.json` ở thư mục gốc và điền địa chỉ, tên database, nguồn chuyến bay, cổng và thông số Portal. Dùng `.env.example` làm mẫu cho `.env` cục bộ. Khi triển khai, cấp thông tin xác thực qua biến môi trường hoặc hồ sơ DPAPI của Portal trên Windows.
 
-**Ưu điểm so với .env:**
-- ✅ Structured JSON
-- ✅ Hierarchical config
-- ✅ Dễ version control từng environment
-- ✅ Quen thuộc với .NET developers
-
----
+Chạy `npm run config:check` để xác minh cấu hình trước khi khởi động dịch vụ.
 
 ## 🔄 WORKFLOW HOÀN CHỈNH
 

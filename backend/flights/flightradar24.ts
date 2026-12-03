@@ -10,16 +10,17 @@ class ProviderError extends Error {}
 async function requestJson(url: URL, token: string, config: FlightPathConfig, fetchImpl: FlightPathFetch): Promise<unknown> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
+  let response: Response | undefined;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
     return await Promise.race([
       (async () => {
-        const response = await fetchImpl(url.toString(), { method: 'GET', headers: {
+        response = await fetchImpl(url.toString(), { method: 'GET', headers: {
           Authorization: `Bearer ${token}`, Accept: 'application/json', 'Accept-Version': config.fr24.apiVersion,
         }, signal: controller.signal, redirect: 'error' });
         if (!response.ok) throw new ProviderError(`fr24_http_${response.status}`);
         const size = response.headers.get('content-length');
-        if (size && Number(size) > config.fr24.maxResponseBytes) throw new ProviderError('fr24_response_limit_exceeded');
+        if (size !== null && (!/^\d+$/.test(size) || Number(size) > config.fr24.maxResponseBytes)) throw new ProviderError('fr24_response_limit_exceeded');
         if (!response.body) throw new ProviderError('fr24_invalid_response');
         reader = response.body.getReader();
         const chunks: Uint8Array[] = [];
@@ -31,7 +32,7 @@ async function requestJson(url: URL, token: string, config: FlightPathConfig, fe
           if (bytes > config.fr24.maxResponseBytes) throw new ProviderError('fr24_response_limit_exceeded');
           chunks.push(part.value);
         }
-        try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+        try { return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(Buffer.concat(chunks))); }
         catch { throw new ProviderError('fr24_invalid_json'); }
       })(),
       new Promise<never>((_, reject) => { timer = setTimeout(() => { reject(new ProviderError('fr24_timeout')); controller.abort(); }, config.fr24.timeoutMs); }),
@@ -41,6 +42,7 @@ async function requestJson(url: URL, token: string, config: FlightPathConfig, fe
     controller.abort();
     // Cancel without awaiting an uncooperative stream supplied by a caller.
     if (reader) void reader.cancel().catch(() => {});
+    else if (response?.body) void response.body.cancel().catch(() => {});
   }
 }
 

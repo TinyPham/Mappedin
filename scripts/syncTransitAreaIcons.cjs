@@ -7,7 +7,7 @@ const sql = require('mssql');
 
 async function main() {
   const root = path.resolve(__dirname, '..');
-  require('dotenv').config({path:path.join(root,'.env'),quiet:true});
+  Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
   const {transitAccessAreas:areas} = await import(pathToFileURL(path.join(root,'src/map/transitAccessAreas.mjs')));
   assert.ok(['DB_SERVER','DB_NAME','DB_USER','DB_PASSWORD'].every(key=>process.env[key]), 'Database configuration incomplete');
   for (const area of areas) {

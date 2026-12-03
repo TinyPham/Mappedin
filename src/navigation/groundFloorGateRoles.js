@@ -1,9 +1,20 @@
 const GF='m_dae8f26a40f6017f';
+
+/**
+ * @typedef {{ArrDep?: string|null, TrafficClass?: string|null, Gate_MappedinID?: string|null}} GateFlight
+ * @typedef {{mappedinId: string, floorId: string, gateNo: number}} NumberedGate
+ * @typedef {{trafficClass: string, floorId: string, spaceIds: readonly string[],
+ *   doorIds?: Readonly<Record<string, string|undefined>>}} ArrivalBusArea
+ * @typedef {string|{id?: string|null, mappedinId?: string|null}} GateNode
+ */
+
 const idOf=node=>typeof node==='string'?node:node?.id||node?.mappedinId;
 const numberedGroundGate=(id,gates,groundFloorId)=>gates.find(g=>g.mappedinId===id&&g.floorId===groundFloorId&&Number.isInteger(g.gateNo));
 
 // Feed gate numbers remain unchanged. Only the named arrival areas can replace
 // a GF departure door as the passenger entry of an arriving flight.
+/** @param {{flight?: GateFlight|null, gates?: readonly NumberedGate[],
+ *   busAreas?: readonly ArrivalBusArea[], groundFloorId?: string}} [options] */
 export function flightGateTargetIds({flight,gates=[],busAreas=[],groundFloorId=GF}={}){
  const id=flight?.Gate_MappedinID;
  if(!id)return [];
@@ -14,6 +25,8 @@ export function flightGateTargetIds({flight,gates=[],busAreas=[],groundFloorId=G
  return [id];
 }
 
+/** @param {{flight?: GateFlight|null, nodes?: readonly (GateNode|null|undefined)[],
+ *   gates?: readonly NumberedGate[], groundFloorId?: string}} [options] */
 export function assertGroundGateFlightRole({flight,nodes=[],gates=[],groundFloorId=GF}={}){
  if(flight?.ArrDep!=='A')return;
  if(nodes.some(node=>numberedGroundGate(idOf(node),gates,groundFloorId)))

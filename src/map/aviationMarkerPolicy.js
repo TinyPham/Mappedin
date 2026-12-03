@@ -12,6 +12,20 @@ const VERTICAL = new Set([60,62]);
 // Hide only this redundant checkpoint pin; retain its map object for information and routing.
 const HIDDEN_AREA_MARKER_IDS = new Set(['s_3fd83e4a0232f46d']);
 export function escapeMarkerHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/** @typedef {{gateNo?: number | string | null}} AviationMarkerGate */
+/** @typedef {{subCategoryId?: number | string | null, SubCategoryID?: number | string | null}} AviationMarkerLocation */
+
+/**
+ * @param {{id?: string, type?: string}} [object]
+ * @param {AviationMarkerLocation | null} [location]
+ * @param {{
+ *   zoom?: number,
+ *   gate?: AviationMarkerGate | null,
+ *   requiredCategoryIds?: readonly number[],
+ *   requiredObjectIds?: readonly string[],
+ * }} [options]
+ */
 export function getAviationMarkerPolicy(object={},location=null,{zoom=15,gate=null,requiredCategoryIds=[],requiredObjectIds=[]}={}) {
  const category=Number(location?.subCategoryId??location?.SubCategoryID);
  const vertical=VERTICAL.has(category)||['elevator','escalator','stairway','stairs'].includes(String(object.type||'').toLowerCase());

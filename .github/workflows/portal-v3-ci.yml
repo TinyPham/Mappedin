@@ -41,6 +41,8 @@ jobs:
           "CHROME_PATH=$chrome" >> $env:GITHUB_ENV
       - name: Build backend
         run: npm --prefix backend run build
+      - name: Typecheck frontend
+        run: npm run typecheck
       - name: Build public V3 frontend
         env:
           VITE_PORTAL_V3_PUBLIC: '1'
@@ -52,12 +54,15 @@ jobs:
         env:
           WP02_BROWSER_TEST: '1'
         run: |
-          $dirs = @('auth','assets','categories','floors','kiosks','mapping','modelCatalog','places','releases','runtimeConfig') | ForEach-Object { "backend/dist/$_" }
+          $dirs = @('auth','assets','categories','config','floors','kiosks','mapping','modelCatalog','places','releases','runtimeConfig') | ForEach-Object { "backend/dist/$_" }
           $files = @(Get-ChildItem -Path $dirs -Filter '*.test.js' -File | ForEach-Object FullName)
           $files += @(Get-ChildItem src/admin/account -Filter '*.test.mjs' -File | ForEach-Object FullName)
           $files += @(
             'backend/dist/dbDiagnostics.test.js',
             'tests/accountPermissionAuditMigration.test.mjs',
+            'tests/appsettings.test.mjs',
+            'tests/wayfindingSearchController.test.mjs',
+            'tests/source/portalServerEntrypointsSource.test.mjs',
             'tests/storeAccessMigration.test.mjs',
             'tests/campaignDisplay.test.mjs',
             'tests/adminPortalInteractions.test.mjs',

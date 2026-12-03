@@ -1,3 +1,4 @@
+import { bindLazyButton } from '../../src/performance/lazyButton';
 import {publicPortalContentEnabled} from '../../src/portalV3/publicMapMode.js';
 import {installLegacyInterfloorModels} from '../../src/map/legacyInterfloorModels.js';
 import { createPlaybackLifecycle } from '../../src/journeys/playbackLifecycle.js';
@@ -7,7 +8,7 @@ import { prepareRoofAppearance, installRoofAppearance } from '../../src/map/roof
 import { createAirportMarkerController } from '../../src/map/airportMarkerController.js';
 import {createArrivalGateProjectionMarkerController} from '../../src/map/arrivalGateProjectionMarkerController.js';
 import { isAdminMapPath } from '../../src/config/viteRootEntry.mjs';
-import { toLocationEditor, diffLocationEditor } from '../../src/admin/locations/locationAdapter.js';
+
 import { resolveMapAdminEntry } from '../../src/admin/mapAdminEntry.js';
 import {
   SELF_BAG_DROP_AREA_COLOR,
@@ -58,37 +59,33 @@ import {
   normalizeLocationRecord,
   normalizeOptionalNumber
 } from "../../src/data/categoryPanelData.js";
-import {
-  buildFlightWayfindingPlan,
-  shouldRenderFlightNavigationActions
-} from "../../src/navigation/flightNavigationActions.js";
+
 import {listTerminalDoors} from "../../src/navigation/terminalAccessDoors.js";
-import {createFlightNavigationGuard} from "../../src/navigation/flightNavigationGuard.js";
-import {buildFlightPassengerItinerary} from "../../src/navigation/flightPassengerItinerary.js";
+
+
 import {createFullJourneyMapController} from "../../src/navigation/fullJourneyMap.js";
 import {installJourneyCameraPolicy} from "../../src/navigation/journeyCamera.js";
 import {installJourneyZoomGuard} from "../../src/navigation/journeyZoomGuard.js";
-import {createJourneyPlaceSearch} from "../../src/navigation/journeyPlaceSearch.js";
-import {searchJourneyOutdoorPlaces, resolveJourneyOutdoorEndpoint, normalizeJourneyCoordinate} from "../../src/navigation/fullJourneyRouting.js";
+import {normalizeJourneyCoordinate} from "../../src/navigation/fullJourneyRouting.js";
 import {isOutdoorJourneyNode, createOutdoorJourneyNode, planUnifiedJourney} from "../../src/navigation/unifiedJourneyRouting.js";
 import {decorateJourneyNodeRows, journeyNodePresentation} from "../../src/ui/journeyNodePresentation.js";
 import {journeyIcon} from "../../src/ui/journeyIcons.js";
 import {renderJourneySearchResults} from "../../src/ui/journeySearchResults.js";
-import {createJourneyLocationToggle} from "../../src/ui/journeyLocationToggle.js";
+import { createWayfindingSearchController, type WayfindingSearchContext } from "../../src/ui/wayfindingSearchController.js";
 import {installJourneyPreviewControls} from "../../src/ui/journeyPreviewControls.js";
 import {animateJourneyPreviewCamera} from "../../src/navigation/journeyPreviewCamera.js";
 import {createJourneyTravelerOverlay} from "../../src/ui/journeyTravelerOverlay.js";
 import {prepareContinuousIndoorJourneyLegs} from "../../src/navigation/indoorJourneyGuidance.js";
 import {createContinuousIndoorRouter} from "../../src/navigation/continuousIndoorRouting.js";
 import {resolveJourneyTravelerColor} from "../../src/ui/journeyTravelerMarker.js";
-import {selectNearestMappedDoor, selectShortestRoutableDoor, selectArrivalMappedAnchor, buildFlightTerminalRoutePlan, isCurrentCompleteFlightRoute, resolveFlightPrimaryCheckIn} from "../../src/navigation/flightTerminalRouting.js";
-import {createArrivalAirOrigin, isArrivalAirOrigin, planArrivalGroundJourney} from '../../src/navigation/arrivalFlightJourney.js';
+
+import { isArrivalAirOrigin, planArrivalGroundJourney } from '../../src/navigation/arrivalFlightJourney.js';
 import {composeSimulatedArrivalFlightJourney} from '../../src/navigation/simulatedArrivalFlightJourney.js';
-import {resolveArrivalTerminalAccess} from '../../src/navigation/arrivalTerminalAccess.js';
-import {flightGateTargetIds,assertGroundGateFlightRole} from '../../src/navigation/groundFloorGateRoles.js';
+
+import { assertGroundGateFlightRole } from '../../src/navigation/groundFloorGateRoles.js';
 import {projectArrivalWayfindingNodes} from '../../src/navigation/arrivalGateProjection.js';
-import arrivalBusGateConfig from '../../src/config/arrivalBusGates.json';
-import {auditFlightControlZoneVisits} from "../../src/navigation/flightRouteAudit.js";
+
+
 import { buildKioskLaunchUrl, buildMapUrl, parseKioskModeFromUrl } from "../../src/kiosk/kioskMode.js";
 import {
   escapeHtmlAttribute,
@@ -96,11 +93,6 @@ import {
   loadKioskRuntime,
   shouldUseDirectionsPath
 } from "../../src/kiosk/kioskRuntime.js";
-import {
-  KioskAdminValidationError,
-  createKioskAdminController,
-  resolveKioskPickObject
-} from "../../src/kiosk/kioskAdmin.js";
 import {
   aggregateNavigationLegs,
   collapseInitialWalkingInstructionForDisplay,
@@ -120,7 +112,7 @@ import {
 import { selectNonIntersectingStopoverRoute } from "../../src/navigation/routeGeometryQuality.js";
 import { rankWayfindingSearchResults } from "../../src/navigation/wayfindingSearchRules.js";
 import { getCategoryAreaListStyle } from "../../src/ui/categoryDropdownLayout.js";
-import { bindMobileFlightFilterAccordion } from "../../src/ui/mobileFlightFilterAccordion.mjs";
+
 import { getModelStreamingZoomThresholds } from "../../src/performance/modelStreamingThresholds.js";
 import { createAuthenticatedPolling } from "../../src/admin/adminPolling.js";
 import {
@@ -161,8 +153,16 @@ interface ModelMetadata {
   displayWebsite?: number | boolean;
   elevation?: number;
   revision?: number;
+  flbVerified?: boolean;
+  flbProxySourceUuid?: string;
 }
+declare const __EMAP_MAP_SAME_ORIGIN__: boolean;
+const mapUsesSameOrigin = typeof __EMAP_MAP_SAME_ORIGIN__ !== 'undefined' && __EMAP_MAP_SAME_ORIGIN__;
+
 function getApiBaseUrl(): string {
+  if (mapUsesSameOrigin) {
+    return `${window.location.origin}/api`;
+  }
   const hostname = window.location.hostname;
   const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname.startsWith("192.168.") || hostname.startsWith("10.") || hostname.startsWith("172.");
   // If local dev environment, point to backend on port 3002, otherwise use current origin
@@ -557,7 +557,7 @@ function removeVietnameseTones(str: string): string {
 // ============================================
 // I18N TRANSLATION MANAGER (Frontend)
 // ============================================
-class TranslationManager {
+export class TranslationManager {
   static currentLang = 'vn'; // 'vn' | 'en' | 'zh' | 'ko' | 'ja' (Match DB)
   static data: any = {
     languages: [],
@@ -2193,13 +2193,11 @@ async function init() {
   let isProgrammaticZoom: boolean = false; // Cờ đánh dấu đang zoom từ category (vô hiệu hóa AUTO-SWITCH)
   let journeyCameraDepth = 0;
   let unifiedJourneyAbort: AbortController | null = null;
-  let unifiedJourneySearch: any = null;
+  let wayfindingSearch: ReturnType<typeof createWayfindingSearchController> | null = null;
   let unifiedJourneyPreviewVersion = 0;
   let unifiedJourneyRoute: any = null;
   let indoorJourneyPreview: any = null;
-  let journeyGpsVersion = 0;
   let journeyTravelMode = 'car';
-  let journeyLocationToggle: any = null;
   let journeyPreviewControls: any = null;
   let isInOverview: boolean = true; // Cờ đánh dấu đang ở Overview mode (CRITICAL for floor sync)
   let lastActiveFloorId: string | null = null; // Lưu floor ID cuối cùng trước khi về Overview
@@ -2293,7 +2291,7 @@ async function init() {
     if (url.startsWith("data:")) return url; // Base64
 
     // Replace localhost/127.0.0.1 with the actual server IP if accessing via LAN
-    if ((url.includes("localhost:3002") || url.includes("127.0.0.1:3002")) && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+    if ((url.includes("localhost:3002") || url.includes("127.0.0.1:3002")) && (mapUsesSameOrigin || (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1"))) {
       const parts = url.split("/Model3D/");
       if (parts.length > 1) {
         return `${SERVER_URL}/Model3D/${parts[1]}`;
@@ -2476,7 +2474,7 @@ async function init() {
     shell: document.getElementById('full-journey-panel'),
     routingTileTemplate: `${getApiBaseUrl()}/maps/tomtom/basic/{z}/{x}/{y}.png`,
     statusElement: document.getElementById('full-journey-status'),
-    routeApiKey: (import.meta as any).env?.VITE_TOMTOM_API_KEY || '',
+    routeApiKey: import.meta.env?.VITE_TOMTOM_API_KEY || '',
     resolveConnector: async ({direction,roadBoundary,handoff,signal}: any) => {
       if(signal.aborted) return null;
       const floor=mapData.getByType('floor').find((item:any)=>item.id===handoff.floorId);
@@ -2505,7 +2503,7 @@ async function init() {
   (window as any).journeyTravelerVisual=journeyTravelerVisual;
   journeyPreviewControls = installJourneyPreviewControls({mapView,
     travelerVisual:journeyTravelerVisual,getTravelerColor,
-    getFloorLabel:(id:string)=>mapData.getByType('floor').find((floor:any)=>floor.id===id)?.name||id,
+    getFloorLabel: id => id ? mapData.getByType('floor').find(floor => floor.id === id)?.name || id : undefined,
     host:document.getElementById('journey-preview-controls'),
     getJourney:()=>unifiedJourneyRoute||indoorJourneyPreview,
     getMode:()=>unifiedJourneyRoute?(fullJourneyMapController.getState().mode||'all'):'indoor',
@@ -2710,10 +2708,7 @@ async function init() {
   let activeGuideSteps: TutorialStep[] = [];
   let currentGuideStepIndex = 0;
   let guideReturnFocus: HTMLElement | null = null;
-  let guideTabSession: {
-    openedAtMobileWidth: boolean;
-    entryTab: 'search' | 'directions' | null;
-  } | null = null;
+  let guideTabSession: ReturnType<typeof beginTutorialTabSession> | null = null;
 
   const getActiveGuideStep = () => activeGuideSteps[currentGuideStepIndex] || null;
 
@@ -5236,7 +5231,7 @@ async function init() {
   };
 
   // Lấy style cơ bản cho một khu vực dựa trên phân loại vai trò không gian
-  const getObjectBaseStyle = (obj: any) => {
+  const getObjectBaseStyle = (obj: any): { color: string; hoverColor: string; topColor?: string; interactive?: boolean } => {
     const roofStyle = roofAppearance.styleForObject(obj);
     if (roofStyle) return roofStyle;
     const sourceId = accessRoadVisuals.paintSources[obj.id] || obj.id;
@@ -7131,7 +7126,8 @@ async function init() {
   let airportNavigationDrawQueue: Promise<any> = Promise.resolve();
   let airportOriginFocusTimer: any = null;
   const airportPlayback = createPlaybackLifecycle(() => airportRouteVersion);
-  const ensureAirportAnimationFloor = (floorId: string, token: any) => airportPlayback.changeFloor(token, floorId, mapView);
+  const ensureAirportAnimationFloor = (floorId: string | null | undefined, token: ReturnType<typeof airportPlayback.capture>) =>
+    airportPlayback.changeFloor(token, floorId, mapView);
   let latestAirportRoute: any = null;
   const airportDirections = createAirportDirections({
     mapData, config: airportOperations,
@@ -7193,71 +7189,82 @@ async function init() {
     isSelectingStopoverIndex: number;
   } | null = null;
 
-  const resolveKioskPreviewOrigin = (payload: any) => {
-    if (payload.originType === 'mappedinObject') {
-      const targetId = payload.originMappedinId.toLowerCase();
-      const object = allMapObjects.find((item: any) =>
-        [item?.mappedinId, item?.id].some((id) => typeof id === 'string' && id.toLowerCase() === targetId)
-      );
-      if (!object) throw new KioskAdminValidationError({ originMappedinId: 'Không tìm thấy đối tượng trên bản đồ hiện tại.' });
-      return object;
-    }
-    const floor = (mapData.getByType('floor') || []).find((item: any) => item.id === payload.floorId);
-    if (!floor) throw new KioskAdminValidationError({ floorId: 'Không tìm thấy tầng trên bản đồ hiện tại.' });
-    return mapView.createCoordinate(payload.latitude, payload.longitude, floor);
-  };
+  let kioskAdmin: ReturnType<typeof import("../../src/kiosk/kioskAdmin.js").createKioskAdminController> | null = null;
+  let resolveKioskPickObject: typeof import("../../src/kiosk/kioskAdmin.js").resolveKioskPickObject;
+  bindLazyButton(document.getElementById("btn-open-kiosk-admin"), async () => {
+    const adminModule = await import("../../src/kiosk/kioskAdmin.js");
+    const { KioskAdminValidationError, createKioskAdminController } = adminModule;
+    resolveKioskPickObject = adminModule.resolveKioskPickObject;
+    const resolveKioskPreviewOrigin = (payload: any) => {
+      if (payload.originType === 'mappedinObject') {
+        const targetId = payload.originMappedinId.toLowerCase();
+        const object = allMapObjects.find((item: any) =>
+          [item?.mappedinId, item?.id].some((id) => typeof id === 'string' && id.toLowerCase() === targetId)
+        );
+        if (!object) throw new KioskAdminValidationError({ originMappedinId: 'Không tìm thấy đối tượng trên bản đồ hiện tại.' });
+        return object;
+      }
+      const floor = (mapData.getByType('floor') || []).find((item: any) => item.id === payload.floorId);
+      if (!floor) throw new KioskAdminValidationError({ floorId: 'Không tìm thấy tầng trên bản đồ hiện tại.' });
+      return mapView.createCoordinate(payload.latitude, payload.longitude, floor);
+    };
 
-  const kioskAdmin = createKioskAdminController({
-    apiBase: getApiBaseUrl(),
-    fetch,
-    document,
-    isAuthenticated: () => isAdminAuthenticated,
-    onAuthRequired: () => showAdminLoginDialog(),
-    onUnauthorized: () => setAdminAuthenticated(false),
-    onPickModeChange: (mode: 'object' | 'coordinate' | null) => {
-      kioskPickMode = mode;
-    },
-    onPreview: (payload: any) => {
-      const previewOrigin = resolveKioskPreviewOrigin(payload);
-      kioskPreviewSnapshot = {
-        origin: wayfindingOrigin,
-        destination: wayfindingDestination,
-        stopovers: [...wayfindingStopovers],
-        isSelectingOrigin,
-        isSelectingDestination,
-        isSelectingStopoverIndex
-      };
-      wayfindingOrigin = previewOrigin;
-      wayfindingDestination = null;
-      wayfindingStopovers = [];
-      wayfindingDirections = null;
-      clearNavigation();
-      switchTab('directions');
-      updateWayfindingUI();
-      (window as any).startSelectingNode('destination');
-    },
-    onPreviewEnd: () => {
-      const snapshot = kioskPreviewSnapshot;
-      kioskPreviewSnapshot = null;
-      if (!snapshot) return;
+    kioskAdmin = createKioskAdminController({
+      apiBase: getApiBaseUrl(),
+      fetch,
+      document,
+      isAuthenticated: () => isAdminAuthenticated,
+      onAuthRequired: () => showAdminLoginDialog(),
+      onUnauthorized: () => setAdminAuthenticated(false),
+      onPickModeChange: (mode: 'object' | 'coordinate' | null) => {
+        kioskPickMode = mode;
+      },
+      onPreview: (payload: any) => {
+        const previewOrigin = resolveKioskPreviewOrigin(payload);
+        kioskPreviewSnapshot = {
+          origin: wayfindingOrigin,
+          destination: wayfindingDestination,
+          stopovers: [...wayfindingStopovers],
+          isSelectingOrigin,
+          isSelectingDestination,
+          isSelectingStopoverIndex
+        };
+        wayfindingOrigin = previewOrigin;
+        wayfindingDestination = null;
+        wayfindingStopovers = [];
+        wayfindingDirections = null;
+        clearNavigation();
+        switchTab('directions');
+        updateWayfindingUI();
+        (window as any).startSelectingNode('destination');
+      },
+      onPreviewEnd: () => {
+        const snapshot = kioskPreviewSnapshot;
+        kioskPreviewSnapshot = null;
+        if (!snapshot) return;
 
-      clearNavigation();
-      wayfindingOrigin = snapshot.origin;
-      wayfindingDestination = snapshot.destination;
-      wayfindingStopovers = [...snapshot.stopovers];
-      wayfindingDirections = null;
-      isSelectingOrigin = snapshot.isSelectingOrigin;
-      isSelectingDestination = snapshot.isSelectingDestination;
-      isSelectingStopoverIndex = snapshot.isSelectingStopoverIndex;
-      (window as any).wayfindingOrigin = wayfindingOrigin;
-      (window as any).wayfindingDestination = wayfindingDestination;
-      updateWayfindingUI();
-      syncURL(true);
-      if (wayfindingOrigin && wayfindingDestination) void drawNavigation();
-      else updateHighlights();
-    }
+        clearNavigation();
+        wayfindingOrigin = snapshot.origin;
+        wayfindingDestination = snapshot.destination;
+        wayfindingStopovers = [...snapshot.stopovers];
+        wayfindingDirections = null;
+        isSelectingOrigin = snapshot.isSelectingOrigin;
+        isSelectingDestination = snapshot.isSelectingDestination;
+        isSelectingStopoverIndex = snapshot.isSelectingStopoverIndex;
+        (window as any).wayfindingOrigin = wayfindingOrigin;
+        (window as any).wayfindingDestination = wayfindingDestination;
+        updateWayfindingUI();
+        syncURL(true);
+        if (wayfindingOrigin && wayfindingDestination) void drawNavigation();
+        else updateHighlights();
+      }
+    });
+    kioskAdmin.init();
+  }, () => {
+    if (isAdminAuthenticated) return true;
+    showAdminLoginDialog();
+    return false;
   });
-  kioskAdmin.init();
 
   // Mảng lưu trữ các vật thể đặc biệt để highlight
   let allLevelConnectors: any[] = [];
@@ -7427,11 +7434,10 @@ async function init() {
    */
   const clearNavigation = (preserveLocation = false) => {
     airportRouteVersion++;
-    journeyGpsVersion++;
-    if (!preserveLocation || journeyLocationToggle?.getState().pending) journeyLocationToggle?.cancel();
+    if (!preserveLocation || wayfindingSearch?.getLocationState().pending) wayfindingSearch?.cancelLocation();
     journeyPreviewControls?.stop();
     unifiedJourneyAbort?.abort(); unifiedJourneyAbort = null;
-    unifiedJourneySearch?.cancel();
+    wayfindingSearch?.cancelSearch();
     unifiedJourneyPreviewVersion++;
     unifiedJourneyRoute = null;
     indoorJourneyPreview = null;
@@ -7604,7 +7610,7 @@ async function init() {
     const isCurrent = () => version === airportRouteVersion && !aborter.signal.aborted &&
       (!airSession || arrivalFlightContext === airSession);
     const nodes = [wayfindingOrigin, ...wayfindingStopovers, wayfindingDestination];
-    const tomtomKey = (import.meta as any).env?.VITE_TOMTOM_API_KEY || '';
+    const tomtomKey = import.meta.env?.VITE_TOMTOM_API_KEY || '';
     const directionsList = document.getElementById('instructions-list');
     const status = document.getElementById('wayfinding-status');
     const setFeedback = (message: string) => {
@@ -8555,7 +8561,6 @@ async function init() {
     isSelectingOrigin = type === 'origin';
     isSelectingDestination = type === 'destination';
     isSelectingStopoverIndex = type === 'stopover' ? index : -1;
-    journeyGpsVersion++;
     // Show instruction prompt
     const statusEl = document.getElementById("wayfinding-status");
     if (statusEl) {
@@ -8588,9 +8593,8 @@ async function init() {
   };
 
   const commitWayfindingNodeEdit = () => {
-    journeyLocationToggle?.cancel();
-    journeyGpsVersion++;
-    unifiedJourneySearch?.cancel();
+    wayfindingSearch?.cancelLocation();
+    wayfindingSearch?.cancelSearch();
     const complete=Boolean(wayfindingOrigin && wayfindingDestination && wayfindingStopovers.every(Boolean));
     if(complete){
       // Dragging can fill origin without selecting a search result. Retire
@@ -8628,7 +8632,7 @@ async function init() {
       if(status){status.style.display='block';status.textContent='Gate đến là điểm dừng của chuyến bay đã chọn. Chọn lại điểm đi để tạo hành trình khác.';}
       return;
     }
-    journeyLocationToggle?.cancel();
+    wayfindingSearch?.cancelLocation();
     const stop = wayfindingStopovers[index];
     if (stop) resetObjectHighlight(stop);
     wayfindingStopovers.splice(index, 1);
@@ -8965,11 +8969,8 @@ async function init() {
     }
   };
 
-  const chooseJourneySearchNode = (value: any, context: any, fromGps = false) => {
-    if (!fromGps) journeyLocationToggle?.cancel();
-    journeyGpsVersion++;
-    unifiedJourneySearch.cancel();
-    const node = isOutdoorJourneyNode(value) ? value : value?.position || (Number.isFinite(value?.latitude) && !value?.floor && !value?.floorId)
+  const chooseJourneySearchNode = (value: any, context: WayfindingSearchContext, fromGps: boolean) => {
+    const node = fromGps ? createOutdoorJourneyNode(value) : isOutdoorJourneyNode(value) ? value : value?.position || (Number.isFinite(value?.latitude) && !value?.floor && !value?.floorId)
       ? createOutdoorJourneyNode(value) : value;
     // Extending a flight to a city location must still pass through the door
     // chosen for that flight instead of silently choosing a different entrance.
@@ -8990,59 +8991,57 @@ async function init() {
     updateWayfindingUI(); updateHighlights();
     if (wayfindingOrigin && wayfindingDestination && wayfindingStopovers.every(Boolean)) void drawNavigation();
   };
-  const useJourneySearchLocation = (context: any) => journeyLocationToggle.toggle(context);
-  journeyLocationToggle = createJourneyLocationToggle({
-    geolocation:navigator.geolocation,
-    isLocked:(context:any)=>(context.role==='origin'&&kioskRuntime.isKioskMode)||
-      (context.role==='stopover'&&(!Number.isInteger(context.index)||context.index<0||context.index>=wayfindingStopovers.length)),
-    onChoose:(value:any,context:any)=>chooseJourneySearchNode(createOutdoorJourneyNode(value),context,true),
-    onStatus:(message:string)=>{const status=document.getElementById('wayfinding-status');if(status){status.textContent=message;status.style.display='block';}},
-    onChange:(state:any)=>{
-      document.querySelectorAll<HTMLButtonElement>('.journey-search-location').forEach(button=>{
-        button.setAttribute('aria-pressed',String(state.enabled));button.setAttribute('aria-busy',String(state.pending));
+  const isKioskOriginSearch = ({ role }: WayfindingSearchContext) => role === 'origin' && kioskRuntime.isKioskMode;
+  wayfindingSearch = createWayfindingSearchController({
+    getApiKey: () => import.meta.env?.VITE_TOMTOM_API_KEY || '',
+    isSearchLocked: isKioskOriginSearch,
+    isLocationLocked: context => isKioskOriginSearch(context) ||
+      (context.role === 'stopover' && (!Number.isInteger(context.index) || context.index < 0 || context.index >= wayfindingStopovers.length)),
+    onChoose: chooseJourneySearchNode,
+    onLocationStatus: message => {
+      const status = document.getElementById('wayfinding-status');
+      if (status) {
+        status.textContent = message;
+        status.style.display = 'block';
+      }
+    },
+    onLocationChange: state => {
+      document.querySelectorAll<HTMLButtonElement>('.journey-search-location').forEach(button => {
+        button.setAttribute('aria-pressed', String(state.enabled));
+        button.setAttribute('aria-busy', String(state.pending));
       });
     },
-  });
-  unifiedJourneySearch = createJourneyPlaceSearch({
-    findIndoor: (query: string, context: any) => {
-      const selected = [wayfindingOrigin,...wayfindingStopovers,wayfindingDestination].filter(Boolean);
-      const current = context.role==='origin'?wayfindingOrigin:context.role==='destination'?wayfindingDestination:wayfindingStopovers[context.index];
-      return (rankWayfindingSearchResults as any)({
-        query,objects:allMapObjects,origin:context.role==='destination'&&!isOutdoorJourneyNode(wayfindingOrigin)?wayfindingOrigin:null,
-        nodeType:context.role,excludeObjects:selected.filter(node=>node!==current&&!isOutdoorJourneyNode(node)),
-        currentFloorId:mapView.currentFloor?.id||null,getName:(node:any)=>TranslationManager.getName(node),
-        getFloorSortRank:getFloorSortRankForObject,allowedFloorIds:SEARCHABLE_DETAIL_FLOOR_IDS,
+    findIndoor: (query, { role, index }) => {
+      const selected = [wayfindingOrigin, ...wayfindingStopovers, wayfindingDestination].filter(Boolean);
+      const current = role === 'origin' ? wayfindingOrigin : role === 'destination' ? wayfindingDestination : wayfindingStopovers[index];
+      return rankWayfindingSearchResults({
+        query, objects: allMapObjects,
+        origin: role === 'destination' && !isOutdoorJourneyNode(wayfindingOrigin) ? wayfindingOrigin : null,
+        nodeType: role, excludeObjects: selected.filter(node => node !== current && !isOutdoorJourneyNode(node)),
+        currentFloorId: mapView.currentFloor?.id || null, getName: node => TranslationManager.getName(node),
+        getFloorSortRank: getFloorSortRankForObject, allowedFloorIds: SEARCHABLE_DETAIL_FLOOR_IDS,
       });
     },
-    searchOutdoor: async (query: string, {signal}: any) => {
-      const parts=query.split(',');
-      const point=parts.length===2?normalizeJourneyCoordinate({latitude:parts[0],longitude:parts[1]}):null;
-      if(point)return [{...point,name:'Vị trí theo tọa độ',label:'Vị trí theo tọa độ'}];
-      const apiKey=(import.meta as any).env?.VITE_TOMTOM_API_KEY||'';
-      return apiKey?searchJourneyOutdoorPlaces(query,{apiKey,signal}):[];
-    },
-    onResults: (result: any) => {
-      const container=document.getElementById('wayfinding-search-results');if(!container)return;
-      renderJourneySearchResults(container,result,{
-        getIndoorPresentation:(node:any)=>journeyNodePresentation(node,{getName:(item:any)=>TranslationManager.getName(item),getFloorName:(id:string)=>id?TranslationManager.getFloorName(id):''}),
-        getIndoorIcon:(node:any)=>{
-          const location=TranslationManager.data.locations?.[node.id]||TranslationManager.data.locations?.[node.mappedinId];
-          const subcategory=TranslationManager.data.subcategories?.find((sub:any)=>String(sub.id)===String(location?.subCategoryId));
-          const path=location?.subCategoryIcon||subcategory?.icon||'';
-          return path.startsWith('/')?path:path?`/icon-category/${path}`:'';
+    renderResults: (result, { choose, useLocation, locationState, missingKey }) => {
+      const container = document.getElementById('wayfinding-search-results');
+      if (!container) return;
+      renderJourneySearchResults(container, result, {
+        getIndoorPresentation: node => journeyNodePresentation(node, {
+          getName: item => TranslationManager.getName(item),
+          getFloorName: id => id ? TranslationManager.getFloorName(id) : '',
+        }),
+        getIndoorIcon: node => {
+          const location = TranslationManager.data.locations?.[node.id] || TranslationManager.data.locations?.[node.mappedinId];
+          const subcategory = TranslationManager.data.subcategories?.find((sub: any) => String(sub.id) === String(location?.subCategoryId));
+          const path = location?.subCategoryIcon || subcategory?.icon || '';
+          return path.startsWith('/') ? path : path ? '/icon-category/' + path : '';
         },
-        onChoose:chooseJourneySearchNode,onUseLocation:()=>useJourneySearchLocation(result.context),
-        locationState:journeyLocationToggle.getState(),
-        missingKey:!(import.meta as any).env?.VITE_TOMTOM_API_KEY,icon:journeyIcon,
+        onChoose: choose, onUseLocation: useLocation, locationState, missingKey, icon: journeyIcon,
       });
     },
   });
-  (window as any).performWayfindingSearch = (query: string, role: string, index: number = -1, edited = false) => {
-    journeyGpsVersion++;
-    const gpsState=journeyLocationToggle.getState();
-    if(edited || (gpsState.enabled && (gpsState.context?.role!==role || gpsState.context?.index!==index)))journeyLocationToggle.cancel();
-    if(role==='origin'&&kioskRuntime.isKioskMode)return;
-    unifiedJourneySearch.search(query,{role,index});
+  (window as any).performWayfindingSearch = (query: string, role: WayfindingSearchContext['role'], index = -1, edited = false) => {
+    wayfindingSearch?.search(query, { role, index }, edited);
   };
 
 
@@ -9052,7 +9051,7 @@ async function init() {
   const swapWayfindingPoints = () => {
     if (kioskRuntime.isKioskMode) return;
     if (isArrivalAirOrigin(wayfindingOrigin)) return;
-    journeyLocationToggle?.cancel();
+    wayfindingSearch?.cancelLocation();
     const temp = wayfindingOrigin;
     wayfindingOrigin = wayfindingDestination;
     wayfindingDestination = temp;
@@ -9611,7 +9610,7 @@ async function init() {
       event={...event,markers:[],spaces:[object],objects:[object],doors:[object],
         coordinate:object.coordinate||object.anchor||object.center};
     }
-    if (kioskPickMode) {
+    if (kioskPickMode && kioskAdmin) {
       if (!isAdminAuthenticated) {
         kioskAdmin.cancelPick();
         showAdminLoginDialog();
@@ -10088,8 +10087,7 @@ async function init() {
         }
         if (isSelectingOrigin || isSelectingDestination || isSelectingStopoverIndex >= 0) {
           // Bỏ highlight điểm cũ trước khi set điểm mới
-          journeyLocationToggle?.cancel();
-          journeyGpsVersion++;
+          wayfindingSearch?.cancelLocation();
           if (isSelectingOrigin && wayfindingOrigin) {
             resetObjectHighlight(wayfindingOrigin);
           } else if (isSelectingDestination && wayfindingDestination) {
@@ -11896,7 +11894,12 @@ async function init() {
     if (isFlbAsset) {
       const confirmed = flbPersistence.confirmedModel(flbSourceUuid);
       const signage = verifiedFlbRuntimeModels([confirmed], flbManifest);
-      m = m.flbProxySourceUuid ? flbOverviewProxies(signage,overviewFloor.id,16)[0] : signage[0];
+      if (m.flbProxySourceUuid) {
+        if (!overviewFloor) return;
+        m = flbOverviewProxies(signage, overviewFloor.id, 16)[0];
+      } else {
+        m = signage[0];
+      }
       if (!m) return;
     }
 
@@ -11924,7 +11927,8 @@ async function init() {
       if (!finalUrl) return;
 
       // 3. CHỐNG CACHE FILE LỖI
-      const cacheBustedUrl = getFlbAssetUrl(m, flbManifest) ? resolveUrl(getFlbAssetUrl(m, flbManifest)) : modelRequestUrl(finalUrl,!isViewOnly);
+      const flbAssetUrl = getFlbAssetUrl(m, flbManifest);
+      const cacheBustedUrl = flbAssetUrl ? resolveUrl(flbAssetUrl) : modelRequestUrl(finalUrl, !isViewOnly);
 
       // 4. CHỐNG TRÀN BUFFER GPU: Tắt tương tác cho cây cối
       const modelName = (m.name || "").toLowerCase();
@@ -12067,7 +12071,10 @@ async function init() {
     const signageNeeded = candidateModels.filter((m: any) => m.flbVerified && !MODEL_INSTANCE_REGISTRY.has(m.uuid) && !_pendingModelLoads.has(m.uuid)).length;
     if (signageNeeded) {
       const evictable = [...MODEL_INSTANCE_REGISTRY.entries()].map(([uuid, instance]) => ({uuid,instance,meta:MODEL_ID_REGISTRY.get(instance.id)}))
-        .filter(({meta}) => meta && !meta.flbVerified && !isThang(meta) && !isPersistentLowerFloorModel(meta))
+        .filter((entry): entry is typeof entry & { meta: ModelMetadata } => {
+          const { meta } = entry;
+          return Boolean(meta && !meta.flbVerified && !isThang(meta) && !isPersistentLowerFloorModel(meta));
+        })
         .sort((a,b) => calculateDistance(focalPoint,b.meta.originalCoordinate) - calculateDistance(focalPoint,a.meta.originalCoordinate));
       for (const {uuid,instance} of evictable) {
         if (MODEL_INSTANCE_REGISTRY.size + _pendingModelLoads.size + signageNeeded <= MAX_CONCURRENT_MODELS) break;
@@ -12165,7 +12172,8 @@ async function init() {
       if (record) {
         const signage = verifiedFlbRuntimeModels([record], flbManifest);
         const native = signage[0] || record;
-        _allModelMetadata.push(native, ...flbOverviewProxies(signage, overviewFloor.id, 16));
+        _allModelMetadata.push(native);
+        if (overviewFloor) _allModelMetadata.push(...flbOverviewProxies(signage, overviewFloor.id, 16));
         const instance = MODEL_INSTANCE_REGISTRY.get(uuid);
         if (instance) {
           const originalCoordinate = mapView.createCoordinate(Number(native.latitude), Number(native.longitude), mapData.getByType('floor').find((f:any)=>f.id===native.floorId));
@@ -12225,7 +12233,8 @@ async function init() {
         removeEditorInstance(uuid);removeEditorInstance(`${uuid}--flb-overview`);multiSelectedModels.delete(uuid);updateMultiSelectToolbar();
       }else{
         const signage=verifiedFlbRuntimeModels([record],flbManifest),native=signage[0]||record;
-        _allModelMetadata.push(native,...flbOverviewProxies(signage,overviewFloor.id,16));
+        _allModelMetadata.push(native);
+        if (overviewFloor) _allModelMetadata.push(...flbOverviewProxies(signage, overviewFloor.id, 16));
         const instance=MODEL_INSTANCE_REGISTRY.get(uuid);
         const target=mapData.getByType('floor').find((f:any)=>f.id===record.floorId);
         const previousMeta=instance&&MODEL_ID_REGISTRY.get(instance.id);
@@ -12255,7 +12264,7 @@ async function init() {
   placementEditor=createModelPlacementEditor({
     mapView,mapElement:document.getElementById('mappedin-map')!,resolveUrl,
     makeId:(model:any)=>generateUUID((model.url||'model').split('/').pop()),
-    isAllowed:(models:any[],mode:string)=>{
+    isAllowed:(models,mode)=>{
       if(isViewOnly)return false;
       if(mode==='move'&&models.some(m=>{const saved=modelPersistence.snapshot(m.uuid);return !saved||saved.revision!==m.revision;})){
         alert('Model nguồn đã thay đổi hoặc bị xóa. Hãy chọn lại model hiện tại trước khi di chuyển.');return false;
@@ -12300,7 +12309,7 @@ async function init() {
       const signage = verifiedFlbRuntimeModels(visibleModels, flbManifest);
       const signageByUuid = new Map(signage.map((m: any) => [m.uuid, m]));
       _allModelMetadata = visibleModels.map((m: any) => signageByUuid.get(m.uuid) || m);
-      _allModelMetadata.push(...flbOverviewProxies(signage, overviewFloor.id, 16));
+      if (overviewFloor) _allModelMetadata.push(...flbOverviewProxies(signage, overviewFloor.id, 16));
       for(const uuid of staleRenderedModelIds(MODEL_INSTANCE_REGISTRY,MODEL_ID_REGISTRY,_allModelMetadata)){
         if(uuid.endsWith('--flb-overview'))overviewShadows.removeSource(uuid.slice(0,-'--flb-overview'.length));
         removeEditorInstance(uuid);
@@ -12649,7 +12658,14 @@ async function init() {
     if (config.flbNo && !flbPickerCatalogue(flbManifest,[..._allModelMetadata,...MODEL_ID_REGISTRY.values(),...flbPersistence.reservedModels()]).some((m:any)=>m.flbNo===config.flbNo)) {
       alert(`FLB ${config.flbNo} đã được đặt. Hãy chỉnh model hiện có.`);return;
     }
-    const anchor=mapView.Camera.getState?.().center || mapView.currentFloor?.center;
+    const camera = mapView.Camera;
+    // Some map engines expose an optional state snapshot. Keep the floor-center fallback.
+    const cameraState: unknown = 'getState' in camera && typeof camera.getState === 'function' ? camera.getState() : undefined;
+    const stateCenter = cameraState && typeof cameraState === 'object' && 'center' in cameraState ? cameraState.center : undefined;
+    const anchor = stateCenter && typeof stateCenter === 'object' &&
+      'latitude' in stateCenter && typeof stateCenter.latitude === 'number' &&
+      'longitude' in stateCenter && typeof stateCenter.longitude === 'number'
+      ? stateCenter : mapView.currentFloor?.center;
     const center=(anchor && Number.isFinite(anchor.latitude))?anchor:mapView.createCoordinateFromScreenCoordinate(
       (document.getElementById('mappedin-map')?.clientWidth||window.innerWidth)/2,
       (document.getElementById('mappedin-map')?.clientHeight||window.innerHeight)/2,mapView.currentFloor);
@@ -13514,1237 +13530,39 @@ async function init() {
   }, 1000);
 
   // 14. FLIGHT INFO UI
-  const initFlightInfoUI = () => {
-    const modal = document.getElementById('flight-info-modal') as HTMLDivElement | null;
-    const flightBtn = document.getElementById('btn-open-flight-info') as HTMLButtonElement | null;
-    if (!modal || !flightBtn) {
-      return;
-    }
-
-    // HELPER: Find object by Mappedin ID (Scoped to initFlightInfoUI but uses parent mapData)
-    const findObjectByMappedinId = (id: string | null | undefined) => {
-      if (!id || !allMapObjects) return null;
-      return allMapObjects.find((obj: any) => obj.id === id || obj.mappedinId === id);
-    };
-
-    // HELPER: Build message when navigation is blocked by flight status
-    const buildNavigationUnavailableMessage = (statusLabel: string) => {
-      const template = TranslationManager.t('nav_blocked_by_status', 'Tính năng dẫn đường tạm khóa do trạng thái: {status}');
-      return template.replace('{status}', statusLabel);
-    };
-
-    const closeBtn = modal.querySelector('#btn-close-flight-info') as HTMLButtonElement | null;
-    const closeFooterBtn = modal.querySelector('#btn-close-flight-info-footer') as HTMLButtonElement | null;
-    const filterToggle = modal.querySelector('#flight-filter-toggle') as HTMLButtonElement | null;
-    const filterChevron = modal.querySelector('.flight-filter-chevron') as SVGElement | null;
-    const modalBody = modal.querySelector('.flight-modal-body') as HTMLDivElement | null;
-    const departureTab = modal.querySelector('#flight-tab-departure') as HTMLButtonElement | null;
-    const arrivalTab = modal.querySelector('#flight-tab-arrival') as HTMLButtonElement | null;
-    const dateInput = modal.querySelector('#flight-date-input') as HTMLInputElement | null;
-    const dateText = modal.querySelector('#flight-date-text') as HTMLSpanElement | null;
-    const dateDisplay = modal.querySelector('#flight-date-display') as HTMLButtonElement | null;
-    const searchInput = modal.querySelector('#flight-search-input') as HTMLInputElement | null;
-    const statusFilter = modal.querySelector('#flight-status-filter') as HTMLSelectElement | null;
-    const summary = modal.querySelector('#flight-list-summary') as HTMLDivElement | null;
-    const loading = modal.querySelector('#flight-list-loading') as HTMLDivElement | null;
-    const empty = modal.querySelector('#flight-list-empty') as HTMLDivElement | null;
-    const error = modal.querySelector('#flight-list-error') as HTMLDivElement | null;
-    const container = modal.querySelector('#flight-list-container') as HTMLDivElement | null;
-
-    if (!closeBtn || !closeFooterBtn || !filterToggle || !filterChevron || !modalBody || !departureTab || !arrivalTab || !dateInput || !dateText || !dateDisplay || !searchInput || !statusFilter || !summary || !loading || !empty || !error || !container) {
-      return;
-    }
-
-    type FlightRecord = {
-      FlightId: number;
-      FlightNo: string;
-      FlightDate: string;
-      ArrDep: 'A' | 'D';
-      Route?: string | null;
-      Airline?: string | null;
-      Status?: string | null;
-      Source?: string | null;
-      RawStatus?: string | null;
-      FIDS_Remark?: string | null;
-      PassengerStatusText?: string | null;
-      PassengerStatusTextEn?: string | null;
-      ScheduledTime?: string | null;
-      EstimatedTime?: string | null;
-      ActualTime?: string | null;
-      Gate?: number | null;
-      CheckInIsland?: string | null;
-      CheckInCounterSpec?: string | null;
-      Belt?: number | null;
-      TrafficClass?: 'domestic' | 'international' | null;
-      CkiRow?: string | null;
-      DGATE?: number | null;
-      AGATE?: number | null;
-      APRK?: string | null;
-      EXIT?: string | null;
-      Lobby?: string | null;
-      Gate_MappedinID?: string | null;
-      Belt_MappedinID?: string | null;
-      PrimaryCheckIn_MappedinID?: string | null;
-      HasCheckInMapping?: boolean;
-      HasGateNavigation?: boolean;
-      HasBeltNavigation?: boolean;
-    };
-
-    type FlightNavigationCounter = {
-      FlightId: number;
-      CheckInIsland: string;
-      CounterNo: number;
-      CheckIn_MappedinID?: string | null;
-    };
-
-    type FlightNavigationPayload = {
-      flight: (FlightRecord & {
-        Gate_MappedinID?: string | null;
-        Belt_MappedinID?: string | null;
-        HasGateNavigation?: boolean;
-        HasBeltNavigation?: boolean;
-        HasCheckInMapping?: boolean;
-      }) | null;
-      counters: FlightNavigationCounter[];
-    };
-
-    const formatLocalDateInputValue = (date: Date) => {
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    };
-
-    const getFlightDateRange = () => {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const minDate = new Date(today);
-      minDate.setDate(today.getDate() - 3);
-
-      return {
-        minDate,
-        maxDate: today,
-        minValue: formatLocalDateInputValue(minDate),
-        maxValue: formatLocalDateInputValue(today)
-      };
-    };
-
-    const clampFlightDateToAllowedRange = (value: string) => {
-      const range = getFlightDateRange();
-      if (!value) return range.maxValue;
-      if (value < range.minValue) return range.minValue;
-      if (value > range.maxValue) return range.maxValue;
-      return value;
-    };
-
-    const applyFlightDateBounds = () => {
-      const range = getFlightDateRange();
-      dateInput.min = range.minValue;
-      dateInput.max = range.maxValue;
-      state.date = clampFlightDateToAllowedRange(state.date);
-      dateInput.value = state.date;
-      return range;
-    };
-
-    const state = {
-      mode: 'D' as 'A' | 'D',
-      date: clampFlightDateToAllowedRange(dateInput.value),
-      search: '',
-      status: 'ALL',
-      flights: [] as FlightRecord[]
-    };
-    applyFlightDateBounds();
-
-    let currentCalendarDate = new Date(state.date);
-
-    const generateCalendarDays = (year: number, month: number) => {
-      const firstDay = new Date(year, month, 1).getDay();
-      const lastDate = new Date(year, month + 1, 0).getDate();
-
-      const range = getFlightDateRange();
-      const todayStr = range.maxValue;
-      const selectedStr = state.date;
-
-      let html = '';
-      // Empty slots before first day of month
-      for (let i = 0; i < firstDay; i++) {
-        html += '<div class="calendar-day empty"></div>';
-      }
-      // Actual days
-      for (let d = 1; d <= lastDate; d++) {
-        const fullDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-
-        const currentDate = new Date(year, month, d);
-        const isValidDate = currentDate >= range.minDate && currentDate <= range.maxDate;
-
-        const classes = ['calendar-day'];
-        if (!isValidDate) classes.push('disabled');
-        if (fullDate === todayStr) classes.push('today');
-        if (fullDate === selectedStr && isValidDate) classes.push('active');
-
-        if (isValidDate) {
-          html += `<div class="${classes.join(' ')}" data-date="${fullDate}">${d}</div>`;
-        } else {
-          // Disable clicking by omitting data-date and apply inline styling for visual lock
-          html += `<div class="${classes.join(' ')}" style="opacity: 0.3; cursor: not-allowed;">${d}</div>`;
-        }
-      }
-      return html;
-    };
-
-    const renderCalendar = () => {
-      let calendarDropdown = modal.querySelector('.calendar-dropdown') as HTMLDivElement | null;
-      if (!calendarDropdown) {
-        calendarDropdown = document.createElement('div');
-        calendarDropdown.className = 'calendar-dropdown hidden';
-        dateDisplay.parentElement?.appendChild(calendarDropdown);
-      }
-
-      const year = currentCalendarDate.getFullYear();
-      const month = currentCalendarDate.getMonth();
-      const monthLabel = TranslationManager.t(`month_${month + 1}`, String(month + 1));
-
-      calendarDropdown.innerHTML = `
-        <div class="calendar-header">
-          <button class="calendar-nav-btn prev" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          </button>
-          <div class="calendar-title">${monthLabel} ${year}</div>
-          <button class="calendar-nav-btn next" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </button>
-        </div>
-        <div class="calendar-grid">
-          ${[0, 1, 2, 3, 4, 5, 6].map(d => `<div class="calendar-day-label">${TranslationManager.t(`day_${d}`)}</div>`).join('')}
-          ${generateCalendarDays(year, month)}
-        </div>
-        <div class="calendar-footer">
-          <button class="calendar-today-btn" type="button">${TranslationManager.t('today_label', 'Hôm nay')}</button>
-        </div>
-      `;
-
-      // Calendar Navigation
-      calendarDropdown.querySelector('.prev')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
-        renderCalendar();
-      });
-      calendarDropdown.querySelector('.next')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
-        renderCalendar();
-      });
-
-      // Today Selection
-      calendarDropdown.querySelector('.calendar-today-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        state.date = getFlightDateRange().maxValue;
-        updateDateText();
-        calendarDropdown?.classList.add('hidden');
-        void loadFlights();
-      });
-
-      // Day Selection
-      calendarDropdown.querySelectorAll('.calendar-day:not(.empty)').forEach(el => {
-        el.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const dayStr = (el as HTMLElement).getAttribute('data-date');
-          if (dayStr) {
-            state.date = clampFlightDateToAllowedRange(dayStr);
-            updateDateText();
-            calendarDropdown?.classList.add('hidden');
-            void loadFlights();
-          }
-        });
-      });
-    };
-
-    const flightApiBaseUrl = getApiBaseUrl();
-
-    const formatTimeValue = (value?: string | null) => {
-      if (!value) return '-';
-      const text = String(value);
-      return text.length >= 16 && text[10] === 'T' ? text.slice(11, 16) : text.slice(0, 5);
-    };
-
-    const updateDateText = () => {
-      applyFlightDateBounds();
-      dateInput.value = state.date;
-      const parts = state.date.split('-');
-      if (parts.length === 3) {
-        // We stick to DD/MM/YYYY as requested but ensure it's updated
-        dateText.textContent = `${parts[2]}/${parts[1]}/${parts[0]}`;
-      } else {
-        dateText.textContent = state.date;
-      }
-    };
-
-    const updateTabState = () => {
-      departureTab.classList.toggle('active', state.mode === 'D');
-      arrivalTab.classList.toggle('active', state.mode === 'A');
-    };
-
-    const renderStatusOptions = () => {
-      const options = new Map<string, string>();
-      options.set('ALL', TranslationManager.t('flight_status_all', 'Tất cả trạng thái'));
-      state.flights.filter(flight => flight.ArrDep === state.mode).forEach(flight => {
-        const meta = canonicalizeStatusUi(flight);
-        // Raw identity, not the compatibility enum or translated label, owns
-        // ACIS filter selection. Display only the dictionary label and omit
-        // missing-label placeholders from the dropdown.
-        if (meta.fidsKey && meta.label === '-') return;
-        options.set(meta.fidsKey ?? meta.key, meta.label);
-      });
-      const optionData = Array.from(options);
-      const selectedValue = optionData.some(([value]) => value === state.status) ? state.status : 'ALL';
-      statusFilter.innerHTML = '';
-      optionData.forEach(([value, label]) => {
-        const option = document.createElement('option');
-        option.value = value;
-        option.textContent = label;
-        option.selected = value === selectedValue;
-        statusFilter.appendChild(option);
-      });
-      state.status = selectedValue;
-    };
-
-    const updateSummary = (count: number) => {
-      const label = TranslationManager.t('flights_found', 'chuyến bay');
-      summary.textContent = state.mode === 'D'
-        ? `${TranslationManager.t('flight_departure', 'Chuyến bay đi')} (${count} ${label})`
-        : `${TranslationManager.t('flight_arrival', 'Chuyến bay đến')} (${count} ${label})`;
-    };
-
-    const canonicalizeStatusStrict = (flight: FlightRecord) => {
-      const raw = String(flight.Status || '').trim().toUpperCase();
-      if (flight.ArrDep === 'D') {
-        if (raw === 'CHECKIN_OPEN') return { key: raw, label: TranslationManager.t(raw, 'Đang làm thủ tục'), tone: 'positive', canNavigateGate: Boolean(flight.Gate_MappedinID), canNavigateCheckin: Boolean(flight.HasCheckInMapping), navigationBlockedByStatus: false };
-        if (raw === 'BOARDING') return { key: raw, label: TranslationManager.t(raw, 'Đang lên máy bay'), tone: 'warning', canNavigateGate: false, canNavigateCheckin: false, navigationBlockedByStatus: true };
-        if (raw === 'DELAYED') return { key: raw, label: TranslationManager.t(raw, 'Chậm / trễ'), tone: 'warning', canNavigateGate: Boolean(flight.Gate_MappedinID), canNavigateCheckin: Boolean(flight.HasCheckInMapping), navigationBlockedByStatus: false };
-        if (raw === 'CLOSED') return { key: raw, label: TranslationManager.t(raw, 'Đóng quầy'), tone: 'warning', canNavigateGate: false, canNavigateCheckin: false, navigationBlockedByStatus: true };
-        if (raw === 'DEPARTED') return { key: raw, label: TranslationManager.t(raw, 'Đã cất cánh'), tone: 'danger', canNavigateGate: false, canNavigateCheckin: false, navigationBlockedByStatus: true };
-        if (raw === 'CANCELLED') return { key: raw, label: TranslationManager.t(raw, 'Hủy chuyến'), tone: 'danger', canNavigateGate: false, canNavigateCheckin: false, navigationBlockedByStatus: true };
-        if (raw === 'LAST_CALL') return { key: 'LAST_CALL', label: TranslationManager.t('LAST_CALL', 'Hành khách cuối lên tàu bay đi'), tone: 'warning', canNavigateGate: Boolean(flight.Gate_MappedinID), canNavigateCheckin: Boolean(flight.HasCheckInMapping), navigationBlockedByStatus: false };
-        if (raw === 'SCHEDULED') return { key: raw, label: TranslationManager.t('flight_status_scheduled', 'Theo kế hoạch'), tone: 'positive', canNavigateGate: Boolean(flight.Gate_MappedinID), canNavigateCheckin: Boolean(flight.HasCheckInMapping), navigationBlockedByStatus: false };
-        // Fallback to key if no match
-        return { key: raw, label: TranslationManager.t(raw, raw), tone: 'warning', canNavigateGate: Boolean(flight.Gate_MappedinID), canNavigateCheckin: Boolean(flight.HasCheckInMapping), navigationBlockedByStatus: false };
-      }
-      if (raw === 'SCHEDULED') return { key: raw, label: TranslationManager.t('flight_status_scheduled', 'Theo kế hoạch'), tone: 'positive', canNavigateBelt: Boolean(flight.Belt_MappedinID), navigationBlockedByStatus: false };
-      if (raw === 'CANCELLED') return { key: raw, label: TranslationManager.t(raw, 'Hủy chuyến'), tone: 'danger', canNavigateBelt: false, navigationBlockedByStatus: true };
-      if (raw === 'DELAYED') return { key: raw, label: TranslationManager.t(raw, 'Chậm chuyến'), tone: 'warning', canNavigateBelt: false, navigationBlockedByStatus: true };
-
-      if (raw === 'LANDED') return { key: raw, label: TranslationManager.t(raw, 'Đã hạ cánh'), tone: 'positive', canNavigateBelt: Boolean(flight.Belt_MappedinID), navigationBlockedByStatus: false };
-      if (raw === 'BAGGAGE_LOADING') return { key: raw, label: TranslationManager.t(raw, 'Đang trả hành lý'), tone: 'positive', canNavigateBelt: Boolean(flight.Belt_MappedinID), navigationBlockedByStatus: false };
-      if (raw === 'BAGGAGE_DONE') return { key: raw, label: TranslationManager.t(raw, 'Trả xong hành lý'), tone: 'danger', canNavigateBelt: false, navigationBlockedByStatus: true };
-
-      // Fallback to key if no match
-      return { key: raw, label: TranslationManager.t(raw, raw), tone: 'warning', canNavigateBelt: Boolean(flight.Belt_MappedinID), navigationBlockedByStatus: false };
-    };
-
-    const getFidsStatusPresentation = (flight: FlightRecord) => {
-      const dictionaryText = (value?: string | null) => typeof value === 'string' ? value.trim() || null : null;
-      const code = dictionaryText(flight.FIDS_Remark) ?? dictionaryText(flight.RawStatus);
-      const vi = dictionaryText(flight.PassengerStatusText);
-      const en = dictionaryText(flight.PassengerStatusTextEn);
-      return {
-        // Include both source texts so label variants never collapse, and keep
-        // selection stable when switching languages. Missing FIDS is only a UI
-        // placeholder; SCH/Status must never supply an invented FIDS label.
-        fidsKey: `FIDS:${JSON.stringify([flight.ArrDep, code, vi, en])}`,
-        fidsCode: code,
-        label: (TranslationManager.currentLang === 'en' ? en : vi) ?? '-'
-      };
-    };
-
-    const escapeFlightStatusHtml = (value: string) => value.replace(/[&<>"']/g, character => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[character]!));
-
-    const canonicalizeStatusUi = (flight: FlightRecord) => {
-      // Keep key/tone/navigation policy from the compatibility enum untouched.
-      const meta = {
-        ...canonicalizeStatusStrict(flight),
-        ...(flight.Source === 'ACISPLTH' ? getFidsStatusPresentation(flight) : {})
-      } as any;
-      if (flight.ArrDep === 'D' && !meta.navigationBlockedByStatus) {
-        return { ...meta, canNavigateGate: Boolean(flight.Gate_MappedinID), canNavigateCheckin: Boolean(flight.HasCheckInMapping) };
-      }
-      if (flight.ArrDep === 'A' && !meta.navigationBlockedByStatus) {
-        return { ...meta, canNavigateGate: Boolean(flight.Gate_MappedinID), canNavigateBelt: Boolean(flight.Belt_MappedinID) };
-      }
-      return meta;
-    };
-
-    const getNavigationDataIssues = (flight: FlightRecord) => {
-      const issues: string[] = [];
-      if (flight.ArrDep === 'D') {
-        if (!(flight.DGATE ?? flight.Gate)) issues.push(TranslationManager.t('issue_missing_gate', 'Chuyến bay chưa có dữ liệu gate.'));
-        else if (!flight.Gate_MappedinID && !flight.HasGateNavigation) issues.push(TranslationManager.t('issue_no_gate_mapping', 'Chưa cấu hình mapping gate cho chuyến bay này.'));
-
-        if (!flight.CheckInIsland || !flight.CheckInCounterSpec) issues.push(TranslationManager.t('issue_missing_checkin', 'Chuyến bay chưa có dữ liệu check-in.'));
-        else if (!flight.HasCheckInMapping) issues.push(TranslationManager.t('issue_no_checkin_mapping', 'Chưa cấu hình mapping check-in cho chuyến bay này.'));
-      } else {
-        if (!flight.AGATE && !flight.Gate) issues.push('Chuyến bay chưa có gate đến.');
-        else if (!flight.Gate_MappedinID) issues.push('Chưa cấu hình mapping gate đến cho chuyến bay này.');
-        if (!flight.Belt) issues.push(TranslationManager.t('issue_missing_belt', 'Chuyến bay chưa có dữ liệu băng chuyền.'));
-        else if (!flight.Belt_MappedinID && !flight.HasBeltNavigation) issues.push(TranslationManager.t('issue_no_belt_mapping', 'Chưa cấu hình mapping băng chuyền cho chuyến bay này.'));
-      }
-      return issues;
-    };
-
-    const resolveGateObjectStrict = (flight: FlightRecord) => flightGateTargetIds({
-      flight,gates:airportOperations.gates,busAreas:arrivalBusGateConfig.areas
-    }).map(findObjectByMappedinId).find(Boolean) || null;
-    const resolveBeltObjectStrict = (flight: FlightRecord) => findObjectByMappedinId(flight.Belt_MappedinID);
-    const resolveAssignedCheckIn = (flight: FlightRecord, counters: FlightNavigationCounter[] = []) =>
-      resolveFlightPrimaryCheckIn({flight,counters,resolveObject:findObjectByMappedinId});
-
-    const switchToDirectionsTab = () => {
-      const tabDirections = document.getElementById('tab-directions') as HTMLElement | null;
-      tabDirections?.click();
-    };
-
-    const openInfoForObject = async (obj: any, zoomLevel: number = 20) => {
-      if (!obj) return;
-
-      // Space có .floor.id, Location có .floorId
-      const targetFloorId = obj.floorId || (obj.floor && obj.floor.id) || (obj.coordinate && obj.coordinate.floorId);
-      if (targetFloorId) {
-        const isCurrentlyOverview = isMapInOverview();
-        if (isCurrentlyOverview || (mapView.currentFloor && mapView.currentFloor.id !== targetFloorId)) {
-          console.log(`✈️ Switching floor for Flight Object: ${targetFloorId} (From Overview: ${isCurrentlyOverview})`);
-          await performFloorSwitch(targetFloorId, "Flight UI Interaction");
-          // Small delay to ensure SDK state is stable before camera focus
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }
-      }
-
-      focusOnObject(obj, zoomLevel);
-      if (typeof updateInfo === 'function') updateInfo(obj);
-    };
-
-    // Physical SDK routes here are for demo only: procedural checkpoints and
-    // passenger clearance remain unverified, even when Mappedin finds a path.
-    const flightNavigationGuard=createFlightNavigationGuard(()=>airportRouteVersion);
-    const createFlightJourneyPreview = (flight: FlightRecord) => {
-      const details = document.createElement('details');
-      details.className = 'flight-journey-preview';
-      const summary = document.createElement('summary');
-      summary.textContent = 'Xem chi tiết hành trình';
-      details.append(summary);
-
-      const selectors = document.createElement('div');
-      selectors.className = 'flight-journey-choices';
-      const selectDoor = (labelText: string, kind: string, defaultCode: string, optional = false) => {
-        const label = document.createElement('label');
-        label.textContent = labelText;
-        const select = document.createElement('select');
-        if (optional) select.add(new Option('Chỉ đến sảnh công cộng', ''));
-        for (const door of listTerminalDoors(kind)) select.add(new Option(`${door.code} · ${door.floorCode}`, door.code));
-        select.value = defaultCode;
-        label.append(select);
-        selectors.append(label);
-        return select;
-      };
-      const checkinTarget = flight.ArrDep === 'D'
-        ? resolveAssignedCheckIn(flight)
-        : null;
-      const nearestEntrance = flight.ArrDep === 'D' ? selectNearestMappedDoor({
-        target:checkinTarget,resolveObject:findObjectByMappedinId
-      }) : null;
-      const entrance = flight.ArrDep === 'D' ? selectDoor('Cửa vào nhà ga · ưu tiên gần check-in', 'terminal-access', nearestEntrance?.door.code || 'D1') : null;
-      let entranceHint: HTMLParagraphElement | null = null;
-      if (entrance) {
-        const hint = document.createElement('p');
-        hint.className = 'flight-journey-door-hint';
-        hint.textContent = nearestEntrance
-          ? `Đang kiểm tra đường đi bộ từ các cửa 3F; tạm đề xuất ${nearestEntrance.door.code} theo tọa độ.`
-          : 'Đang kiểm tra đường đi bộ từ các cửa 3F; tạm chọn D1 nếu chưa tìm được tuyến.';
-        selectors.append(hint);
-        entranceHint=hint;
-      }
-      const exit = flight.ArrDep === 'A' ? selectDoor('Cửa ra sảnh công cộng', 'arrival-public-exit', 'EXIT A') : null;
-      const exitHint = flight.ArrDep === 'A' ? document.createElement('p') : null;
-      if(exitHint) {
-        exitHint.className='flight-journey-door-hint';
-        exitHint.textContent='Đang kiểm tra EXIT có thể đi tới từ băng chuyền trên map.';
-        selectors.append(exitHint);
-      }
-      let arrivalAccess: HTMLSelectElement | null = null;
-      if (flight.ArrDep === 'A') {
-        const label = document.createElement('label');
-        label.textContent = 'Phương thức từ tàu bay vào nhà ga (mô phỏng)';
-        arrivalAccess = document.createElement('select');
-        arrivalAccess.add(new Option('Tự động theo tầng gate đã gán (tham chiếu)', 'unspecified'));
-        arrivalAccess.add(new Option('Cầu ống lồng · vào tầng 1F', 'airbridge'));
-        arrivalAccess.add(new Option('Đỗ xa · xe bus vào tầng trệt GF', 'remote-bus'));
-        label.append(arrivalAccess);
-        selectors.append(label);
-      }
-      let ground: HTMLSelectElement | null = null;
-      if (flight.ArrDep === 'A') {
-        const label = document.createElement('label');
-        label.textContent = 'Sau sảnh công cộng';
-        ground = document.createElement('select');
-        ground.add(new Option('Dừng tại sảnh công cộng', ''));
-        const optgroupParking = document.createElement('optgroup');
-        optgroupParking.label = 'Đi nhà để xe · tầng 1F';
-        listTerminalDoors('parking-connection').forEach(door => optgroupParking.append(new Option(`${door.code} · ${door.floorCode}`, door.code)));
-        const optgroupPickup = document.createElement('optgroup');
-        optgroupPickup.label = 'Xuống tầng trệt đón xe · GF';
-        listTerminalDoors('terminal-access').filter(door => door.floorCode === 'GF')
-          .forEach(door => optgroupPickup.append(new Option(`${door.code} · ${door.floorCode}`, door.code)));
-        ground.append(optgroupParking, optgroupPickup);
-        label.append(ground);
-        selectors.append(label);
-      }
-      details.append(selectors);
-
-      if (flight.ArrDep === 'A') {
-        const aerial = document.createElement('div');
-        aerial.className = 'flight-journey-airpath';
-        const subtitle = document.createElement('span');
-        subtitle.textContent = `Đường bay minh họa: ${flight.Route || 'sân bay khởi hành'} → Long Thành → AGATE ${flight.AGATE ?? flight.Gate ?? 'chưa phân'}`;
-        aerial.innerHTML = '<svg viewBox="0 0 320 90" role="img" aria-label="Mô phỏng đường bay cong từ sân bay xuất phát và hạ xuống AGATE"><path d="M18 69 C90 -2 205 -2 291 44 L291 76" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="18" cy="69" r="5" fill="currentColor"/><path d="M286 68 L291 78 L296 68" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="291" cy="80" r="4" fill="currentColor"/></svg>';
-        aerial.append(subtitle);
-        details.append(aerial);
-      }
-
-      const stages = document.createElement('ol');
-      stages.className = 'flight-journey-stages';
-      details.append(stages);
-      const advisories = document.createElement('div');
-      advisories.className = 'flight-journey-advisories';
-      details.append(advisories);
-
-      const renderStages = () => {
-        stages.replaceChildren();
-        advisories.replaceChildren();
-        try {
-          const itinerary = buildFlightPassengerItinerary({
-            flight, entranceCode: entrance?.value, exitCode: exit?.value,
-            groundAccessCode: ground?.value || null,
-            arrivalAccessMode: arrivalAccess?.value || 'unspecified', config:airportOperations
-          });
-          for (const stage of itinerary.steps) {
-            const item = document.createElement('li');
-            const title = document.createElement('span');
-            title.textContent = `${stage.label}${stage.floorCode ? ` · ${stage.floorCode}` : ''}${stage.control ? ' · Điểm kiểm soát' : ''}${stage.isDepartureMappedObject ? ' · Vị trí gate đi tham chiếu; chưa xác minh cửa vào nhà ga của khách đến' : ''}`;
-            item.append(title);
-            if (stage.mappedinId) {
-              const focus = document.createElement('button');
-              focus.type = 'button';
-              focus.className = 'flight-journey-focus';
-              focus.textContent = 'Xem vị trí';
-              focus.addEventListener('click', async () => {
-                const object = findObjectByMappedinId(stage.mappedinId);
-                if (!object) { showFlightMessage(`Không tìm thấy vị trí ${stage.label} trong phiên bản bản đồ đang tải.`); return; }
-                try { await openInfoForObject(object); closeModal(); } catch (e: any) { showFlightMessage(e?.message || 'Không thể hiển thị vị trí.'); }
-              });
-              item.append(focus);
-            }
-            stages.append(item);
-          }
-          if (itinerary.advisories.length) {
-            const label = document.createElement('strong');
-            label.textContent = 'Tình huống cần lưu ý (chỉ hướng dẫn nghiệp vụ)';
-            const notes = document.createElement('ul');
-            for (const note of itinerary.advisories) {
-              const item = document.createElement('li');
-              item.textContent = note;
-              notes.append(item);
-            }
-            advisories.append(label, notes);
-          }
-        } catch (e: any) {
-          const item = document.createElement('li');
-          item.textContent = e?.message === 'UNKNOWN_TRAFFIC'
-            ? 'Chưa xác định chuyến nội địa hay quốc tế để hiển thị đúng quy trình.'
-            : 'Thiếu dữ liệu để dựng hành trình mô phỏng.';
-          stages.append(item);
-        }
-      };
-      const invalidateFlightPreviewRoute=()=>{
-        flightNavigationGuard.invalidate();
-        if(String(latestAirportRoute?.context?.flightContext?.FlightId??'')===String(flight.FlightId) ||
-          String(arrivalFlightContext?.flight?.FlightId??'')===String(flight.FlightId)) {
-          clearNavigation();
-        }
-      };
-      entrance?.addEventListener('change', () => { invalidateFlightPreviewRoute();entrance.dataset.userSelected='true';renderStages(); });
-      exit?.addEventListener('change', () => { invalidateFlightPreviewRoute();exit.dataset.userSelected='true';renderStages(); });
-      arrivalAccess?.addEventListener('change', () => { invalidateFlightPreviewRoute();renderStages(); });
-      ground?.addEventListener('change', () => { invalidateFlightPreviewRoute();renderStages(); });
-      const refreshRecommendedDoor = async (allowClosed = false, departureCheckin = checkinTarget) => {
-        try {
-          if (entrance && departureCheckin) {
-            const nearestWalkable = await selectShortestRoutableDoor({
-              target:departureCheckin,
-              doors:listTerminalDoors('terminal-access').filter(door=>door.floorCode==='3F'),
-              resolveObject:findObjectByMappedinId,
-              getDirections:(from:any,to:any,options:any)=>mapData.getDirections(from,to,options)
-            });
-            if ((!details.open&&!allowClosed) || entrance.dataset.userSelected==='true') return;
-            if (nearestWalkable) {
-              entrance.value=nearestWalkable.door.code;
-              if (entranceHint) entranceHint.textContent=`Đề xuất ${nearestWalkable.door.code} theo tuyến đi bộ Mappedin (${Math.round(nearestWalkable.distanceMeters)} m tới check-in); có thể đổi cửa.`;
-            } else if(entranceHint) entranceHint.textContent='Chưa có đường đi bộ xác nhận từ cửa 3F tới check-in; cửa hiển thị chỉ là lựa chọn tạm.';
-          }
-          if (exit) {
-            const beltTarget=findObjectByMappedinId(flight.Belt_MappedinID);
-            const nearestWalkable=await selectShortestRoutableDoor({
-              target:beltTarget,doors:listTerminalDoors('arrival-public-exit'),
-              resolveObject:findObjectByMappedinId,candidateToTarget:false,
-              getDirections:(from:any,to:any,options:any)=>mapData.getDirections(from,to,options)
-            });
-            if ((!details.open&&!allowClosed) || exit.dataset.userSelected==='true') return;
-            if(nearestWalkable) {
-              exit.value=nearestWalkable.door.code;
-              if(exitHint) exitHint.textContent=`Đề xuất ${nearestWalkable.door.code}: ${Math.round(nearestWalkable.distanceMeters)} m đi bộ từ băng chuyền theo Mappedin; có thể đổi cửa.`;
-            } else if(exitHint) exitHint.textContent='Chưa tìm thấy EXIT nối tới băng chuyền trên graph; vui lòng kiểm tra trước khi dẫn đường.';
-          }
-          if(details.open) renderStages();
-        } catch (error) { console.warn('[Flight journey] Door recommendation unavailable:',error); }
-      };
-      details.addEventListener('toggle', () => {
-        if(details.open) {renderStages();void refreshRecommendedDoor();}
-      });
-
-      const prepareDepartureRoute = async (payload: FlightNavigationPayload) => {
-        const request = flightNavigationGuard.begin();
-        const mappedFlight = {...flight, ...payload.flight};
-        const checkin = resolveAssignedCheckIn(mappedFlight, payload.counters || []);
-        const gate = resolveGateObjectStrict(mappedFlight);
-        if (!checkin || !gate) throw new Error('Thiếu gate hoặc check-in để tạo đường đi');
-        await refreshRecommendedDoor(true, checkin);
-        flightNavigationGuard.assertCurrent(request);
-        const hallEntrance = findObjectByMappedinId(listTerminalDoors('terminal-access')
-          .find(door => door.code === entrance?.value)?.mappedinId);
-        if (!hallEntrance) throw new Error('Chưa tìm thấy cửa sảnh gần quầy thủ tục trên bản đồ.');
-        return routeBetweenObjects(checkin, gate, mappedFlight, hallEntrance);
-      };
-      const drawFlightIndoorJourney = async () => {
-        arrivalGateProjectionMarkers.clear();
-        const routeRequest=flightNavigationGuard.begin();
-        arrivalFlightContext = null;
-        const checkCurrent=(expectedVersion=routeRequest.mapVersion)=>
-          flightNavigationGuard.assertCurrent(routeRequest,expectedVersion);
-        try {
-          const payload = await fetchNavigationTargets(flight.FlightId);
-          checkCurrent();
-          if (!payload.flight) throw new Error('Không tìm thấy chuyến bay trong dữ liệu demo.');
-          const mappedFlight = {...flight, ...payload.flight};
-          const assignedGateObject = resolveGateObjectStrict(mappedFlight);
-          let gateObject=assignedGateObject;
-          const beltObject=flight.ArrDep==='A'?resolveBeltObjectStrict(mappedFlight):null;
-          // Validate all air metadata before changing fields or drawing/closing
-          // the native flight route. A bad catalog entry remains actionable here.
-          const arrivalAir = flight.ArrDep==='A' ? await (async()=>{
-            const origin=createArrivalAirOrigin(mappedFlight);
-            const flightPath=await fetchFlightPath(mappedFlight.FlightId);
-            checkCurrent();
-            return {origin,flightPath};
-          })() : null;
-          if(flight.ArrDep==='A')arrivalGateProjectionMarkers.showForArrival({
-            flight:mappedFlight,gate:assignedGateObject,accessMode:arrivalAccess?.value||'unspecified'
-          });
-          // The route action also needs a reachable default when the itinerary
-          // has never been expanded. Explicit user selections remain untouched.
-          await refreshRecommendedDoor(true);
-          checkCurrent();
-          // Freeze the resolved choice before computing legs; older background
-          // recommendations cannot rewrite this request's selected doors.
-          if(entrance)entrance.dataset.userSelected='true';
-          if(exit)exit.dataset.userSelected='true';
-          let arrivalOrigin=gateObject;
-          let approximateArrivalAccess: any=null;
-          if(flight.ArrDep==='A' && gateObject && beltObject) {
-            const access=await resolveArrivalTerminalAccess({flight:mappedFlight,gate:assignedGateObject,belt:beltObject,
-              mode:arrivalAccess?.value||'unspecified',busAreas:arrivalBusGateConfig.areas,
-              resolveObject:findObjectByMappedinId,doors:mapData.getByType('door'),
-              mobility:airportJourneyPreferences.mobility,
-              createCoordinate:(point:any)=>mapView.createCoordinate(point),
-              getDirections:(from:any,to:any,options:any)=>mapData.getDirections(from,to,options)});
-            checkCurrent();
-            gateObject=access.entry;
-            arrivalOrigin=access.accessOrigin;
-            approximateArrivalAccess=access.approximate?access:null;
-            if(arrivalAir)Object.assign(arrivalAir,{access,assignedGate:assignedGateObject});
-          }
-          const plan = flight.ArrDep === 'D' ? buildFlightTerminalRoutePlan({
-            direction:'departure',
-            entrance:findObjectByMappedinId(listTerminalDoors('terminal-access').find(d=>d.code===entrance?.value)?.mappedinId),
-            checkin:resolveAssignedCheckIn(mappedFlight,payload.counters || []),
-            gate:gateObject
-          }) : buildFlightTerminalRoutePlan({
-            direction:'arrival',gate:arrivalOrigin,belt:beltObject,
-            exit:findObjectByMappedinId(listTerminalDoors('arrival-public-exit').find(d=>d.code===exit?.value)?.mappedinId),
-            ground:ground?.value ? findObjectByMappedinId(listTerminalDoors().find(d=>d.code===ground.value)?.mappedinId) : null
-          });
-          wayfindingOrigin = plan.origin;
-          wayfindingDestination = plan.destination;
-          wayfindingStopovers = plan.stopovers;
-          airportJourneyPreferences = {
-            ...airportJourneyPreferences, requireProcedure:false,
-            journeyKind:flight.ArrDep==='A'?'arrival':'departure',
-            trafficClass:flight.TrafficClass,flightContext:mappedFlight
-          };
-          updateWayfindingUI();
-          updateHighlights();
-          switchToDirectionsTab();
-          const versionBeforeDraw=airportRouteVersion;
-          await drawNavigation();
-          checkCurrent(versionBeforeDraw+1);
-          const actualLegs=latestAirportRoute?.legs;
-          if (!wayfindingDirections || !isCurrentCompleteFlightRoute({route:latestAirportRoute,plan,flightId:mappedFlight.FlightId})) {
-            throw new Error('Map chưa tính đủ tuyến của chuyến bay và các cửa đã chọn. Hãy thử cửa khác hoặc kiểm tra mạng đường đi.');
-          }
-          const audit=auditFlightControlZoneVisits({
-            direction:flight.ArrDep==='D'?'departure':'arrival',trafficClass:flight.TrafficClass,
-            legs:actualLegs,zones:airportOperations.zones||[]
-          });
-          const routeNotice=document.createElement('p');
-          routeNotice.className='flight-journey-notice';
-          const roleLabels:Record<string,string>={
-            'domestic-security':'ANHK quốc nội','international-security':'ANHK quốc tế',
-            emigration:'xuất cảnh',immigration:'nhập cảnh','arrival-customs':'Hải quan'
-          };
-          const crossed=audit.observedRoles.map((role:string)=>roleLabels[role]||role).join(' → ')||'chưa có vùng kiểm soát nào được ghi nhận';
-          const missing=audit.missingRoles.map((role:string)=>roleLabels[role]||role).join(', ');
-          routeNotice.textContent=`Tuyến Mappedin demo: ${actualLegs.length} đoạn; giao vùng kiểm soát theo hình học: ${crossed}. ${missing?`Chưa thấy vùng: ${missing}.`:''} ${!audit.inExpectedOrder?'Thứ tự vùng cần kiểm tra lại. ':''}`+
-            (approximateArrivalAccess?approximateArrivalAccess.mode==='remote-bus'
-              ?' Lối tiếp cận từ gate xe bus tầng trệt lên hành lang đến còn phần chưa xác minh. Chỉ dẫn đi bộ bắt đầu tại điểm SDK khả dụng.'
-              :approximateArrivalAccess.entry?.arrivalGateProjection?.method==='user-confirmed-arrival-entry'
-                ?' Lối vào tầng 1 dùng điểm gate đến đã được đối chiếu. Vị trí cầu ống lồng thực tế vẫn cần xác minh.'
-                :' Điểm gate đến ở tầng 1 giữ nguyên kinh độ/vĩ độ của gate đã gán. Vị trí cầu ống lồng thực tế chưa được xác minh.':'')+
-            ' Giao vùng trên hình học chưa xác nhận chiều đi, lối kiểm soát hoặc quyền đi qua.';
-          document.getElementById('instructions-list')?.prepend(routeNotice);
-          const completedFlightRoute=latestAirportRoute;
-          const completedFlightRouteVersion=airportRouteVersion;
-          if(!flightNavigationGuard.isSequenceCurrent(routeRequest) || latestAirportRoute!==completedFlightRoute || airportRouteVersion!==completedFlightRouteVersion) return null;
-          // Keep the route instruction list visible after choosing a flight.
-          // drawNavigation() already closes the location info panel; reopening
-          // it here would push the step-by-step cards below the sidebar viewport.
-          setAreaInfoPanelVisible(false);
-          completedFlightRoute.flightJourneyPreview={
-            approximateArrivalAccess:Boolean(approximateArrivalAccess),
-            handoffCode:flight.ArrDep==='D'?entrance?.value:ground?.value||exit?.value,
-            ...(arrivalAir?{arrival:{...arrivalAir,flight:mappedFlight,gate:gateObject,accessOrigin:arrivalOrigin}}:{}),
-          };
-          closeModal();
-          return completedFlightRoute;
-        } catch (e:any) {
-          if(e?.message==='ROUTE_SUPERSEDED' || !flightNavigationGuard.isSequenceCurrent(routeRequest)) return null;
-          showFlightMessage(e?.message === 'MISSING_ROUTE_POINTS'
-            ? 'Thiếu vị trí Mappedin của cửa, AGATE, check-in, băng chuyền hoặc EXIT để tính tuyến.'
-            : e?.message==='ARRIVAL_BUS_ENTRY_MISSING'?'Chưa tìm thấy gate đến xe bus đúng luồng quốc nội/quốc tế trên bản đồ.'
-            : e?.message==='ARRIVAL_GROUND_GATE_REQUIRES_BUS'?'Gate tầng trệt không dùng làm cửa cầu ống lồng. Chọn Gate đến xe buýt cho luồng đến.'
-            : e?.message==='ARRIVAL_BUS_GRAPH_UNAVAILABLE'?'Gate đến xe bus chưa nối được tới hành lang tầng 1 trên graph Mappedin. Cần kiểm tra kết nối cửa/thang của khu này.'
-            : e?.message==='ARRIVAL_PROJECTED_GATE_UNROUTABLE'?'Chưa có tuyến Mappedin từ đúng tọa độ gate đối chiếu ở tầng 1 tới băng chuyền. Cần kiểm tra graph tại vị trí này.'
-            : e?.message==='ARRIVAL_CORRIDOR_UNAVAILABLE'?'Chưa tìm thấy lối đến tầng 1 khả dụng cho gate cầu ống lồng này; không dùng lối khởi hành tầng 2 thay thế.'
-            : /^(ARRIVAL_|INVALID_ARRIVAL_)/.test(e?.code || e?.message || '')
-            ? 'Dữ liệu sân bay, tọa độ hoặc mã tuyến chưa hợp lệ để mô phỏng chặng bay. Vui lòng kiểm tra chuyến bay đã chọn.'
-            : e?.message || 'Không thể vẽ tuyến indoor.');
-          return null;
-        }
-      };
-      const applySelection = document.createElement('button');
-      applySelection.type='button';
-      applySelection.textContent='Áp dụng cửa đã chọn';
-      // The common origin/via/destination fields own outdoor endpoints too.
-      // Reapplying flight doors retains those endpoints around the flight plan.
-      const routeFromSelection = async () => {
-        if (flight.ArrDep === 'D') {
-          const payload = await fetchNavigationTargets(flight.FlightId);
-          const prepared = await prepareDepartureRoute(payload);
-          if (prepared) closeModal();
-          return prepared;
-        }
-        const outdoorOrigin=flight.ArrDep!=='A' && isOutdoorJourneyNode(wayfindingOrigin) && !isArrivalAirOrigin(wayfindingOrigin)?wayfindingOrigin:null;
-        const outdoorDestination=isOutdoorJourneyNode(wayfindingDestination)?wayfindingDestination:null;
-        const completedRoute = await drawFlightIndoorJourney();
-        if(!completedRoute?.coordinates?.length || completedRoute!==latestAirportRoute)return null;
-        const arrival = completedRoute.flightJourneyPreview?.arrival;
-        if(arrival){
-          const origin=arrival.origin;
-          const indoorDestination=wayfindingDestination;
-          arrivalFlightContext={...arrival,origin};
-          wayfindingOrigin=origin;
-          wayfindingStopovers=[arrival.gate,...wayfindingStopovers,
-            ...(outdoorDestination?[indoorDestination]:[])];
-          wayfindingDestination=outdoorDestination||indoorDestination;
-          updateWayfindingUI();
-          const expectedVersion=airportRouteVersion+1;
-          await drawNavigation();
-          if(airportRouteVersion!==expectedVersion || !latestAirportRoute)return null;
-        }else if(outdoorOrigin||outdoorDestination){
-          const indoorOrigin=wayfindingOrigin,indoorDestination=wayfindingDestination;
-          wayfindingStopovers=[...(outdoorOrigin?[indoorOrigin]:[]),...wayfindingStopovers,
-            ...(outdoorDestination?[indoorDestination]:[])];
-          wayfindingOrigin=outdoorOrigin||indoorOrigin;
-          wayfindingDestination=outdoorDestination||indoorDestination;
-          updateWayfindingUI();
-          const expectedVersion=airportRouteVersion+1;
-          await drawNavigation();
-          if(airportRouteVersion!==expectedVersion||!latestAirportRoute)return null;
-        }
-        const host=document.getElementById('journey-flight-details');
-        if(host){details.open=false;host.replaceChildren(details,applySelection);}
-        // The flight modal may be opened while the desktop sidebar is collapsed.
-        // Reveal the first actual step after rendering so the itinerary and the
-        // route audit above it do not hide all instructions below the viewport.
-        if(sidebarEl?.classList.contains('sidebar-collapsed')) {
-          expandSidebar(false, true, { preserveCamera: true, instant: true });
-        }
-        const visibleRoute=latestAirportRoute;
-        const revealFirstStep=()=>{
-          if(latestAirportRoute!==visibleRoute) return;
-          const scroller=document.getElementById('sidebar-content');
-          const firstStep=document.querySelector<HTMLElement>('#instructions-list .instruction-step, #full-journey-steps li');
-          if(!scroller || !firstStep) return;
-          const targetTop=firstStep.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop-12;
-          scroller.scrollTop=Math.max(0,targetTop);
-        };
-        // Scroll in the same task that opens the sidebar so the instructions
-        // are visible even before the next animation frame is rendered.
-        revealFirstStep();
-        requestAnimationFrame(revealFirstStep);
-        return latestAirportRoute;
-      };
-      applySelection.addEventListener('click',()=>void routeFromSelection().catch((error:any)=>{
-        if(error?.message!=='ROUTE_SUPERSEDED') showFlightMessage(error?.message || 'Không thể áp dụng cửa đã chọn.');
-      }));
-      // The flight card's existing navigation action starts the selected-door
-      // journey. The accordion only describes stages and lets users choose
-      // access points; map modes and instructions belong to the sidebar.
-      return {details,routeFromSelection,prepareDepartureRoute};
-    };
-
-    const routeBetweenObjects = async (originObj: any, destinationObj: any, flightContext: any = null, entranceObj: any = null) => {
-      if (!destinationObj) return false;
-      const plan = buildFlightWayfindingPlan({
-        action: 'route',
-        isKioskMode: kioskRuntime.isKioskMode,
-        kioskOrigin: getEffectiveWayfindingOrigin(kioskRuntime, null),
-        currentOrigin: wayfindingOrigin,
-        checkin: originObj,
-        entrance: entranceObj,
-        gate: destinationObj,
-        flightContext, journeyContext: airportJourneyPreferences
-      });
-      if (!kioskRuntime.isKioskMode && (!entranceObj || !originObj)) return false;
-      clearNavigation();
-      arrivalFlightContext = null;
-      wayfindingOrigin = plan.origin;
-      wayfindingDestination = plan.destination;
-      wayfindingStopovers = [...plan.stopovers];
-      airportJourneyPreferences = plan.journeyContext || airportJourneyPreferences;
-      airportJourneyPreferences = {...airportJourneyPreferences, requireProcedure:false};
-      updateWayfindingUI();
-      updateHighlights();
-      switchToDirectionsTab();
-      if (!wayfindingOrigin) {
-        // Desktop starts with two fixed stops and asks the passenger for origin.
-        if (sidebarEl?.classList.contains('sidebar-collapsed')) expandSidebar(false, true, {preserveCamera:true,instant:true});
-        (window as any).startSelectingNode('origin');
-        return true;
-      }
-      const routeDrawn = await drawNavigation();
-      if (!routeDrawn) return false;
-
-      // Auto-focus on origin to start the journey
-      await openInfoForObject(wayfindingOrigin);
-      return true;
-    };
-
-    const routeFromArrivalGateToBelt = async (gateObj: any, beltObj: any, flightContext: any) => {
-      if (!gateObj || !beltObj) return false;
-      const plan = buildFlightWayfindingPlan({
-        action: 'arrival-route', gate: gateObj, belt: beltObj, flightContext,
-        journeyContext: airportJourneyPreferences
-      });
-      wayfindingOrigin = plan.origin;
-      wayfindingDestination = plan.destination;
-      wayfindingStopovers = [];
-      airportJourneyPreferences = plan.journeyContext || airportJourneyPreferences;
-      updateWayfindingUI();
-      updateHighlights();
-      switchToDirectionsTab();
-      await drawNavigation();
-      await openInfoForObject(gateObj);
-      return true;
-    };
-
-    const navigateToDestinationFromCurrentContext = async (
-      destinationObj: any,
-      action: 'checkin' | 'gate' | 'belt',
-      flightContext: any = null
-    ) => {
-      if (!destinationObj) return false;
-      const plan = buildFlightWayfindingPlan({
-        action,
-        isKioskMode: kioskRuntime.isKioskMode,
-        kioskOrigin: getEffectiveWayfindingOrigin(kioskRuntime, wayfindingOrigin),
-        currentOrigin: wayfindingOrigin,
-        checkin: action === 'checkin' ? destinationObj : null,
-        gate: action === 'gate' ? destinationObj : null,
-        belt: action === 'belt' ? destinationObj : null,
-        flightContext, journeyContext: airportJourneyPreferences
-      });
-      wayfindingOrigin = plan.origin;
-      wayfindingDestination = plan.destination;
-      wayfindingStopovers = [...plan.stopovers];
-      airportJourneyPreferences = plan.journeyContext || airportJourneyPreferences;
-      updateWayfindingUI();
-      updateHighlights();
-      switchToDirectionsTab();
-      if (wayfindingOrigin) {
-        const routeDrawn = await drawNavigation();
-        if (!routeDrawn) return false;
-      } else {
-        await openInfoForObject(destinationObj);
-      }
-      return true;
-    };
-
-    const fetchNavigationTargets = async (flightId: number): Promise<FlightNavigationPayload> => {
-      const response = await fetch(`${flightApiBaseUrl}/flights/${flightId}/navigation-targets`);
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload?.error || TranslationManager.t('error_nav_data', 'Không lấy được dữ liệu điều hướng chuyến bay'));
-      }
-      return response.json();
-    };
-
-    const fetchFlightPath = async (flightId: number) => {
-      try {
-        const response=await fetch(`${flightApiBaseUrl}/flights/${flightId}/path`,{signal:AbortSignal.timeout(20000)});
-        if(!response.ok)throw new Error('FLIGHT_PATH_SERVICE_UNAVAILABLE');
-        const payload=await response.json();
-        return payload.path;
-      } catch {
-        return {source:'unavailable',status:'unavailable',segments:[],reason:'FLIGHT_PATH_SERVICE_UNAVAILABLE'};
-      }
-    };
-
-    const showFlightMessage = (message: string) => {
-      error.textContent = message;
-      error.classList.remove('hidden');
-    };
-
-    const renderFlights = () => {
-      const filteredFlights = state.flights.filter((flight) => {
-        const meta = canonicalizeStatusUi(flight);
-        return state.status === 'ALL' || (meta.fidsKey ?? meta.key) === state.status;
-      });
-
-      updateSummary(filteredFlights.length);
-      container.innerHTML = '';
-      loading.classList.add('hidden');
-      error.classList.add('hidden');
-      empty.classList.toggle('hidden', filteredFlights.length > 0);
-      container.classList.toggle('hidden', filteredFlights.length === 0);
-
-      filteredFlights.forEach((flight) => {
-        const meta = canonicalizeStatusUi(flight);
-        const tags: string[] = [];
-
-        if (flight.TrafficClass) {
-          const trafficLabel = flight.TrafficClass === 'domestic' ? 'Quốc nội' : 'Quốc tế';
-          tags.push(`<span class="flight-card-tag">${trafficLabel} · dữ liệu tài nguyên demo</span>`);
-        }
-
-        // GATE TAG
-        const assignedGate = flight.ArrDep === 'A' ? (flight.AGATE ?? flight.Gate) : (flight.DGATE ?? flight.Gate);
-        if (assignedGate) {
-          const gateObj = resolveGateObjectStrict(flight);
-          const gateLabel = gateObj ? TranslationManager.getName(gateObj) : `${TranslationManager.t('flight_gate_tag', 'Cửa')} ${assignedGate}`;
-          tags.push(`<span class="flight-card-tag gate">${gateLabel}</span>`);
-        }
-
-        // CHECK-IN TAG
-        if (flight.CheckInIsland && flight.CheckInCounterSpec) {
-          const islandLabel = TranslationManager.t('flight_checkin_tag', 'Đảo');
-          const counterLabel = TranslationManager.t('flight_counter_tag', 'Quầy');
-          tags.push(`<span class="flight-card-tag checkin">${islandLabel} ${flight.CheckInIsland} - ${counterLabel} ${flight.CheckInCounterSpec}</span>`);
-        }
-
-        // BELT TAG
-        if (flight.Belt) {
-          const beltObj = resolveBeltObjectStrict(flight);
-          const beltLabel = beltObj ? TranslationManager.getName(beltObj) : `${TranslationManager.t('flight_belt_tag', 'Băng chuyền')} ${flight.Belt}`;
-          tags.push(`<span class="flight-card-tag belt">${beltLabel}</span>`);
-        }
-
-        const showNavigationActions = shouldRenderFlightNavigationActions(meta);
-        const departureActions = showNavigationActions ? `
-          <div class="flight-card-actions">
-            <button class="flight-card-action primary" data-action="checkin" data-flight-id="${flight.FlightId}" ${meta.canNavigateCheckin ? '' : 'disabled'}>${TranslationManager.t('go_to_checkin', 'Đến check-in')}</button>
-            <button class="flight-card-action primary" data-action="gate" data-flight-id="${flight.FlightId}" ${meta.canNavigateGate ? '' : 'disabled'}>${TranslationManager.t('go_to_gate', 'Đến gate')}</button>
-            <button class="flight-card-action accent" data-action="route" data-flight-id="${flight.FlightId}" ${(meta.canNavigateGate && meta.canNavigateCheckin) ? '' : 'disabled'}>${TranslationManager.t('find_route', 'Tìm đường')}</button>
-          </div>
-        ` : '';
-
-        const arrivalActions = showNavigationActions ? `
-          <div class="flight-card-actions flight-card-actions--arrival">
-            <button class="flight-card-action primary" data-action="gate" data-flight-id="${flight.FlightId}" ${meta.canNavigateGate ? '' : 'disabled'}>Đến gate đến</button>
-            <button class="flight-card-action primary" data-action="belt" data-flight-id="${flight.FlightId}" ${meta.canNavigateBelt ? '' : 'disabled'}>${TranslationManager.t('go_to_belt', 'Đến băng chuyền')}</button>
-            <button class="flight-card-action accent" data-action="arrival-route" data-flight-id="${flight.FlightId}" title="Xem tuyến hành khách đến qua các cửa đã chọn; các điểm kiểm soát cần xác minh" ${(meta.canNavigateGate && meta.canNavigateBelt) ? '' : 'disabled'}>Tìm đường</button>
-          </div>
-        ` : '';
-
-        const statusBlockedMessage = meta.navigationBlockedByStatus
-          // A callback preserves literal $&, $$, $` and $' in dictionary text.
-          ? `<div class="flight-card-message">${escapeFlightStatusHtml(TranslationManager.t('nav_blocked_by_status', 'Tính năng dẫn đường tạm khóa do trạng thái: {status}').replace('{status}', () => meta.label))}</div>`
-          : '';
-        const navigationIssues = getNavigationDataIssues(flight);
-        const mappingMessage = (!meta.navigationBlockedByStatus && navigationIssues.length > 0)
-          ? `<div class="flight-card-message">${navigationIssues.join(' ')}</div>`
-          : '';
-
-        const card = document.createElement('article');
-        card.className = `flight-card status-${meta.tone}`;
-        card.innerHTML = `
-          <div class="flight-card-header">
-            <div>
-              <div class="flight-card-title-wrap">
-                <div class="flight-card-title">${flight.FlightNo}</div>
-                <div class="flight-card-route">${flight.Route || 'N/A'}</div>
-              </div>
-              ${flight.Airline ? `<div class="flight-card-subhead">${flight.Airline}</div>` : ''}
-            </div>
-            <div class="flight-card-status-badge status-${meta.tone}">${escapeFlightStatusHtml(meta.label)}</div>
-          </div>
-          <div class="flight-card-times">
-            <div class="flight-time-block"><div class="flight-time-label">${state.mode === 'D' ? TranslationManager.t('SOBT', 'SOBT') : TranslationManager.t('STA', 'STA')}</div><div class="flight-time-value">${formatTimeValue(flight.ScheduledTime)}</div></div>
-            <div class="flight-time-block"><div class="flight-time-label">${state.mode === 'D' ? TranslationManager.t('ETOT', 'ETOT') : TranslationManager.t('ETA', 'ETA')}</div><div class="flight-time-value">${formatTimeValue(flight.EstimatedTime)}</div></div>
-            <div class="flight-time-block"><div class="flight-time-label">${state.mode === 'D' ? TranslationManager.t('ATOT', 'ATOT') : TranslationManager.t('ALDT', 'ALDT')}</div><div class="flight-time-value">${formatTimeValue(flight.ActualTime)}</div></div>
-          </div>
-          <div class="flight-card-tags">${tags.join('')}</div>
-          ${state.mode === 'D' ? departureActions : arrivalActions}
-          ${statusBlockedMessage}
-          ${mappingMessage}
-        `;
-
-        // Preview is available even for historical/closed flights; route buttons
-        // above retain their existing operational status checks.
-        const flightPreview = createFlightJourneyPreview(flight);
-        card.append(flightPreview.details);
-
-        card.querySelectorAll('[data-action]').forEach((button) => {
-          button.addEventListener('click', async () => {
-            const action = (button as HTMLElement).getAttribute('data-action');
-            const flightId = Number((button as HTMLElement).getAttribute('data-flight-id'));
-            if (!action || !Number.isFinite(flightId)) return;
-            try {
-              error.classList.add('hidden');
-              error.textContent = '';
-              const payload = await fetchNavigationTargets(flightId);
-              if (!payload.flight) throw new Error(TranslationManager.t('error_flight_not_found', 'Không tìm thấy dữ liệu chuyến bay'));
-              if (action === 'gate') {
-                if (!(payload.flight.ArrDep === 'A' ? (payload.flight.AGATE ?? payload.flight.Gate) : (payload.flight.DGATE ?? payload.flight.Gate))) throw new Error(TranslationManager.t('issue_missing_gate', 'Chuyến bay chưa có dữ liệu gate.'));
-                if (!payload.flight.Gate_MappedinID && !payload.flight.HasGateNavigation) throw new Error(TranslationManager.t('issue_no_gate_mapping', 'Chưa cấu hình mapping gate cho chuyến bay này.'));
-                const gateObject = resolveGateObjectStrict(payload.flight);
-                if (!gateObject) throw new Error(TranslationManager.t('error_gate_not_found', 'Không tìm thấy gate trên bản đồ'));
-                const routeFound = await navigateToDestinationFromCurrentContext(gateObject, 'gate', payload.flight);
-                if (!routeFound) throw new Error(TranslationManager.t('not_found', 'Không tìm thấy đường đi phù hợp. Vui lòng liên hệ quầy thông tin để biết thêm thông tin chi tiết.'));
-                await openInfoForObject(gateObject);
-                closeModal();
-                return;
-              }
-              if (action === 'checkin') {
-                if (!payload.flight.CheckInIsland || !payload.flight.CheckInCounterSpec) throw new Error(TranslationManager.t('issue_missing_checkin', 'Chuyến bay chưa có dữ liệu check-in.'));
-                if (!payload.flight.HasCheckInMapping) throw new Error(TranslationManager.t('issue_no_checkin_mapping', 'Chưa cấu hình mapping check-in cho chuyến bay này.'));
-                const checkinObject = resolveAssignedCheckIn(payload.flight,payload.counters || []);
-                if (!checkinObject) throw new Error(TranslationManager.t('error_checkin_not_found', 'Không tìm thấy check-in trên bản đồ'));
-                const routeFound = await navigateToDestinationFromCurrentContext(checkinObject, 'checkin', payload.flight);
-                if (!routeFound) throw new Error(TranslationManager.t('not_found', 'Không tìm thấy đường đi phù hợp. Vui lòng liên hệ quầy thông tin để biết thêm thông tin chi tiết.'));
-                await openInfoForObject(checkinObject);
-                closeModal();
-                return;
-              }
-              if (action === 'route') {
-                if (!(payload.flight.DGATE ?? payload.flight.Gate)) throw new Error(TranslationManager.t('issue_missing_gate', 'Chuyến bay chưa có dữ liệu gate.'));
-                if (!payload.flight.CheckInIsland || !payload.flight.CheckInCounterSpec) throw new Error(TranslationManager.t('issue_missing_checkin', 'Chuyến bay chưa có dữ liệu check-in.'));
-                if (!payload.flight.Gate_MappedinID && !payload.flight.HasGateNavigation) throw new Error(TranslationManager.t('issue_no_gate_mapping', 'Chưa cấu hình mapping gate cho chuyến bay này.'));
-                if (!payload.flight.HasCheckInMapping) throw new Error(TranslationManager.t('issue_no_checkin_mapping', 'Chưa cấu hình mapping check-in cho chuyến bay này.'));
-                const gateObject = resolveGateObjectStrict(payload.flight);
-                const checkinObject = resolveAssignedCheckIn(payload.flight,payload.counters || []);
-                if (!gateObject || !checkinObject) throw new Error(TranslationManager.t('error_missing_route_points', 'Thiếu gate hoặc check-in để tạo đường đi'));
-                const routeFound = await flightPreview.prepareDepartureRoute(payload);
-                if (!routeFound) throw new Error(TranslationManager.t('not_found', 'Không tìm thấy đường đi phù hợp. Vui lòng liên hệ quầy thông tin để biết thêm thông tin chi tiết.'));
-                closeModal();
-                return;
-              }
-              if (action === 'arrival-route') {
-                if (payload.flight.ArrDep !== 'A') throw new Error('Đây không phải chuyến bay đến.');
-                const gateObject = resolveGateObjectStrict(payload.flight);
-                const beltObject = resolveBeltObjectStrict(payload.flight);
-                if (!gateObject || !beltObject) throw new Error('Chưa có mapping gate đến hoặc băng chuyền.');
-                await flightPreview.routeFromSelection();
-                return;
-              }
-              if (action === 'belt') {
-                if (!payload.flight.Belt) throw new Error(TranslationManager.t('issue_missing_belt', 'Chuyến bay chưa có dữ liệu băng chuyền.'));
-                if (!payload.flight.Belt_MappedinID && !payload.flight.HasBeltNavigation) throw new Error(TranslationManager.t('issue_no_belt_mapping', 'Chưa cấu hình mapping băng chuyền cho chuyến bay này.'));
-                const beltObject = resolveBeltObjectStrict(payload.flight);
-                if (!beltObject) throw new Error(TranslationManager.t('error_belt_not_found', 'Không tìm thấy băng chuyền trên bản đồ'));
-                const routeFound = await navigateToDestinationFromCurrentContext(beltObject, 'belt', payload.flight);
-                if (!routeFound) throw new Error(TranslationManager.t('not_found', 'Không tìm thấy đường đi phù hợp. Vui lòng liên hệ quầy thông tin để biết thêm thông tin chi tiết.'));
-                await openInfoForObject(beltObject);
-                closeModal();
-              }
-            } catch (err: any) {
-              console.error('[FlightInfo] action failed:', err);
-              showFlightMessage(err?.message || TranslationManager.t('error_flight_action', 'Không thực hiện được thao tác chuyến bay'));
-            }
-          });
-        });
-
-        container.appendChild(card);
-      });
-    };
-
-    let flightListRequestVersion = 0;
-    const loadFlights = async () => {
-      const requestVersion = ++flightListRequestVersion;
-      loading.classList.remove('hidden');
-      error.classList.add('hidden');
-      empty.classList.add('hidden');
-      container.classList.add('hidden');
-      try {
-        state.date = clampFlightDateToAllowedRange(state.date);
-        updateDateText();
-        const params = new URLSearchParams();
-        params.set('date', clampFlightDateToAllowedRange(state.date));
-        params.set('arrDep', state.mode);
-        if (state.search.trim()) params.set('search', state.search.trim());
-        const response = await fetch(`${flightApiBaseUrl}/flights?${params.toString()}`);
-        if (!response.ok) {
-          throw new Error('FLIGHT_DATA_UNAVAILABLE');
-        }
-        const flights = await response.json();
-        if (requestVersion !== flightListRequestVersion) return;
-        state.flights = flights;
-        renderStatusOptions();
-        renderFlights();
-      } catch (err: any) {
-        if (requestVersion !== flightListRequestVersion) return;
-        console.error('[FlightInfo] Failed to load flights:', err);
-        state.flights = [];
-        updateSummary(0);
-        container.innerHTML = '';
-        loading.classList.add('hidden');
-        empty.classList.add('hidden');
-        container.classList.add('hidden');
-        error.textContent = TranslationManager.t(
-          'flight_data_unavailable',
-          'Hiện chưa có dữ liệu chuyến bay. Vui lòng thử lại sau.'
-        );
-        error.classList.remove('hidden');
-      }
-    };
-
-    const flightFilterAccordion = bindMobileFlightFilterAccordion({
-      toggle: filterToggle,
-      body: modalBody,
-      chevron: filterChevron
+  const flightButton = document.getElementById('btn-open-flight-info');
+  bindLazyButton(flightButton, async () => {
+    const { initFlightInfoUI } = await import('./flightBoard');
+    initFlightInfoUI({
+      TranslationManager,
+      get airportJourneyPreferences() { return airportJourneyPreferences; }, set airportJourneyPreferences(value) { airportJourneyPreferences = value; },
+      get airportOperations() { return airportOperations; },
+      get airportRouteVersion() { return airportRouteVersion; },
+      allMapObjects,
+      get arrivalFlightContext() { return arrivalFlightContext; }, set arrivalFlightContext(value) { arrivalFlightContext = value; },
+      arrivalGateProjectionMarkers,
+      clearNavigation,
+      drawNavigation,
+      expandSidebar,
+      focusOnObject,
+      getApiBaseUrl,
+      isMapInOverview,
+      kioskRuntime,
+      get latestAirportRoute() { return latestAirportRoute; },
+      mapData,
+      mapView,
+      performFloorSwitch,
+      setAreaInfoPanelVisible,
+      sidebarEl,
+      updateHighlights,
+      updateInfo,
+      updateWayfindingUI,
+      get wayfindingDestination() { return wayfindingDestination; }, set wayfindingDestination(value) { wayfindingDestination = value; },
+      get wayfindingDirections() { return wayfindingDirections; }, set wayfindingDirections(value) { wayfindingDirections = value; },
+      get wayfindingOrigin() { return wayfindingOrigin; }, set wayfindingOrigin(value) { wayfindingOrigin = value; },
+      get wayfindingStopovers() { return wayfindingStopovers; }, set wayfindingStopovers(value) { wayfindingStopovers = value; }
     });
-
-    const openModal = () => {
-      flightFilterAccordion.setExpanded(false);
-      modal.classList.remove('hidden');
-      updateTabState();
-      updateDateText();
-      renderStatusOptions();
-      void loadFlights();
-    };
-
-    const closeModal = () => {
-      flightNavigationGuard.invalidate();
-      // Closing the modal also retires any list response still in flight.
-      ++flightListRequestVersion;
-      if (searchTimer) {
-        clearTimeout(searchTimer);
-        searchTimer = null;
-      }
-      modal.classList.add('hidden');
-    };
-
-    const setMode = (mode: 'A' | 'D') => {
-      if (state.mode === mode) return;
-      state.mode = mode;
-      state.status = 'ALL';
-      updateTabState();
-      renderStatusOptions();
-      void loadFlights();
-    };
-
-    let searchTimer: ReturnType<typeof setTimeout> | null = null;
-    updateDateText();
-    renderStatusOptions();
-
-    flightBtn.addEventListener('click', openModal);
-    closeBtn.addEventListener('click', closeModal);
-    closeFooterBtn.addEventListener('click', closeModal);
-    modal.addEventListener('click', (event) => {
-      if (event.target === modal) closeModal();
-    });
-    departureTab.addEventListener('click', () => setMode('D'));
-    arrivalTab.addEventListener('click', () => setMode('A'));
-    dateDisplay.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const calendarDropdown = modal.querySelector('.calendar-dropdown') as HTMLDivElement | null;
-      if (calendarDropdown && !calendarDropdown.classList.contains('hidden')) {
-        calendarDropdown.classList.add('hidden');
-      } else {
-        // Reset calendar view to currently selected date
-        currentCalendarDate = new Date(state.date);
-        renderCalendar();
-        modal.querySelector('.calendar-dropdown')?.classList.remove('hidden');
-      }
-    });
-
-    // Close calendar on outside click
-    document.addEventListener('click', (e) => {
-      const calendarDropdown = modal.querySelector('.calendar-dropdown') as HTMLDivElement | null;
-      if (calendarDropdown && !calendarDropdown.contains(e.target as Node) && !dateDisplay.contains(e.target as Node)) {
-        calendarDropdown.classList.add('hidden');
-      }
-    });
-    dateInput.addEventListener('change', () => {
-      state.date = clampFlightDateToAllowedRange(dateInput.value || state.date);
-      updateDateText();
-      void loadFlights();
-    });
-    searchInput.addEventListener('input', () => {
-      state.search = searchInput.value || '';
-      // Invalidate the previous response immediately, before debounce expires.
-      ++flightListRequestVersion;
-      container.classList.add('hidden');
-      loading.classList.remove('hidden');
-      empty.classList.add('hidden');
-      error.classList.add('hidden');
-      if (searchTimer) clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => void loadFlights(), 250);
-    });
-    statusFilter.addEventListener('change', () => {
-      state.status = statusFilter.value || 'ALL';
-      renderFlights();
-    });
-
-    // Listen for language changes to refresh the modal UI
-    window.addEventListener('language-change', () => {
-      if (!modal.classList.contains('hidden')) {
-        updateDateText();
-        renderStatusOptions();
-        renderFlights();
-
-        // Also re-render calendar if it's open to update localized headers/days
-        const calendarDropdown = modal.querySelector('.calendar-dropdown') as HTMLDivElement | null;
-        if (calendarDropdown && !calendarDropdown.classList.contains('hidden')) {
-          renderCalendar();
-        }
-      }
-    });
-  };
+  });
 
   // 15. INIT ADMIN UI
   try {
@@ -14752,7 +13570,6 @@ async function init() {
     (window as any).globalMapData = mapData;
     initAdminUI(allMapObjects);
     initAreaColorUI(allMapObjects, mapView, mapData);
-    initFlightInfoUI();
 
     // Apply custom area colors immediately on load
     if (typeof (window as any).refreshMapColors === 'function') {
@@ -14767,426 +13584,29 @@ async function init() {
 // ADMIN AREA INFO MANAGER
 // ============================================
 function initAdminUI(allMapObjects: any[]) {
-  const modal = document.getElementById('admin-info-modal') as HTMLElement;
-  const btnOpen = document.getElementById('btn-open-admin-info') as HTMLElement;
-  const btnClose = document.getElementById('btn-close-admin') as HTMLElement;
-  const btnCancel = document.getElementById('btn-cancel-admin') as HTMLElement;
-  const select = document.getElementById('admin-area-select') as HTMLSelectElement;
-  const adminForm = document.getElementById('admin-form') as HTMLElement;
-  const searchFilter = document.getElementById('admin-search-filter') as HTMLInputElement;
-  const btnRefresh = document.getElementById('btn-refresh-areas') as HTMLButtonElement;
-  const btnSave = document.getElementById('btn-save-admin') as HTMLButtonElement;
-  let authoritativeLocation: any = null;
-  let locationRequestSequence = 0;
-  const notice = document.createElement('div');
-  notice.setAttribute('role', 'status');
-  notice.setAttribute('aria-live', 'polite');
-  notice.style.cssText = 'margin:8px 0;font-size:13px;color:#475569;white-space:pre-wrap;';
-  adminForm?.before(notice);
-  const setNotice = (message: string, error = false) => {
-    notice.textContent = message;
-    notice.style.color = error ? '#b91c1c' : '#475569';
-  };
-
-  // Store data for handlers to use latest version
   (window as any).allMapObjects = allMapObjects;
-
-  // Image Upload Logic
-  const imgInput = document.getElementById('admin-image-url') as HTMLInputElement;
-  const fileInput = document.getElementById('admin-image-upload') as HTMLInputElement;
-  const btnTriggerUpload = document.getElementById('btn-trigger-upload') as HTMLButtonElement;
-  const imgPreview = document.getElementById('admin-image-preview') as HTMLImageElement;
-  const noImageText = document.getElementById('no-image-text') as HTMLElement;
-  const uploadStatus = document.getElementById('upload-status') as HTMLElement;
-
-  if (!modal || !btnOpen) return;
-
-  // Prevent double init
-  if ((btnOpen as any).isInitialized) {
-    if (!modal.classList.contains('hidden')) {
-      populateAreaSelect(searchFilter?.value || '');
-    }
-    return;
-  }
-  (btnOpen as any).isInitialized = true;
-
-  // FORCE UPDATE BUTTON STYLES (To bypass HTML caching)
-  if (btnTriggerUpload) {
-    btnTriggerUpload.style.backgroundColor = '#085ebb';
-    btnTriggerUpload.style.color = 'white';
-  }
-  const btnSaveEl = document.getElementById('btn-save-admin');
-  if (btnSaveEl) {
-    btnSaveEl.style.backgroundColor = '#085ebb';
-    btnSaveEl.style.color = 'white';
-  }
-
-  // Open Modal
-  btnOpen.onclick = async () => {
-    // Close other modals
-    const modelPicker = document.getElementById("model-picker-modal");
-    const btnAddModel = document.getElementById("btn-add-model");
-    const classificationModal = document.getElementById("classification-modal");
-    const btnOpenClassification = document.getElementById("btn-open-classification");
-
-    modelPicker?.classList.add("hidden");
-    btnAddModel?.classList.remove("active");
-    classificationModal?.classList.add("hidden");
-    btnOpenClassification?.classList.remove("active");
-
-    if (modal.classList.contains('hidden')) {
-      modal.classList.remove('hidden');
-      btnOpen.classList.add('active');
-
-      if (searchFilter) searchFilter.value = "";
-      populateAreaSelect();
-
-      // Apply translations to modal content
-      TranslationManager.applyTranslations();
-
-      // Focus search
-      setTimeout(() => searchFilter?.focus(), 100);
-    } else {
-      closeModal();
-    }
-  };
-
-  // Close Modal
-  const closeModal = () => {
-    locationRequestSequence++;
-    authoritativeLocation = null;
-    modal.classList.add('hidden');
-    adminForm.style.display = 'none';
-    select.value = "";
-
-    // Remove Highlight
-    btnOpen.classList.remove('active');
-    btnOpen.style.backgroundColor = '';
-    btnOpen.style.color = '';
-  };
-  btnClose.onclick = closeModal;
-  btnCancel.onclick = closeModal;
-
-  // Populate Select
-  function populateAreaSelect(filterText = "") {
-    const currentId = select.value;
-    const placeholder = TranslationManager.t('select_area_placeholder', '-- Chọn khu vực --');
-    select.innerHTML = `<option value="">${placeholder}</option>`;
-    const lowerFilter = filterText.toLowerCase();
-    const objects = (window as any).allMapObjects || allMapObjects;
-
-    // Map objects to display items with localized names
-    const items = objects
-      .map((obj: any) => {
-        const name = TranslationManager.getName(obj) || obj.name;
-        return { id: obj.id, name: name, rawObj: obj };
-      })
-      .filter((item: any) => item.name && item.name.trim().length > 0);
-
-    // Sort objects by name (Natural Sort)
-    items.sort((a: any, b: any) => a.name!.localeCompare(b.name!, undefined, { numeric: true, sensitivity: 'base' }));
-
-    let foundCurrent = false;
-    items.forEach((item: any) => {
-      // Filter logic
-      if (filterText && !item.name!.toLowerCase().includes(lowerFilter)) return;
-
-      const opt = document.createElement('option');
-      opt.value = item.id;
-      opt.textContent = item.name!;
-      if (item.id === currentId) {
-        opt.selected = true;
-        foundCurrent = true;
-      }
-      select.appendChild(opt);
-    });
-
-    if (currentId && !foundCurrent && !filterText) {
-      // If we had a selection but it was filtered out, keep the form but show alert? 
-      // Actually, if filterText is empty and we lost it, it shouldn't happen unless data changed.
-    }
-  }
-
-  // Search Filter
-  if (searchFilter) {
-    searchFilter.addEventListener('input', (e) => {
-      populateAreaSelect((e.target as HTMLInputElement).value);
-    });
-  }
-
-  if (btnRefresh) {
-    btnRefresh.onclick = async () => {
-      populateAreaSelect(searchFilter.value);
-      if (select.value) await loadAreaData(select.value);
-    };
-  }
-
-
-  // Handle Selection Change
-  select.onchange = async () => {
-    const id = select.value;
-    authoritativeLocation = null;
-    btnSave.disabled = true;
-    locationRequestSequence++;
-    if (!id) {
-      adminForm.style.display = 'none';
-      setNotice('Chọn một địa điểm để xem dữ liệu đang lưu.');
-      if (searchFilter) searchFilter.value = "";
-      return;
-    }
-
-    // Sync search filter text to match selection
-    if (searchFilter) {
-      searchFilter.value = select.options[select.selectedIndex].text;
-    }
-
-    adminForm.style.display = 'flex';
-    await loadAreaData(id);
-  };
-
-
-  // Name inputs
-  const nameInputs = {
-    vi: document.getElementById('name-vi') as HTMLInputElement,
-    en: document.getElementById('name-en') as HTMLInputElement,
-    zh: document.getElementById('name-zh') as HTMLInputElement,
-    ja: document.getElementById('name-ja') as HTMLInputElement,
-    ko: document.getElementById('name-ko') as HTMLInputElement
-  };
-
-  // Load Data
-  const loadAreaData = async (id: string) => {
-    const sequence = ++locationRequestSequence;
-    authoritativeLocation = null;
-    btnSave.disabled = true;
-    setNotice(`Đang tải hồ sơ ${id} từ database...`);
-    try {
-      const apiBase = getApiBaseUrl();
-      const response = await fetch(`${apiBase}/admin/locations/${encodeURIComponent(id)}`, { credentials: 'include' });
-      const data = await response.json();
-      if (sequence !== locationRequestSequence || select.value !== id) return;
-      if (!response.ok) throw Object.assign(new Error(data.error || 'Không đọc được hồ sơ.'), { status: response.status });
-      const location = toLocationEditor(data) as ReturnType<typeof toLocationEditor> & {
-        id: number;
-        mappedinId: string;
-        revision: string;
-        translations: Record<string, { name: string; description: string; locationDetail: string }>;
-      };
-      if (!location.revision || location.mappedinId !== id) throw new Error('Hồ sơ chưa có identity/revision hợp lệ.');
-      authoritativeLocation = location;
-      for (const lang of ['vn', 'en', 'zh', 'ja', 'ko']) {
-        const suffix = lang === 'vn' ? 'vi' : lang;
-        (document.getElementById(`name-${suffix}`) as HTMLInputElement).value = location.translations[lang].name;
-        (document.getElementById(`info-${suffix}`) as HTMLTextAreaElement).value = location.translations[lang].description;
-        (document.getElementById(`detail-${suffix}`) as HTMLInputElement).value = location.translations[lang].locationDetail;
-      }
-      (document.getElementById('phone-global') as HTMLInputElement).value = location.phone || '';
-      (document.getElementById('hours-global') as HTMLInputElement).value = location.hours || '';
-      imgInput.value = location.image || '';
-      updateImagePreview(location.image || '');
-      btnSave.disabled = false;
-      setNotice(`Mappedin ID: ${id} · AreaListID: ${location.id} · Dữ liệu gốc đã tải.`);
-    } catch (error: any) {
-      if (sequence !== locationRequestSequence) return;
-      setNotice(error.status === 409 ? `ID ${id} có nhiều bản ghi nguồn (409). Hồ sơ bị khóa chỉnh sửa.` : (error.message || 'Lỗi tải dữ liệu.'), true);
-    }
-  };
-
-  // Switch Tabs (Event Delegation)
-  const modalEl = document.getElementById('admin-info-modal');
-  if (modalEl) {
-    modalEl.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest('.tab-btn');
-      if (!btn) return;
-
-      console.log('Tab clicked:', btn);
-
-      // Remove active class from all tabs
-      modalEl.querySelectorAll('.tab-btn').forEach(b => {
-        b.classList.remove('active');
-        (b as HTMLElement).style.borderBottom = '2px solid transparent';
-        (b as HTMLElement).style.fontWeight = 'normal';
-      });
-      btn.classList.add('active');
-      (btn as HTMLElement).style.borderBottom = '2px solid #085ebb';
-      (btn as HTMLElement).style.fontWeight = '600';
-
-      // Show specific content
-      const lang = (btn as HTMLElement).dataset.lang;
-      console.log('Switching to language:', lang);
-      modalEl.querySelectorAll('.tab-content').forEach(c => (c as HTMLElement).style.display = 'none');
-
-      const content = document.getElementById(`tab-content-${lang}`);
-      if (content) {
-        content.style.display = 'block';
-      } else {
-        console.error(`Content not found for lang: ${lang}`);
-      }
-    });
-  }
-
-  // Image Preview (Simplified)
-  const updateImagePreview = (url: string) => {
-    console.log("Loading preview:", url);
-    if (url && url.length > 5) {
-      imgPreview.src = url;
-      imgPreview.style.display = 'block';
-      noImageText.style.display = 'none';
-    } else {
-      imgPreview.src = "";
-      imgPreview.style.display = 'none';
-      noImageText.style.display = 'block';
-      noImageText.textContent = "No Image";
-    }
-  };
-
-  imgPreview.onerror = () => {
-    console.warn("Direct image load failed:", imgPreview.src);
-    imgPreview.style.display = 'none';
-    noImageText.style.display = 'block';
-    noImageText.textContent = "Lỗi tải ảnh";
-  };
-
-  imgInput.addEventListener('input', () => updateImagePreview(imgInput.value));
-
-  btnTriggerUpload.onclick = () => fileInput.click();
-
-  fileInput.onchange = () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-
-    uploadStatus.textContent = "Đang upload...";
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const base64 = e.target?.result as string;
-      try {
-        const apiBase = getApiBaseUrl();
-        const apiOrigin = apiBase.endsWith('/api') ? apiBase.slice(0, -4) : apiBase;
-
-        const res = await fetch(`${apiOrigin}/api/upload-image`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64, filename: file.name })
-        });
-        const data = await res.json();
-        if (data.url) {
-          // Robust URL handling: ensure the URL uses the same host user is currently on
-          let finalUrl = data.url;
-          if ((finalUrl.includes('localhost:3002') || finalUrl.includes('127.0.0.1:3002')) && !window.location.hostname.includes('localhost')) {
-            const apiBase = getApiBaseUrl();
-            const apiOrigin = apiBase.endsWith('/api') ? apiBase.slice(0, -4) : apiBase;
-            finalUrl = finalUrl.replace(/http:\/\/(localhost|127\.0\.0\.1):3002/g, apiOrigin);
-          }
-
-          imgInput.value = finalUrl;
-          updateImagePreview(finalUrl);
-          uploadStatus.textContent = "Upload thành công!";
-          setTimeout(() => uploadStatus.textContent = "", 3000);
-        } else {
-          uploadStatus.textContent = "Lỗi: " + (data.error || "Unknown");
-        }
-      } catch (err) {
-        console.error(err);
-        uploadStatus.textContent = "Lỗi kết nối server!";
-      }
-      // Reset input so same file can be selected again
-      fileInput.value = "";
-    };
-    reader.readAsDataURL(file);
-  };
-
-  // Save Data
-  if (btnSave) {
-    btnSave.onclick = async () => {
-      const id = select.value;
-      if (!id || !authoritativeLocation || authoritativeLocation.mappedinId !== id || isViewOnly) return;
-
-      const before = authoritativeLocation;
-      const sequence = locationRequestSequence;
-      const after = { ...before, phone: (document.getElementById('phone-global') as HTMLInputElement).value,
-        hours: (document.getElementById('hours-global') as HTMLInputElement).value,
-        image: imgInput.value,
-        translations: Object.fromEntries(['vn', 'en', 'zh', 'ja', 'ko'].map(lang => {
-          const suffix = lang === 'vn' ? 'vi' : lang;
-          return [lang, { name: (document.getElementById(`name-${suffix}`) as HTMLInputElement).value,
-            description: (document.getElementById(`info-${suffix}`) as HTMLTextAreaElement).value,
-            locationDetail: (document.getElementById(`detail-${suffix}`) as HTMLInputElement).value }];
-        })) };
-      const patch = diffLocationEditor(before, after);
-      if (!Object.keys(patch).length) return setNotice('Không có thay đổi cần lưu.');
-
-      const originalText = TranslationManager.t('save_changes_btn', 'Lưu Thay Đổi');
-      btnSave.textContent = "⏳ " + TranslationManager.t('saving_status', 'Đang lưu...');
-      btnSave.disabled = true;
-      select.disabled = true;
-      setNotice('Đang lưu thay đổi có kiểm tra phiên bản...');
-
-      try {
-        const apiBase = getApiBaseUrl();
-        const endpoint = `${apiBase}/admin/locations/${encodeURIComponent(id)}`;
-        const res = await fetch(endpoint, {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ expectedRevision: before.revision, patch })
-        });
-        const data = await res.json();
-        if (!res.ok) throw Object.assign(new Error(data.error || 'Lưu thất bại.'), { status: res.status });
-        const readback = await fetch(endpoint, { credentials: 'include' });
-        const verified = await readback.json();
-        if (!readback.ok || verified.revision !== data.revision) throw new Error('Dữ liệu đã lưu nhưng không thể đối chiếu readback. Cần tải lại trước khi tiếp tục.');
-        if (sequence !== locationRequestSequence) return;
-        authoritativeLocation = toLocationEditor(verified);
-        const existing = TranslationManager.data.locations?.[id] || {};
-        TranslationManager.data.locations[id] = normalizeLocationRecord({
-          ...existing, AreaListID: verified.id, MappedinID: id, FloorID: verified.floorId,
-          names: verified.names, descriptions: verified.descriptions, locationDetail: verified.locationDetail,
-          image: verified.uiImage, phone: verified.phone, openingHours: verified.openingHours
-        });
-        TranslationManager.applyTranslations();
-        (window as any).updateMarkersForCurrentFloor?.();
-        window.dispatchEvent(new Event('language-change'));
-        setNotice('Đã lưu, đọc lại và cập nhật dữ liệu hiển thị trong phiên này.');
-      } catch (err: any) {
-        console.error(err);
-        if (sequence === locationRequestSequence) setNotice(err.status === 409
-          ? 'Xung đột phiên bản hoặc ID trùng (409). Nội dung đang nhập được giữ lại; tải lại hồ sơ sau khi sao chép thay đổi cần giữ.'
-          : (err.message || 'Lỗi kết nối server.'), true);
-      } finally {
-        btnSave.textContent = originalText;
-        select.disabled = false;
-        btnSave.disabled = !authoritativeLocation || sequence !== locationRequestSequence;
-      }
-    };
-  }
-
-
-
-  // Auto-open login if URL has ?admin=true; this must not grant admin rights by itself.
-  try {
-    if (isAdminLoginRequested && isViewOnly) {
-      showAdminLoginDialog();
-    } else if (!isViewOnly && resolveMapAdminEntry(window.location.search).action === 'edit-location') {
-      const entry = resolveMapAdminEntry(window.location.search);
-      modal.classList.remove('hidden');
-      populateAreaSelect();
-      const target = [...select.options].find(o => o.value === entry.mappedinId);
-      if (target) {
-        select.value = target.value;
-        void select.onchange?.(new Event('change') as any);
-      } else {
-        setNotice('Không tìm thấy Mappedin ID trên bản đồ. Kiểm tra lại đường dẫn.', true);
-      }
-      btnOpen.classList.add('active');
-    }
-  } catch (e) { }
-  // Listen for language changes to update the dropdown names dynamically
-  window.addEventListener('language-change', () => {
-    if (!modal.classList.contains('hidden')) {
-      populateAreaSelect(searchFilter.value);
-    }
+  const button = document.getElementById('btn-open-admin-info');
+  if (!button || (button as any).lazyAdminBound) return;
+  (button as any).lazyAdminBound = true;
+  let loading: Promise<void> | undefined;
+  const load = () => loading ??= (async () => {
+    const { initAdminUI: initLocationAdmin } = await import('./locationAdmin');
+    initLocationAdmin({
+      TranslationManager,
+      getApiBaseUrl,
+      isAdminLoginRequested,
+      get isViewOnly() { return isViewOnly; },
+      mapUsesSameOrigin,
+      showAdminLoginDialog
+    }, (window as any).allMapObjects);
+  })().catch(error => {
+    loading = undefined;
+    throw error;
   });
+  bindLazyButton(button, load, () => !isViewOnly);
+  if (!isViewOnly && resolveMapAdminEntry(window.location.search).action === 'edit-location') {
+    void load().catch(error => console.error('Location admin load failed:', error));
+  }
 }
 
 // Init Search Clear Button logic

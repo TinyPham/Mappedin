@@ -16,6 +16,28 @@ const coordinateOf = node => node?.coordinate ?? node?.center ?? node?.anchor ??
 const nodeFloor = node => floorOf(coordinateOf(node)) ?? floorOf(node);
 const validNode = node => node !== null && typeof node === 'object' && !Array.isArray(node);
 
+/**
+ * @typedef {import('./fullJourneyRouting.js').JourneyPoint} JourneyPoint
+ * @typedef {import('./fullJourneyRouting.js').JourneyPointInput} JourneyPointInput
+ * @typedef {JourneyPointInput & {id?: string, mappedinId?: string, kind?: string, name?: string, label?: string,
+ *   coordinate?: JourneyPointInput|null, center?: JourneyPointInput|null, anchor?: JourneyPointInput|null}} JourneyNode
+ * @typedef {{coordinates: readonly JourneyPointInput[], distance?: number|null, distanceMeters?: number|null,
+ *   duration?: number|null, durationSeconds?: number|null, instructions?: readonly unknown[]}} JourneyDirections
+ * @typedef {{direction: import('./fullJourneyRouting.js').JourneyDirection, indoorNode: JourneyNode,
+ *   outdoorNode: JourneyNode, signal: AbortSignal|undefined}} HandoffRequest
+ * @typedef {{
+ *   nodes?: readonly JourneyNode[], apiKey?: string, fetchImpl?: typeof fetch, signal?: AbortSignal,
+ *   getIndoorDirections?: (from: JourneyNode, to: JourneyNode) =>
+ *     JourneyDirections|null|undefined|PromiseLike<JourneyDirections|null|undefined>,
+ *   resolveHandoff?: (request: HandoffRequest) =>
+ *     JourneyNode|null|undefined|PromiseLike<JourneyNode|null|undefined>,
+ *   resolveConnector?: (request: HandoffRequest & {handoff: JourneyNode, roadBoundary: JourneyPoint}) =>
+ *     readonly JourneyPointInput[]|JourneyDirections|null|undefined|
+ *     PromiseLike<readonly JourneyPointInput[]|JourneyDirections|null|undefined>,
+ *   travelMode?: string, walkingSpeedMps?: number
+ * }} UnifiedJourneyOptions
+ */
+
 /** Coordinates alone never classify a native SDK object as outdoor. */
 export function isOutdoorJourneyNode(node) {
   return validNode(node) && node.kind === 'outdoor';
@@ -135,6 +157,7 @@ function gapLeg(from, to, reason) {
  * hasUnroutedGaps flags missing geometry; hasEstimatedDuration flags local estimates.
  * hasUnknownDuration includes both unrouted gaps and routed legs without time.
  * Road metadata is retained per leg; aggregate trafficSegments add original legIndex.
+ * @param {UnifiedJourneyOptions} [options]
  */
 export async function planUnifiedJourney({
   nodes, apiKey, fetchImpl, signal, getIndoorDirections, resolveHandoff, resolveConnector,

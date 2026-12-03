@@ -1,3 +1,5 @@
+/** @typedef {string | {mappedinId?: string | null, id?: string, name?: string}} AirportEndpoint */
+
 // Passenger guidance is informational; Mappedin remains responsible for geometry.
 // Unknown points stay unknown. A floor number or a gate's physical location is
 // never evidence that a passenger has cleared a controlled checkpoint.
@@ -61,6 +63,11 @@ function legNotice(from,to){
  return null;
 }
 
+/**
+ * @param {{origin: AirportEndpoint | null, destination: AirportEndpoint | null, stopovers?: AirportEndpoint[]}} route
+ * @param {Parameters<typeof classifyAirportEndpoint>[1]} config
+ * @param {Parameters<typeof classifyAirportEndpoint>[2]} locations
+ */
 export function getAirportRouteNoticeKeys({origin,destination,stopovers=[]},config,locations={}){
  const endpoints=[origin,...stopovers,destination].filter(Boolean);
  const result=[];

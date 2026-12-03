@@ -1,6 +1,25 @@
 import {createUnifiedJourneyPlayback} from '../journeys/unifiedJourneyPlayback.js';
 import {journeyTravelerMarker,JOURNEY_TRAVELER_COLOR} from './journeyTravelerMarker.js';
 import {createJourneyTravelerOverlay} from './journeyTravelerOverlay.js';
+
+/**
+ * @typedef {import('../navigation/fullJourneyRouting.js').JourneyPoint} JourneyPoint
+ * @typedef {import('../navigation/fullJourneyRouting.js').JourneyDisplayMode} JourneyDisplayMode
+ * @typedef {import('../navigation/fullJourneyRouting.js').JourneyLegKind} JourneyLegKind
+ * @typedef {ReturnType<ReturnType<typeof createUnifiedJourneyPlayback>['getState']>} PlaybackState
+ * @typedef {{signal: AbortSignal, isCurrent: () => boolean, commit: (effect: () => void) => boolean,
+ *   discontinuity: boolean, phase: string, kind: JourneyLegKind|null}} PreviewGuard
+ * @typedef {{kind: JourneyLegKind, coordinates?: readonly (JourneyPoint|null|undefined)[],
+ *   reason?: string, visualArc?: boolean, distanceMeters?: number|null, durationSeconds?: number|null,
+ *   segmentDurationsSeconds?: readonly number[]|null,
+ *   travelMode?: import('../navigation/fullJourneyRouting.js').JourneyTravelMode|'airplane'|null}} PreviewLeg
+ * @typedef {{
+ *   update: (frame: import('./journeyTravelerOverlay.js').TravelerFrame, guard: PreviewGuard) => boolean|PromiseLike<boolean>,
+ *   clear: () => void, dispose?: () => void,
+ *   getState?: () => {renderer?: string, supported?: boolean, pending?: boolean, active?: boolean}|null|undefined
+ * }} PreviewTraveler
+ */
+
 const controlIcon=path=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
 const formatTime = seconds => {
   const value = Math.max(0, Math.floor(seconds));
@@ -31,8 +50,21 @@ const available = journey => Array.isArray(journey?.legs) && journey.legs.length
  * owns the journey-preview-controls class; host needs only its parent-owned id.
  * playbackOptions optionally injects clock/RAF and timeline speed configuration;
  * onFrame/onGap are owned by this adapter. dispose removes only its DOM/marker.
+ * @param {{
+ *   mapView?: Pick<import('@mappedin/mappedin-js').MapView,
+ *     'Camera'|'Markers'|'createCoordinate'|'container'|'on'|'off'|'getScreenCoordinateFromCoordinate'>,
+ *   host?: HTMLElement|null, getJourney?: () => {legs: readonly PreviewLeg[]}|null|undefined,
+ *   getMode?: () => JourneyDisplayMode|null|undefined,
+ *   focusCoordinate?: (coordinate: JourneyPoint, guard: PreviewGuard) => void|PromiseLike<void>,
+ *   onStart?: (state: PlaybackState) => void, onStop?: (state: PlaybackState) => void, autoSkipGaps?: boolean,
+ *   playbackOptions?: {now?: () => number, requestFrame?: typeof requestAnimationFrame,
+ *     cancelFrame?: typeof cancelAnimationFrame, targetPreviewSeconds?: number, baseSpeed?: number,
+ *     fallbackSpeeds?: Readonly<Record<string, number>>},
+ *   travelerVisual?: PreviewTraveler|null, getTravelerColor?: () => string,
+ *   getFloorLabel?: (id: string|undefined) => string|undefined
+ * }} [options]
  */
-export function installJourneyPreviewControls({mapView, host, getJourney, getMode = /** @type {()=>('all'|'road'|'indoor')} */ (() => 'all'),
+export function installJourneyPreviewControls({mapView, host, getJourney, getMode = (() => 'all'),
   focusCoordinate, onStart = () => {}, onStop = () => {}, autoSkipGaps=true, playbackOptions = {},
   travelerVisual=null,getTravelerColor=()=>JOURNEY_TRAVELER_COLOR,getFloorLabel=id=>id} = {}) {
   if (!host?.ownerDocument || typeof getJourney !== 'function' ||

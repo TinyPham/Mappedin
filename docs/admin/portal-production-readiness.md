@@ -29,7 +29,20 @@ Supply `PORTAL_OPERATIONAL_ENABLED=1`, `PORTAL_DEPLOYMENT_TARGET=rehearsal` or `
 
 Set `PORTAL_DB_TLS_CA_FILE` to the absolute path of the trusted SQL Server PEM certificate or issuing CA when the certificate is outside Node's default trust store. Use the certificate's DNS name for `PORTAL_DB_SERVER`. A loopback deployment using an explicitly trusted SQL Server certificate can supply its exact certificate name with `PORTAL_DB_TLS_SERVER_NAME`. The local HTTPS proxy serves the administration site at `https://localhost:3443`. The local launch script and DPAPI-protected credentials are under `%LOCALAPPDATA%\MappedinPortalLocal`.
 
+On the configured Windows workstation, run `npm run portal` from the project root after building. It starts the local Production Portal and HTTPS proxy in the background and prints the sign-in URL once the service is ready.
+
 Build the frontend and backend. Run `npm run portal:operational -- --check` for schema and identity preflight. Then start `npm run portal:operational` behind an approved local reverse proxy. The listener binds to `127.0.0.2`. The reverse proxy must terminate HTTPS, preserve the configured host and overwrite forwarded protocol headers. Expose health checks only to monitoring. The existing `render-start` command continues to start the legacy public service. Merely pushing Git does not enable the new administration runtime.
+
+### Deployment configuration
+
+Use the ignored root `appsettings.json` for ordinary settings and `.env` or the process environment for credentials. The tracked files `appsettings.example.json` and `.env.example` are templates. Use `EMAP_APPSETTINGS` and `EMAP_ENV_FILE` to select a separate pair for rehearsal.
+
+- Set the map SQL server, database, user and TLS options in `database`. Use `web` for ports, bind address and allowed origins. Omit `web.backendPort` for deployments where the hosting platform assigns `PORT`.
+- Set `flights.source` and its connection settings. `flights.acis` and `flights.legacy` select SQL databases and schemas. `flights.remote.url` sets the flight feed URL. Keep the Bearer token in `FLIGHT_FEED_TOKEN`. A feed replacement must implement the existing list and detail contract.
+- Set the administrative service's dedicated database and HTTPS options in `portal`. The name must match the target database. Windows reads credentials from process variables or the selected `.env` and fills missing values from the existing account-bound DPAPI profile. The standalone portal also accepts Portal credentials from the selected `.env`.
+- Keep SQL passwords, signing secrets, password hashes and private API tokens out of JSON. A `VITE_*` key used by the browser is visible in the built client. Each new REST or AMQP integration needs a server-side adapter, validated non-secret settings in JSON and credentials supplied separately.
+- JSON supplies configured application properties. Existing environment settings remain available as defaults, and `EMAP_CONFIG_SOURCE=environment` supports environment-only deployments. Database maintenance commands honor explicit process `DB_*` values so a deliberately selected target stays pinned.
+- Run `npm run config:check` after editing. For local Portal, `npm run portal -- -CheckOnly` validates SQL and deployment identity without opening a listener. Restart the affected service to apply changes. Configure `portal.certificateThumbprint` when changing the localhost proxy ports.
 
 ## Acceptance boundary
 

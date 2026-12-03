@@ -38,8 +38,8 @@ test('kiosk modal has dedicated restrained responsive styling', () => {
 });
 
 test('integration delegates kiosk DOM and CRUD orchestration to the kiosk admin controller', () => {
-  assert.match(source, /createKioskAdminController[\s\S]*from\s+["']\.\.\/\.\.\/src\/kiosk\/kioskAdmin\.js["']/);
-  assert.match(source, /const kioskAdmin\s*=\s*createKioskAdminController\(/);
+  assert.match(source, /await import\(["']\.\.\/\.\.\/src\/kiosk\/kioskAdmin\.js["']\)/);
+  assert.match(source, /kioskAdmin\s*=\s*createKioskAdminController\(/);
   assert.match(source, /isAuthenticated:\s*\(\)\s*=>\s*isAdminAuthenticated/);
   assert.match(source, /onUnauthorized:[\s\S]{0,200}setAdminAuthenticated\(false\)/);
   assert.doesNotMatch(source, /const renderKioskAdminList/);
@@ -64,13 +64,13 @@ test('view-only style hides the kiosk button and modal', () => {
 test('map click intercepts kiosk pick mode before normal click behavior', () => {
   const handlerStart = source.indexOf('const handleMapClick = async (event: any) =>');
   assert.match(source, /mapView\.on\(["']click["'],\s*handleMapClick\)/);
-  const placementStart = source.indexOf('HANDLE MULTI-MODEL PLACEMENT', handlerStart);
-  const interception = source.indexOf('if (kioskPickMode)', handlerStart);
+  const placementStart = source.indexOf('if (!isViewOnly && placementEditor?.active)', handlerStart);
+  const interception = source.indexOf('if (kioskPickMode && kioskAdmin)', handlerStart);
   assert.ok(handlerStart >= 0 && interception > handlerStart && interception < placementStart);
   const block = source.slice(interception, interception + 1800);
   assert.match(block, /event\.coordinate/);
   assert.match(block, /mapView\.currentFloor\?\.id/);
-  assert.match(source, /resolveKioskPickObject[\s\S]*from\s+["']\.\.\/\.\.\/src\/kiosk\/kioskAdmin\.js["']/);
+  assert.match(source, /resolveKioskPickObject\s*=\s*adminModule\.resolveKioskPickObject/);
   assert.doesNotMatch(source, /const resolveKioskPickObject\s*=/);
   assert.match(block, /resolveKioskPickObject\(event,\s*\{[\s\S]*resolveMarker:/);
   assert.match(block, /kioskAdmin\.acceptObjectPick/);

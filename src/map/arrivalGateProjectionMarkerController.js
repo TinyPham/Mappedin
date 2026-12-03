@@ -1,7 +1,35 @@
 import defaults from '../config/arrivalGateProjectionMarkers.json' with {type:'json'};
 import {resolveArrivalGateProjection} from '../navigation/arrivalGateProjection.js';
 
-/** Flight-request markers only. Never changes waypoints, routing or SDK objects. */
+/**
+ * @typedef {{
+ *   latitude?: number | string, lat?: number | string,
+ *   longitude?: number | string, lng?: number | string, lon?: number | string,
+ *   floorId?: string, floor?: {id: string},
+ * }} ArrivalProjectionPoint
+ * @typedef {ArrivalProjectionPoint & {
+ *   id?: string, mappedinId?: string, kind?: string,
+ *   coordinate?: ArrivalProjectionPoint, center?: ArrivalProjectionPoint, anchor?: ArrivalProjectionPoint,
+ *   arrivalGateProjection?: {sourceMappedinId?: string},
+ * }} ArrivalProjectionNode
+ */
+
+/**
+ * Flight-request markers only. Never changes waypoints, routing or SDK objects.
+ * @param {{
+ *   mapView: Pick<import('@mappedin/mappedin-js').MapView,
+ *     'container' | 'createCoordinate' | 'currentFloor' | 'getScreenCoordinateFromCoordinate' | 'on' | 'off'>,
+ *   mapId: string,
+ *   resolveObject?: (id: string) => ArrivalProjectionNode | null | undefined,
+ *   getGate?: (id: string) => import('./aviationMarkerPolicy.js').AviationMarkerGate | null | undefined,
+ *   storage?: Pick<Storage, 'removeItem'> | (() => Pick<Storage, 'removeItem'> | null | undefined) | null,
+ *   enabled?: boolean,
+ *   departureFloorId?: string,
+ *   arrivalFloorId?: string,
+ *   color?: string,
+ *   displayFloorIds?: readonly string[],
+ * }} options
+ */
 export function createArrivalGateProjectionMarkerController({mapView,mapId,resolveObject,getGate,
  storage=()=>globalThis.localStorage,enabled=defaults.enabled,departureFloorId=defaults.departureFloorId,
  arrivalFloorId=defaults.arrivalFloorId,color=defaults.color,displayFloorIds=defaults.displayFloorIds||[]}={}){
@@ -56,6 +84,7 @@ export function createArrivalGateProjectionMarkerController({mapView,mapId,resol
   refresh();
  }
  return {
+  /** @param {{flight?: {ArrDep?: string, FlightId?: number | string} | null, gate?: ArrivalProjectionNode | null, accessMode?: string | null}} [request] */
   showForArrival({flight,gate,accessMode}={}){
    clear();
    if(flight?.ArrDep!=='A'||!Number.isSafeInteger(Number(flight.FlightId))||Number(flight.FlightId)<=0||accessMode==='remote-bus')return;

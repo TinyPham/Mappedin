@@ -3,16 +3,21 @@ export function shouldRenderFlightNavigationActions(meta) {
 }
 
 /**
+ * @template {object} Node
+ * @template {object} JourneyContext
+ * @template {{ArrDep?: string|null, TrafficClass?: string|null, trafficClass?: string|null}} FlightContext
  * @param {{
  *   action: 'checkin' | 'gate' | 'route' | 'belt' | 'arrival-route',
  *   isKioskMode?: boolean,
- *   kioskOrigin?: any,
- *   currentOrigin?: any,
- *   checkin?: any,
- *   entrance?: any,
- *   gate?: any,
- *   belt?: any
- * }} options
+ *   kioskOrigin?: Node|null,
+ *   currentOrigin?: Node|null,
+ *   checkin?: Node|null,
+ *   entrance?: Node|null,
+ *   gate?: Node|null,
+ *   belt?: Node|null,
+ *   flightContext?: FlightContext|null,
+ *   journeyContext?: JourneyContext|null
+ * }} [options]
  */
 export function buildFlightWayfindingPlan({
   action,

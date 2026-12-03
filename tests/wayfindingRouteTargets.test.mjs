@@ -15,7 +15,7 @@ const coord = (latitude, longitude, floorId = 'floor-1') => ({ latitude, longitu
 test('route calculation policy selects the approved smoothing configuration by leg count', () => {
   assert.deepEqual(getWayfindingRouteCalculationPolicy(1), {
     refineObjectTargets: true,
-    compareAccessibleRoutes: true,
+    accessible: false,
     primarySmoothing: {
       enabled: true,
       __EXPERIMENTAL_METHOD: 'dp-optimal',
@@ -24,9 +24,13 @@ test('route calculation policy selects the approved smoothing configuration by l
     },
     fallbackSmoothing: null
   });
+  for (const count of [1, 2]) {
+    assert.equal(getWayfindingRouteCalculationPolicy(count, 'accessible').accessible, true);
+    assert.equal(getWayfindingRouteCalculationPolicy(count, 'standard').accessible, false);
+  }
   assert.deepEqual(getWayfindingRouteCalculationPolicy(2), {
     refineObjectTargets: false,
-    compareAccessibleRoutes: false,
+    accessible: false,
     primarySmoothing: {
       enabled: true,
       __EXPERIMENTAL_METHOD: 'rdp',
@@ -365,9 +369,9 @@ test('index routes with resolved door targets while preserving original waypoint
   assert.match(source, /getObjectRouteReferenceCoordinate,\s*getWayfindingRouteCalculationPolicy,\s*resolveWayfindingRouteTarget,\s*resolveWayfindingRouteTargets/);
   assert.match(source, /const\s+routeTargetOptions\s*=\s*\{/);
   assert.match(source, /resolveWayfindingRouteTargets\(waypoints,\s*routeTargetOptions\)/);
-  assert.match(source, /getWayfindingRouteCalculationPolicy\(routeLegs\.length\)/);
+  assert.match(source, /getWayfindingRouteCalculationPolicy\(routeLegs\.length,\s*airportJourneyPreferences\.mobility\)/);
   assert.match(source, /routeCalculationPolicy\.refineObjectTargets/);
-  assert.match(source, /routeCalculationPolicy\.compareAccessibleRoutes/);
+  assert.match(source, /accessible:\s*routeCalculationPolicy\.accessible/);
   assert.match(
     source,
     /routeCalculationPolicy\.primarySmoothing\s+as\s+TGetDirectionsOptions\[['"]smoothing['"]\]/
@@ -377,8 +381,12 @@ test('index routes with resolved door targets while preserving original waypoint
   assert.match(source, /getDistance:\s*\(from:\s*any,\s*to:\s*any\)/);
   assert.match(source, /getObjectRouteReferenceCoordinate\(/);
   assert.match(source, /let\s+\{\s*origin,\s*destination:\s*dest,\s*routeOrigin,\s*routeDestination\s*\}\s*=\s*routeLegs\[i\]/);
-  assert.match(source, /airportDirections\(from,\s*to,\s*options\)/);
-  assert.doesNotMatch(source, /mapData\.getDirections\(from,\s*to,\s*options\)/);
+  const drawStart = source.indexOf('const drawNavigation = async () =>');
+  const drawEnd = source.indexOf('(window as any).drawNavigation = drawNavigation;', drawStart);
+  assert.ok(drawStart >= 0 && drawEnd > drawStart);
+  const drawSource = source.slice(drawStart, drawEnd);
+  assert.match(drawSource, /airportDirections\(from,\s*to,\s*options\)/);
+  assert.doesNotMatch(drawSource, /mapData\.getDirections\(from,\s*to,\s*options\)/);
 });
 
 test('index keeps SDK Directions per leg and aggregates only UI navigation data', () => {

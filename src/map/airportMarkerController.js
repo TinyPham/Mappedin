@@ -4,7 +4,29 @@ import {clusterAviationMarkers} from './aviationMarkerClustering.js';
 import {transitAccessAreaById} from './transitAccessAreas.mjs';
 import {frontageAreaById} from './frontageAreaMarkers.mjs';
 
-// Each rendered marker is anchored to one real POI, even at reduced detail.
+/**
+ * Each rendered marker is anchored to one real POI, even at reduced detail.
+ * @template {{id: string, mappedinId?: string, type?: string}} MapObject
+ * @param {{
+ *   mapView: Pick<import('@mappedin/mappedin-js').MapView,
+ *     'Camera' | 'Labels' | 'Markers' | 'container' | 'createCoordinate' | 'currentFloor' |
+ *     'getScreenCoordinateFromCoordinate' | 'on' | 'setFloor'>,
+ *   objects: readonly MapObject[],
+ *   getLocations: () => Record<string, import('./aviationMarkerPolicy.js').AviationMarkerLocation & {
+ *     uiImage?: string | null, subCategoryIcon?: string | null,
+ *   }> | null | undefined,
+ *   getName: (object: MapObject) => string | null | undefined,
+ *   getImage: (object: MapObject) => string | null | undefined,
+ *   getGate: (id: string) => import('./aviationMarkerPolicy.js').AviationMarkerGate | null | undefined,
+ *   getCheckin?: (id: string) => {island?: string | null} | null | undefined,
+ *   getRequiredObjectIds?: () => readonly string[],
+ *   getMarkerStyles?: () => Record<string, {markerAnchor?: {latitude: number, longitude: number} | null}> | null | undefined,
+ *   overviewFloorId?: string,
+ *   markerIdToObject: Map<string, MapObject>,
+ *   onSelect: (object: MapObject, marker: null, event: MouseEvent | (Pick<MouseEvent,
+ *     'clientX' | 'clientY' | 'preventDefault' | 'stopPropagation'> & {target: Element})) => void,
+ * }} options
+ */
 export function createAirportMarkerController({mapView, objects, getLocations, getName, getImage,
   getGate, getCheckin = () => null, getRequiredObjectIds = () => [], getMarkerStyles = () => ({}), overviewFloorId,
   markerIdToObject, onSelect}) {

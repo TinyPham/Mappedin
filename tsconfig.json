@@ -18,14 +18,17 @@
     "skipLibCheck": true
   },
   "include": [
-    "./**/*"
+    "main/**/*.ts",
+    "src/**/*.ts",
+    "types/**/*.d.ts"
   ],
   "exclude": [
     "node_modules",
     "dist",
     "backend",
-    "inspect_labels.js",
-    "**/*.js",
-    "**/*.mjs"
+    "diagnostics",
+    "artifacts",
+    ".worktrees",
+    "worktrees"
   ]
 }

@@ -1,4 +1,18 @@
-/** Render provider/local search results using text nodes, never provider HTML. */
+/**
+ * Render provider/local search results using text nodes, never provider HTML.
+ * @param {HTMLElement} container
+ * @param {import("../navigation/journeyPlaceSearch.js").JourneySearchResult<
+ *   import("./wayfindingSearchController.js").WayfindingSearchContext,
+ *   import("../navigation/wayfindingSearchRules.js").WayfindingSearchResult,
+ *   import("./wayfindingSearchController.js").OutdoorPlace>} result
+ * @param {{
+ *   getIndoorPresentation?: (node: import("../navigation/wayfindingSearchRules.js").WayfindingSearchResult["primaryObject"]) => {name: string, subtitle?: string},
+ *   getIndoorIcon?: (node: import("../navigation/wayfindingSearchRules.js").WayfindingSearchResult["primaryObject"]) => string,
+ *   onChoose?: (node: unknown, context: import("./wayfindingSearchController.js").WayfindingSearchContext) => void,
+ *   onUseLocation?: () => void, locationState?: {enabled?: boolean, pending?: boolean},
+ *   missingKey?: boolean, icon?: (name: string) => string,
+ * }} options
+ */
 export function renderJourneySearchResults(container,result,{getIndoorPresentation,getIndoorIcon=()=>'',onChoose,onUseLocation,locationState={},missingKey=false,icon=()=>''}={}){
  const doc=container.ownerDocument;container.replaceChildren();container.style.display='block';
  container.setAttribute('aria-live','polite');

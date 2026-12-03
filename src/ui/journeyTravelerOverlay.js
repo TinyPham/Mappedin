@@ -2,9 +2,26 @@ import {renderApprovedJourneyTraveler} from './journeyTravelerArtwork.js';
 import {JOURNEY_TRAVELER_COLOR} from './journeyTravelerMarker.js';
 import {projectSimulatedFlightTraveler} from '../map/simulatedFlightScreenArc.js';
 
+/**
+ * @typedef {import('../navigation/fullJourneyRouting.js').JourneyPoint} JourneyPoint
+ * @typedef {import('../navigation/fullJourneyRouting.js').JourneyLegKind} JourneyLegKind
+ * @typedef {{kind?: JourneyLegKind|null, phase?: string, elapsedSeconds?: number}} TravelerPlaybackState
+ * @typedef {TravelerPlaybackState & {coordinate?: JourneyPoint|null, heading?: number|null,
+ *   travelMode?: import('../navigation/fullJourneyRouting.js').JourneyTravelMode|'airplane'|null,
+ *   routeTangent?: {from: JourneyPoint, to: JourneyPoint}}} TravelerFrame
+ * @typedef {{signal?: AbortSignal, isCurrent?: () => boolean, commit?: (effect: () => void) => void}} TravelerGuard
+ */
+
 /** The approved 2.5D preview. Position and tangent use the final Mappedin scene.
  * The person stays upright; gait uses playback time, including pause and speed.
  * getNativeState is retained only for optional legacy native-model integrations.
+ * @param {{
+ *   mapView?: Pick<import('@mappedin/mappedin-js').MapView,
+ *     'container'|'on'|'off'|'createCoordinate'|'getScreenCoordinateFromCoordinate'>,
+ *   getNativeState?: () => {active?: boolean}|null|undefined,
+ *   getPlaybackState?: () => TravelerPlaybackState|null|undefined,
+ *   getColor?: () => string, requestFrame?: typeof requestAnimationFrame, cancelFrame?: typeof cancelAnimationFrame
+ * }} [options]
  */
 export function createJourneyTravelerOverlay({mapView,getNativeState=()=>null,
  getPlaybackState,getColor=()=>JOURNEY_TRAVELER_COLOR,
@@ -72,6 +89,7 @@ export function createJourneyTravelerOverlay({mapView,getNativeState=()=>null,
   routeAnchor:painted?Object.freeze({...painted.point}):null,
   projectionErrorPixels:painted?0:null,error:null});
  const api={
+  /** @param {TravelerFrame} frame @param {TravelerGuard} [guard] */
   update(frame,guard){
    const valid=()=>!disposed&&!guard?.signal?.aborted&&(typeof guard?.isCurrent!=='function'||guard.isCurrent());
    if(!valid()||!supported||!Number.isFinite(frame?.coordinate?.latitude)||!Number.isFinite(frame?.coordinate?.longitude))return false;

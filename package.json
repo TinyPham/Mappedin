@@ -1,7 +1,10 @@
 {
   "scripts": {
+    "portal": "powershell.exe -NoProfile -NonInteractive -File scripts/startPortalLocal.ps1",
     "portal:operational": "node scripts/portalOperational.mjs",
-    "dev": "npx kill-port 3000 && vite",
+    "dev": "node scripts/appSettingsCli.cjs web-predev && vite",
+    "config:check": "node scripts/appSettingsCli.cjs check",
+    "typecheck": "tsc --noEmit",
     "build": "vite build",
     "server": "ts-node backend/server.ts",
     "render-build": "npm install && npm run build && cd backend && npm install && npm run build && cd ..",

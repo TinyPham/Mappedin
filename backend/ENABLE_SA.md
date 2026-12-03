@@ -1,41 +1,7 @@
-# HƯỚNG DẪN KÍCH HOẠT TÀI KHOẢN SA VÀ ĐẶT MẬT KHẨU
+# Tài khoản SQL Server cho dự án
 
-Để Backend có thể kết nối, bạn cần bật tài khoản **sa** và đặt mật khẩu.
+Cấp một tài khoản SQL riêng cho backend bản đồ và một tài khoản riêng cho Portal. Gán quyền theo database và nghiệp vụ của từng tài khoản.
 
-### CÁC BƯỚC THỰC HIỆN TRONG SSMS
-
-1.  **Đăng nhập SSMS** bằng chế độ **Windows Authentication**.
-2.  Ở cột bên trái (Object Explorer), mở rộng thư mục **Security** -> **Logins**.
-3.  Tìm tài khoản tên là **sa**.
-4.  Chuột phải vào **sa**, chọn **Properties**.
-
----
-
-### TRONG CỬA SỔ LOGIN PROPERTIES:
-
-**Bước A: Đặt mật khẩu (Tab General)**
-1.  Chọn tab **General** ở cột trái.
-2.  Ở ô **Password** và **Confirm password**: nhập mật khẩu bạn muốn (ví dụ: `123`).
-3.  Bỏ chọn (Uncheck) mục **"Enforce password policy"** (để tránh lỗi mật khẩu quá đơn giản).
-
-**Bước B: Cấp quyền (Tab Status) - QUAN TRỌNG**
-1.  Chọn tab **Status** ở cột trái.
-2.  Mục **Permission to connect to database engine**: chọn **Grant**.
-3.  Mục **Login**: chọn **Enabled**.
-
-4.  Bấm **OK** để lưu lại.
-
----
-
-### BƯỚC CUỐI CÙNG: RESTART SERVER
-1.  Chuột phải vào tên Server (dòng đầu tiên trên cùng của Object Explorer, ví dụ: `DESKTOP-1711NIU...`).
-2.  Chọn **Restart**.
-3.  Bấm **Yes** để xác nhận restart dịch vụ SQL Server.
-
----
-### SAU KHI XONG:
-Cập nhật lại file `backend/appsettings.json` với mật khẩu bạn vừa đặt:
-```json
-"DefaultConnection": "...;User Id=sa;Password=MẬT_KHẨU_CỦA_BẠN;..."
-```
-Rồi chạy `npm run dev` lại.
+- Với backend bản đồ, cung cấp `DB_SERVER`, `DB_NAME`, `DB_USER` và `DB_PASSWORD` hoặc cung cấp `DB_CONNECTION_STRING` qua môi trường.
+- Với Portal, dùng `PORTAL_DB_USER` và `PORTAL_DB_PASSWORD` hoặc hồ sơ DPAPI của launcher Windows.
+- Sau khi build backend, chạy `node backend/check-auth.js` để kiểm tra kết nối bằng một truy vấn đọc.

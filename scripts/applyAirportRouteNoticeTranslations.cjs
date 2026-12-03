@@ -3,11 +3,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const sql = require('mssql');
-require('dotenv').config({ path: path.resolve(__dirname, '../.env'), quiet: true });
+Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
 
 async function main() {
   if (!process.env.DB_SERVER || !process.env.DB_NAME || !process.env.DB_USER || !process.env.DB_PASSWORD) {
-    throw new Error('DB_SERVER, DB_NAME, DB_USER and DB_PASSWORD must be configured in .env');
+    throw new Error('DB_SERVER, DB_NAME, DB_USER and DB_PASSWORD must be configured for the project');
   }
   const pool = await sql.connect({
     server: process.env.DB_SERVER,

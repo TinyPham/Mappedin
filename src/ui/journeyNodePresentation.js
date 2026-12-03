@@ -1,4 +1,10 @@
-/** Native indoor coordinates are routing data, never a passenger-facing subtitle. */
+/**
+ * Native indoor coordinates are routing data, never a passenger-facing subtitle.
+ * @template {{kind?: string, name?: string, label?: string, latitude?: number, longitude?: number,
+ *   floor?: {id?: string}, floorId?: string, coordinate?: {floorId?: string}, anchor?: {floorId?: string}}} Node
+ * @param {Node} node
+ * @param {{getName?: (node: Node) => string, getFloorName?: (floorId: string) => string}} options
+ */
 export function journeyNodePresentation(node,{getName=n=>n?.name||'',getFloorName=()=>''}={}){
  const outdoor=node?.kind==='outdoor';
  const name=outdoor?(node.label||node.name||'Địa điểm ngoài nhà ga'):getName(node)||node?.name||'';

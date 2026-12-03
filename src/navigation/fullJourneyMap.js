@@ -9,8 +9,55 @@ import {createArrivalAirArcOverlay} from '../map/arrivalAirArcOverlay.js';
 import {createJourneyMapLayers} from './journeyMapLayers.js';
 import {groupIndoorJourneyLegs} from './indoorJourneyGuidance.js';
 
+/**
+ * @typedef {import('./fullJourneyRouting.js').JourneyPoint} JourneyPoint
+ * @typedef {import('./fullJourneyRouting.js').JourneyPointInput} JourneyPointInput
+ * @typedef {import('./fullJourneyRouting.js').JourneyDisplayMode} JourneyDisplayMode
+ * @typedef {import('./fullJourneyRouting.js').JourneyTravelMode} JourneyTravelMode
+ * @typedef {{isCurrent: () => boolean}} JourneyDisplayGuard
+ * @typedef {{kind: import('./fullJourneyRouting.js').JourneyLegKind, coordinates?: readonly JourneyPointInput[],
+ *   instructions?: readonly unknown[], directions?: Partial<import('./unifiedJourneyRouting.js').JourneyDirections>,
+ *   from?: object, to?: object, distanceMeters?: number|null, durationSeconds?: number|null,
+ *   durationEstimated?: boolean, gapMeters?: number, reason?: string, travelMode?: JourneyTravelMode|'airplane',
+ *   geometrySource?: string, geometrySegments?: readonly (readonly JourneyPoint[])[], visualArc?: boolean,
+ *   trafficSegments?: readonly {coordinates: readonly JourneyPointInput[], category?: string|null,
+ *     magnitudeOfDelay?: number|null, delaySeconds?: number|null}[]}} JourneyDisplayLeg
+ * @typedef {{legs: JourneyDisplayLeg[], coordinates?: readonly (JourneyPointInput|null|undefined)[],
+ *   gaps?: readonly JourneyDisplayLeg[], connected?: boolean, travelMode?: JourneyTravelMode,
+ *   hasOutdoor?: boolean, hasIndoor?: boolean, hasUnroutedGaps?: boolean,
+ *   hasEstimatedDuration?: boolean, hasUnknownDuration?: boolean,
+ *   totalDistanceMeters?: number|null, knownDistanceMeters?: number|null,
+ *   totalDurationSeconds?: number|null, knownDurationSeconds?: number|null}} DisplayJourney
+ * @typedef {{direction: import('./fullJourneyRouting.js').JourneyDirection, roadBoundary: JourneyPoint,
+ *   handoff: JourneyPoint, signal: AbortSignal}} DisplayConnectorRequest
+ * @typedef {{legIndex: number, instructionIndex: number}} JourneyStepIndex
+ * @typedef {Omit<JourneyDisplayLeg, 'coordinates'|'instructions'> & {coordinates: JourneyPoint[],
+ *   instructions: {text: string, point: JourneyPoint|null, distanceFromPreviousMeters?: number}[]}} RenderedJourneyLeg
+ * @typedef {{
+ *   phase: 'idle'|'awaiting-endpoint'|'loading'|'rendering'|'ready'|'partial'|'error',
+ *   mode: JourneyDisplayMode, travelMode: JourneyTravelMode, requestedTravelMode: JourneyTravelMode,
+ *   journey: DisplayJourney|null, legs: RenderedJourneyLeg[], coordinates?: JourneyPoint[],
+ *   indoorCoordinates: JourneyPoint[], connectorCoordinates: JourneyPoint[], gapMeters: number|null,
+ *   road: Awaited<ReturnType<typeof requestJourneyRoadRoute>>|null,
+ *   hasOutdoor: boolean, hasIndoor: boolean, selectedJourneyStep: JourneyStepIndex|null,
+ *   selectedInstructionIndex?: number|null, direction?: import('./fullJourneyRouting.js').JourneyDirection,
+ *   flightLabel?: string, warning?: string, indoorDistanceMeters?: number, roadAllowed?: boolean,
+ *   connectionConnected?: boolean, renderFailure?: boolean, isCurrent?: () => boolean,
+ *   routeEndpoint?: string|(JourneyPointInput & {label?: string}),
+ *   outdoorEndpoint?: JourneyPoint & {label: string},
+ *   totalDistanceMeters?: number|null, totalDurationSeconds?: number|null, knownDurationSeconds?: number|null,
+ *   onModeChange?: (mode: JourneyDisplayMode) => void,
+ *   onStepSelect?: (step: JourneyStepIndex, snapshot: JourneyMapSnapshot) => void,
+ *   onTravelModeChange?: (mode: JourneyTravelMode, guard: JourneyDisplayGuard & {journey: DisplayJourney}) =>
+ *     void|PromiseLike<void>,
+ *   onPreview?: (snapshot: JourneyMapSnapshot) => unknown
+ * }} JourneyMapState
+ * @typedef {JourneyMapState & {airArc: ReturnType<ReturnType<typeof createArrivalAirArcOverlay>['getState']>}} JourneyMapSnapshot
+ */
+
 const SOURCE='full-journey-road';
 const LAYERS=['full-journey-road-line','full-journey-connector-line','full-journey-endpoints','full-journey-traffic-line','full-journey-air-line'];
+/** @returns {JourneyMapState} */
 const initialState=()=>({phase:'idle',indoorCoordinates:[],road:null,connectorCoordinates:[],gapMeters:null,
   journey:null,legs:[],mode:'all',hasOutdoor:false,hasIndoor:false,selectedJourneyStep:null,
   travelMode:'car',requestedTravelMode:'car'});
@@ -44,7 +91,20 @@ function trafficFeatures(road,legIndex){
   return features;
 }
 
-/** Uses the existing Mappedin MapView; indoor geometry stays in native Navigation. */
+/**
+ * Uses the existing Mappedin MapView; indoor geometry stays in native Navigation.
+ * @param {{
+ *   mapView?: Pick<import('@mappedin/mappedin-js').MapView, 'Outdoor'|'Camera'|'on'|'off'>,
+ *   shell?: HTMLElement|null, statusElement?: HTMLElement|null, routeApiKey?: string,
+ *   resolveConnector?: (request: DisplayConnectorRequest) =>
+ *     readonly JourneyPointInput[]|null|undefined|PromiseLike<readonly JourneyPointInput[]|null|undefined>,
+ *   focusCoordinates?: (coordinates: JourneyPoint[],
+ *     mode: JourneyDisplayMode|'gap'|'road-step'|'indoor-step', guard: JourneyDisplayGuard) => void|PromiseLike<void>,
+ *   fetchImpl?: typeof fetch, geolocation?: Geolocation, requestTimeoutMs?: number,
+ *   connectorTimeoutMs?: number, suggestionDelayMs?: number, roadBasemapFactory?: typeof createJourneyMapLayers,
+ *   routingTileTemplate?: string, nativeRoadDisplay?: boolean
+ * }} [options]
+ */
 export function createFullJourneyMapController({
   mapView,shell,statusElement,routeApiKey='',resolveConnector,focusCoordinates,
   fetchImpl=globalThis.fetch?.bind(globalThis),geolocation=globalThis.navigator?.geolocation,
@@ -575,7 +635,10 @@ export function createFullJourneyMapController({
     if(coordinates?.length)await focusCoordinates(coordinates,mode==='step'?'road-step':mode,
       guard);
   }
-  /** Change visible layers, guidance and camera; keep the planner model cached. */
+  /**
+   * Change visible layers, guidance and camera; keep the planner model cached.
+   * @param {JourneyDisplayMode} [mode]
+   */
   async function setMode(mode='all'){
     if(!validSnapshot()||!state.journey||!['all','road','indoor'].includes(mode))return getState();
     if(mode==='road'&&!state.legs.some(leg=>['air','road'].includes(leg.kind))||mode==='indoor'&&!state.hasIndoor)return getState();
@@ -645,10 +708,18 @@ export function createFullJourneyMapController({
     if(originalMinZoom!==null)mapView.Camera?.setMinZoomLevel?.(originalMinZoom);
     originalMinZoom=null;
   }
-  /** Display a completed mixed-planner result. Never calls routing, geolocation or native Navigation. */
-  // Optional callbacks: onStepSelect({legIndex,instructionIndex}, snapshot),
-  // onTravelModeChange(providerMode, {journey,isCurrent}), onPreview(snapshot).
-  // onModeChange retains its existing all / road / indoor contract.
+  /**
+   * Display a completed mixed-planner result. Never calls routing, geolocation or native Navigation.
+   * @param {DisplayJourney} journey
+   * @param {{
+   *   isCurrent?: () => boolean, flightLabel?: string, onModeChange?: (mode: JourneyDisplayMode) => void,
+   *   formatIndoorInstruction?: (instruction: unknown, leg: JourneyDisplayLeg, index: number) => string|null|undefined,
+   *   prepareIndoorInstructions?: (leg: JourneyDisplayLeg) => readonly unknown[],
+   *   prepareIndoorLegs?: (legs: JourneyDisplayLeg[]) => readonly JourneyDisplayLeg[],
+   *   onStepSelect?: JourneyMapState['onStepSelect'], onTravelModeChange?: JourneyMapState['onTravelModeChange'],
+   *   onPreview?: JourneyMapState['onPreview']
+   * }} [options]
+   */
   function displayJourney(journey,{isCurrent,flightLabel='',onModeChange,formatIndoorInstruction,prepareIndoorInstructions,prepareIndoorLegs,onStepSelect,onTravelModeChange,onPreview}={}){
     if(disposed||(isCurrent&&!isCurrent()))return getState();
     if(!Array.isArray(journey?.legs))throw new Error('JOURNEY_LEGS_REQUIRED');

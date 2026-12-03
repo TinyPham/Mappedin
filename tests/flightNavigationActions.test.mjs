@@ -73,22 +73,24 @@ test('builds kiosk arrival plan with only the baggage belt as destination', () =
   });
 });
 
-test('keeps the existing website departure route behavior', () => {
+test('website departure route asks for origin and keeps entrance and check-in as fixed stops', () => {
   assert.equal(typeof flightNavigationActions.buildFlightWayfindingPlan, 'function');
   const checkin = { id: 'checkin' };
   const gate = { id: 'gate' };
+  const entrance = { id: 'entrance' };
 
   assert.deepEqual(flightNavigationActions.buildFlightWayfindingPlan({
     action: 'route',
     isKioskMode: false,
     kioskOrigin: { id: 'ignored-kiosk' },
     currentOrigin: null,
+    entrance,
     checkin,
     gate
   }), {
-    origin: checkin,
+    origin: null,
     destination: gate,
-    stopovers: []
+    stopovers: [entrance, checkin]
   });
 });
 

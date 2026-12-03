@@ -51,8 +51,10 @@ test('startup user guide auto-open has no incognito/private browsing branch', ()
   assert.doesNotMatch(ts, /incognito|private browsing|webkitRequestFileSystem|indexedDB.*user guide/i);
 });
 
-test('PWA install prompt is guarded so it cannot appear on mobile', () => {
+test('PWA install button follows the browser eligibility event and resets on installation', () => {
   assert.match(html, /function shouldShowPwaInstallPrompt/);
   assert.match(html, /if \(installContainer && shouldShowPwaInstallPrompt\(\)\)/);
-  assert.match(html, /window\.addEventListener\('resize', \(\) => \{\s*if \(!shouldShowPwaInstallPrompt\(\) && installContainer\)/);
+  assert.match(html, /function shouldShowPwaInstallPrompt\(\)\s*\{[\s\S]*?return Boolean\(deferredPrompt\)/);
+  assert.match(html, /window\.addEventListener\('resize',[\s\S]*?installContainer\.style\.display = shouldShowPwaInstallPrompt\(\) \? 'flex' : 'none'/);
+  assert.match(html, /window\.addEventListener\('appinstalled',[\s\S]*?deferredPrompt = null;[\s\S]*?installContainer\.style\.display = 'none'/);
 });

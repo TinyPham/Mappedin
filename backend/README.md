@@ -34,10 +34,11 @@ npm install
 ### 4. Configure Environment
 
 ```bash
-# Copy .env.example to .env
+# Copy both configuration templates at the project root
+copy appsettings.example.json appsettings.json
 copy .env.example .env
 
-# Edit .env với thông tin database của bạn
+# Điền database.server, database.name và database.user trong appsettings.json, DB_PASSWORD trong .env.
 ```
 
 ### 5. Run Server

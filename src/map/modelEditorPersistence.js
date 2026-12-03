@@ -10,6 +10,18 @@ const fingerprint = value => JSON.stringify(value, (_, item) => {
 });
 const validRevision = revision => Number.isSafeInteger(revision) && revision >= 0;
 
+/** @typedef {{uuid: string, revision?: number | null}} ModelEditorIdentity */
+/** @typedef {'optimistic' | 'deleting' | 'saved' | 'deleted' | 'restore' | 'retry' | 'hydrate'} ModelEditorSnapshotReason */
+/** @typedef {{state: 'saving' | 'saved' | 'error', pending: number, dirty: boolean}} ModelEditorStatus */
+/**
+ * @template {ModelEditorIdentity} Model
+ * @typedef {{
+ *   operationId: string,
+ *   saves: Array<Model & {expectedRevision: number | null}>,
+ *   deletes: Array<{uuid: string, expectedRevision: number | null}>,
+ * }} ModelEditorCommitRequest
+ */
+
 /**
  * Client persistence for ordinary models; the FLB controller remains separate.
  * Models have flat latitude/longitude/floorId/rotation/scale/elevation/revision
@@ -59,6 +71,16 @@ const validRevision = revision => Number.isSafeInteger(revision) && revision >= 
  * overlapping successors; it never automatically writes drafts onto a new base.
  * Uncertain failures remain retained regardless of hydration, for same-ID retry.
  * initialModels are hydrated silently. No callback is emitted by construction.
+ *
+ * @template {ModelEditorIdentity} Model
+ * @param {{
+ *   commit: (request: ModelEditorCommitRequest<Model>) => unknown,
+ *   onSnapshot?: (record: Model | null, reason: ModelEditorSnapshotReason, uuid: string) => void,
+ *   onStatus?: (status: ModelEditorStatus) => void,
+ *   onError?: (error: unknown, request: ModelEditorCommitRequest<Model>) => void,
+ *   initialModels?: readonly Model[],
+ *   coalesce?: boolean,
+ * }} options
  */
 export function createModelEditorPersistence({
   commit, onSnapshot = () => {}, onStatus = () => {}, onError = () => {}, initialModels = [],
@@ -81,6 +103,7 @@ export function createModelEditorPersistence({
   const affects = uuid => operations.some(operation => operation.uuids.has(uuid));
   const deleting = uuid => states.get(uuid)?.deleted
     || operations.some(operation => operation.kind === 'delete' && operation.uuids.has(uuid));
+  /** @param {string} uuid @returns {Model | null} */
   const snapshot = uuid => {
     const state = states.get(uuid);
     if (!state || state.deleted) return null;
@@ -265,12 +288,14 @@ export function createModelEditorPersistence({
     schedule();
     return promise;
   };
+  /** @param {readonly Model[]} models @returns {Promise<boolean>} */
   const saveBatch = models => {
     const records = recordsFrom(models);
     if (records.some(record => deleting(record.uuid))) return Promise.resolve(false);
     if (!records.length) return Promise.resolve(true);
     return enqueue('save', records, records.map(record => record.uuid));
   };
+  /** @param {readonly string[]} uuids @returns {Promise<boolean>} */
   const deleteBatch = uuids => {
     if (!Array.isArray(uuids)) throw new TypeError('uuids must be an array');
     validateUuids(uuids);
@@ -284,6 +309,7 @@ export function createModelEditorPersistence({
     if (uncovered.length) attempts.push(enqueue('delete', [], uncovered));
     return Promise.all(attempts).then(results => results.every(Boolean));
   };
+  /** @param {readonly Model[]} models @param {{notify?: boolean, token?: number | null}} [options] */
   const hydrate = (models, { notify = true, token } = {}) => {
     if (token != null && token !== epoch) return false;
     const records = recordsFrom(models);
@@ -322,13 +348,19 @@ export function createModelEditorPersistence({
     hydrate,
     reconciliationToken: () => epoch,
     snapshot,
+    /** @returns {Model[]} */
     models: () => [...states.keys()].map(snapshot).filter(Boolean),
+    /** @param {string} uuid @returns {number} */
     generation: uuid => states.get(uuid)?.generation ?? 0,
+    /** @param {string} uuid */
     canLoad: uuid => snapshot(uuid) !== null,
     hasPending: () => operations.some(operation => operation.phase !== 'failed'),
+    /** @param {string} uuid */
     hasUnsettled: uuid => affects(uuid),
+    /** @param {Model} model */
     save: model => saveBatch([model]),
     saveBatch,
+    /** @param {string} uuid */
     delete: uuid => deleteBatch([uuid]),
     deleteBatch,
     retry: () => retryOperations(operations.filter(operation => operation.phase === 'failed')),

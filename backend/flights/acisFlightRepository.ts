@@ -1,8 +1,9 @@
 import {getDbConnection,sql} from '../db';
 import {measureDbRead} from '../dbDiagnostics';
-import {buildAcisFlightQuery,mapAcisFlightRow} from './acisFlightAdapter';
+import {acisSqlNamespace,buildAcisFlightQuery,mapAcisFlightRow} from './acisFlightAdapter';
+import {mapAppSettings} from '../config/mapAppSettings';
 
-export function selectFlightSource(value = process.env.FLIGHT_DATA_SOURCE || 'acisplth'): 'legacy'|'acisplth'|'remote' {
+export function selectFlightSource(value = mapAppSettings.flights?.source ?? (process.env.FLIGHT_DATA_SOURCE || 'acisplth')): 'legacy'|'acisplth'|'remote' {
   if(value !== 'legacy' && value !== 'acisplth' && value !== 'remote') throw new Error('FLIGHT_DATA_SOURCE must be legacy, acisplth or remote');
   return value;
 }
@@ -10,7 +11,7 @@ export function vietnamFlightDate() {
   return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 }
 export async function readAcisFlights(params:{date?:string|null;arrDep?:string|null;search?:string|null}) {
-  const plan=buildAcisFlightQuery({date:params.date || vietnamFlightDate(),arrDep:params.arrDep as 'A'|'D'|null,base:'LTH'});
+  const plan=buildAcisFlightQuery({date:params.date || vietnamFlightDate(),arrDep:params.arrDep as 'A'|'D'|null,base:'LTH',...mapAppSettings.flights?.acis});
   const db=await getDbConnection();
   if(!db)throw new Error('Database unavailable');
   const started=Date.now();
@@ -23,7 +24,9 @@ export async function readAcisFlights(params:{date?:string|null;arrDep?:string|n
 export async function readAcisFlight(flightId:number) {
   if(!Number.isSafeInteger(flightId)||flightId<=0)throw new Error('Invalid flight id');
   const db=await getDbConnection();if(!db)throw new Error('Database unavailable');
-  const row=await db.request().input('FlightId',sql.Int,flightId).query('SELECT CONVERT(char(10),[FlightDate],23) AS [FlightDate] FROM [ACISPLTH].[dbo].[Flight] WHERE [FlightId]=@FlightId');
+  const acis=mapAppSettings.flights?.acis;
+  const source=acisSqlNamespace(acis?.database,acis?.schema);
+  const row=await db.request().input('FlightId',sql.Int,flightId).query(`SELECT CONVERT(char(10),[FlightDate],23) AS [FlightDate] FROM ${source}.[Flight] WHERE [FlightId]=@FlightId`);
   const date=row.recordset?.[0]?.FlightDate;if(!date)return null;
   return (await readAcisFlights({date})).find(f=>f.FlightId===flightId)||null;
 }

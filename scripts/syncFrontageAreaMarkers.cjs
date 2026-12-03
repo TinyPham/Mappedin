@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),sql=require('mssql');
 async function main(){
- const root=path.resolve(__dirname,'..');require('dotenv').config({path:path.join(root,'.env'),quiet:true});
+ const root=path.resolve(__dirname,'..');Object.assign(process.env, require('../config/appsettings.cjs').readDatabaseEnvironment(path.resolve(__dirname, '..')));
  const {frontageAreaMarkers:areas}=await import(pathToFileURL(path.join(root,'src/map/frontageAreaMarkers.mjs')));
  assert.ok(['DB_SERVER','DB_NAME','DB_USER','DB_PASSWORD'].every(key=>process.env[key]),'Database configuration incomplete');
  for(const area of areas)assert.ok(fs.existsSync(path.join(root,area.icon.slice(1))),'Icon asset missing');

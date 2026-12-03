@@ -1,3 +1,5 @@
+import {mapAppSettings} from '../config/mapAppSettings';
+import {boundedJsonGet, JsonGetError} from '../integrations/boundedJsonGet';
 import type { FlightAirport, FlightDirection, FlightRecord } from './flightModels';
 
 export const REMOTE_FLIGHT_FEED_TIMEOUT_MS = 5000;
@@ -136,7 +138,7 @@ function normalizeRecord(value: unknown, query?: RemoteFlightQuery): RemoteFligh
 function configuredEndpoint(): { url: URL; headers: Record<string, string> } {
   let url: URL;
   try {
-    const configured = process.env.FLIGHT_FEED_URL;
+    const configured = mapAppSettings.flights?.remote?.url ?? process.env.FLIGHT_FEED_URL;
     if (!configured || /[\u0000-\u0020\u007f]/.test(configured)) throw new Error();
     url = new URL(configured);
   } catch { return fail('invalid or missing FLIGHT_FEED_URL'); }
@@ -186,60 +188,23 @@ function completePagination(value: unknown, count: number, depth = 0): void {
 }
 
 async function requestJson(url: URL, headers: Record<string, string>, allowNotFound = false): Promise<{ value: unknown; notFound: boolean }> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout>;
-  // Race each I/O wait against the same deadline: abort alone may not settle
-  // a stalled fetch body reader promptly on every supported Node runtime.
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new FeedError('request timeout'));
-    }, REMOTE_FLIGHT_FEED_TIMEOUT_MS);
-  });
-  let response: Response | undefined;
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
-    response = await Promise.race([
-      fetch(url, { method: 'GET', headers, redirect: 'error', signal: controller.signal }), deadline
-    ]);
-    if (allowNotFound && response.status === 404) return { value: null, notFound: true };
-    if (response.status !== 200) fail(`HTTP ${response.status}`);
-    if (/\brel\s*=\s*(?:"[^"]*\bnext\b[^"]*"|'[^']*\bnext\b[^']*'|next\b)/i.test(response.headers.get('link') ?? '')) {
-      fail('pagination HTTP Link indicates more pages');
-    }
-    const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-    if (contentType !== 'application/json' && !/^application\/[a-z0-9.+-]+\+json$/.test(contentType)) fail('expected JSON content type');
-    const length = response.headers.get('content-length');
-    if (length !== null && (!/^\d+$/.test(length) || Number(length) > REMOTE_FLIGHT_FEED_MAX_BYTES)) fail('response byte limit exceeded');
-    if (!response.body) fail('missing JSON body');
-    reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8', { fatal: true });
-    let bytes = 0;
-    let body = '';
-    while (true) {
-      const chunk = await Promise.race([reader.read(), deadline]);
-      if (chunk.done) break;
-      bytes += chunk.value.byteLength;
-      if (bytes > REMOTE_FLIGHT_FEED_MAX_BYTES) fail('response byte limit exceeded');
-      body += decoder.decode(chunk.value, { stream: true });
-    }
-    body += decoder.decode();
-    return { value: JSON.parse(body), notFound: false };
+    return await boundedJsonGet(url, {
+      headers, allowNotFound, timeoutMs: REMOTE_FLIGHT_FEED_TIMEOUT_MS, maxBytes: REMOTE_FLIGHT_FEED_MAX_BYTES,
+      validateHeaders: responseHeaders => {
+        if (/\brel\s*=\s*(?:"[^"]*\bnext\b[^"]*"|'[^']*\bnext\b[^']*'|next\b)/i.test(responseHeaders.get('link') ?? '')) {
+          fail('pagination HTTP Link indicates more pages');
+        }
+      }
+    });
   } catch (error) {
     if (error instanceof FeedError) throw error;
-    if (controller.signal.aborted) fail('request timeout');
-    // Do not expose a URL, token, upstream body, or native error cause.
-    return fail('request failed or invalid JSON body');
-  } finally {
-    clearTimeout(timer);
-    controller.abort();
-    // Cleanup must not extend the deadline while waiting for an uncooperative peer.
-    if (reader) void reader.cancel().catch(() => {});
-    else if (response?.body) void response.body.cancel().catch(() => {});
+    if (error instanceof JsonGetError) return fail(error.message);
+    return fail('request failed');
   }
 }
 
-/** One complete list, no DB imports, retries, pagination following, or fallback. */
+/** One complete list; retries are bounded, without following pagination or falling back. */
 export async function readRemoteFlights(params: RemoteFlightQuery): Promise<RemoteFlightRecord[]> {
   const query = queryParameters(params);
   const { url, headers } = configuredEndpoint();

@@ -12,7 +12,10 @@ const coordinateOf = node => node?.coordinate ?? node?.center ?? node?.anchor ??
 const samePoint = (a, b) => a?.latitude === b?.latitude && a?.longitude === b?.longitude &&
   a?.floorId === b?.floorId;
 
-/** Keep the terminal portion usable if the optional final road extension fails. */
+/**
+ * Keep the terminal portion usable if the optional final road extension fails.
+ * @param {import('./unifiedJourneyRouting.js').UnifiedJourneyOptions} options
+ */
 export async function planArrivalGroundJourney(options, planGround = planUnifiedJourney) {
   const nodes=options.nodes||[],outside=nodes.findIndex(isOutdoorJourneyNode);
   options.signal?.throwIfAborted();

@@ -8,6 +8,22 @@ const fail=message=>{throw new Error(message);};
  * exact horizontal projection. It never selects an unrelated nearby door.
  * Native graph and one-way controls remain authoritative. Bus fallback and
  * projected jetbridge mapping retain their explicit physical-verification status.
+ * @param {{
+ *   flight?: Pick<import('./groundFloorGateRoles.js').GateFlight, 'TrafficClass'>|null,
+ *   gate?: import('./flightTerminalRouting.js').MappedRouteNode|null,
+ *   belt?: import('./flightTerminalRouting.js').MappedRouteNode|null,
+ *   mode?: string,
+ *   busAreas?: readonly Pick<import('./groundFloorGateRoles.js').ArrivalBusArea, 'trafficClass'|'spaceIds'>[],
+ *   resolveObject?: (id: string) => import('./flightTerminalRouting.js').MappedRouteNode|null|undefined,
+ *   doors?: readonly import('./flightTerminalRouting.js').MappedRouteNode[],
+ *   getDirections?: (from: import('./flightTerminalRouting.js').MappedRouteNode,
+ *     to: import('./flightTerminalRouting.js').MappedRouteNode, options: {smoothing: boolean, accessible: boolean}) =>
+ *     import('./flightTerminalRouting.js').RoutableDirections|null|undefined|
+ *     PromiseLike<import('./flightTerminalRouting.js').RoutableDirections|null|undefined>,
+ *   createCoordinate?: (point: import('./fullJourneyRouting.js').JourneyPoint) =>
+ *     import('./fullJourneyRouting.js').JourneyPoint,
+ *   groundFloorId?: string, arrivalFloorId?: string, maxGapMeters?: number, mobility?: string, signal?: AbortSignal
+ * }} [options]
  */
 export async function resolveArrivalTerminalAccess({flight,gate,belt,mode='unspecified',busAreas=[],
  resolveObject,doors=[],getDirections,groundFloorId='m_dae8f26a40f6017f',

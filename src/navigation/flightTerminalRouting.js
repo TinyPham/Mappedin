@@ -1,6 +1,24 @@
 import {listTerminalDoors} from './terminalAccessDoors.js';
 
-/** The outdoor handoff and the indoor route must target the same assigned counter. */
+/**
+ * @typedef {ReturnType<typeof listTerminalDoors>[number]} TerminalDoor
+ * @typedef {{latitude?: number, longitude?: number, lat?: number, lng?: number,
+ *   floorId?: string|null, floor?: {id: string}|null}} MappedPoint
+ * @typedef {MappedPoint & {id?: string, mappedinId?: string, name?: string, coordinate?: MappedPoint|null,
+ *   anchor?: MappedPoint|null, center?: MappedPoint|null, centroid?: MappedPoint|null, position?: MappedPoint|null,
+ *   entrances?: readonly MappedPoint[], navigableNodes?: readonly MappedPoint[]}} MappedRouteNode
+ * @typedef {{coordinates: readonly MappedPoint[], distance: number}} RoutableDirections
+ */
+
+/**
+ * The outdoor handoff and the indoor route must target the same assigned counter.
+ * @template {object} Node
+ * @param {{
+ *   flight?: {PrimaryCheckIn_MappedinID?: string|null}|null,
+ *   counters?: readonly {CheckIn_MappedinID?: string|null}[],
+ *   resolveObject?: (mappedinId: string) => Node|null|undefined
+ * }} [options]
+ */
 export function resolveFlightPrimaryCheckIn({flight,counters=[],resolveObject}={}) {
   if(typeof resolveObject!=='function') return null;
   const ids=[flight?.PrimaryCheckIn_MappedinID,...counters.map(counter=>counter.CheckIn_MappedinID)];
@@ -35,6 +53,8 @@ function distanceMeters(a, b) {
 
 /** Nearest observed 3F hall entrance, by horizontal distance on the Mappedin map.
  *  No fabricated coordinates are used, and this does not claim shortest walking distance.
+ * @param {{target?: MappedRouteNode|null, doors?: readonly TerminalDoor[],
+ *   resolveObject?: (mappedinId: string) => MappedRouteNode|null|undefined}} [options]
  */
 export function selectNearestMappedDoor({target,doors=listTerminalDoors('terminal-access'),resolveObject}={}) {
   const origin = coordinateOf(target);
@@ -49,7 +69,15 @@ export function selectNearestMappedDoor({target,doors=listTerminalDoors('termina
   return candidates[0] || null;
 }
 
-/** Uses actual Mappedin route distance; missing or disconnected doors are excluded. */
+/**
+ * Uses actual Mappedin route distance; missing or disconnected doors are excluded.
+ * @template {object} Node
+ * @param {{target?: Node|null, doors?: readonly TerminalDoor[],
+ *   resolveObject?: (mappedinId: string) => Node|null|undefined,
+ *   getDirections?: (from: Node, to: Node, options: {smoothing: boolean}) =>
+ *     RoutableDirections|null|undefined|PromiseLike<RoutableDirections|null|undefined>,
+ *   candidateToTarget?: boolean}} [options]
+ */
 export async function selectShortestRoutableDoor({target,doors=[],resolveObject,getDirections,candidateToTarget=true}={}) {
   if (!target || typeof resolveObject !== 'function' || typeof getDirections !== 'function') return null;
   const options={smoothing:false};
@@ -73,6 +101,11 @@ export async function selectShortestRoutableDoor({target,doors=[],resolveObject,
  * Demo-only: when the AGATE departure-side door cannot reach arrivals, search
  * for a *routable* door on the 1F arrival level near the same gate position.
  * The physical transition from AGATE to this door is NOT mapped or verified.
+ * @template {MappedRouteNode} Door
+ * @param {{gate?: MappedRouteNode|null, belt?: MappedRouteNode|null, doors?: readonly Door[],
+ *   arrivalFloorId?: string, maxGapMeters?: number,
+ *   getDirections?: (from: Door, to: MappedRouteNode, options: {smoothing: boolean}) =>
+ *     RoutableDirections|null|undefined|PromiseLike<RoutableDirections|null|undefined>}} [options]
  */
 export async function selectArrivalMappedAnchor({gate,belt,doors=[],arrivalFloorId,
   getDirections,maxGapMeters=120}={}) {
@@ -98,7 +131,12 @@ export async function selectArrivalMappedAnchor({gate,belt,doors=[],arrivalFloor
   return null;
 }
 
-/** The Mappedin graph computes each leg. A plan does not imply operational clearance. */
+/**
+ * The Mappedin graph computes each leg. A plan does not imply operational clearance.
+ * @template {object} Node
+ * @param {{direction?: import('./fullJourneyRouting.js').JourneyDirection, entrance?: Node|null,
+ *   checkin?: Node|null, gate?: Node|null, belt?: Node|null, exit?: Node|null, ground?: Node|null}} [options]
+ */
 export function buildFlightTerminalRoutePlan({direction,entrance,checkin,gate,belt,exit,ground=null}={}) {
   if (direction==='departure' && entrance && checkin && gate) {
     return {origin:entrance,destination:gate,stopovers:[checkin]};
