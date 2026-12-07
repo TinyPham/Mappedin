@@ -35,11 +35,14 @@ test('admin portal manages kiosks through protected admin APIs', () => {
   assert.match(html, /id="kiosk-admin-form"/);
 });
 
-test('admin login uses LTIA branding over a blurred current-map backdrop', () => {
-  assert.match(html, /class="login-brand-logo"[^>]+src="\/LTIA-logo\.png"/);
-  assert.doesNotMatch(html, /<div class="brand-mark">LT<\/div>[\s\S]*Long Thành International Airport/);
+test('admin login uses the full ACV logo over a blurred current-map backdrop', () => {
+  assert.match(html, /class="login-brand-logo"[^>]+src="\/ACV-Full\.png"/);
   assert.match(css, /\.login-shell::before[\s\S]*admin-map-preview\.png/);
   assert.match(css, /filter:\s*blur\(/);
+});
+
+test('admin portal uses the compact ACV logo beside the portal title', () => {
+  assert.match(html, /class="portal-brand"[^>]*>\s*<img class="portal-brand-logo"[^>]+src="\/logoACV\.jpg"/);
 });
 
 test('admin login password toggle uses accessible eye icons instead of text', () => {
