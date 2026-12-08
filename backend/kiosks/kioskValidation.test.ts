@@ -175,4 +175,13 @@ import {
     }), /originMappedinId/i);
 })();
 
+{
+    const base = { displayName: 'Kiosk', originType: 'mappedinObject', originMappedinId: 's_kiosk' };
+    assert.equal(parseKioskUpsertInput('KIOSK-01', base).idleResetSeconds, undefined);
+    assert.equal(parseKioskUpsertInput('KIOSK-01', { ...base, idleResetSeconds: 90 }).idleResetSeconds, 90);
+    for (const idleResetSeconds of [0, 1.5, 86401, '120', null]) {
+        assert.throws(() => parseKioskUpsertInput('KIOSK-01', { ...base, idleResetSeconds }), /idleResetSeconds/);
+    }
+}
+
 console.log('kioskValidation tests passed');

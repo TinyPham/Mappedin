@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { KioskConfig } from './kioskTypes';
 import {
     KioskDatabaseUnavailableError,
     KioskRepositoryValidationError,
@@ -13,6 +14,7 @@ type Execution = {
 const sqlTypes = {
     NVarChar: (length: number) => ({ type: 'NVarChar', length }),
     Decimal: (precision: number, scale: number) => ({ type: 'Decimal', precision, scale }),
+    Int: { type: 'Int' },
     Bit: { type: 'Bit' }
 };
 
@@ -52,6 +54,7 @@ const dbRow = {
     Longitude: '106.1234000000',
     Heading: '0.0000',
     DefaultZoom: '1.0000',
+    IdleResetSeconds: 90,
     IsActive: 0,
     CreatedAt: new Date('2026-07-01T00:00:00.000Z'),
     UpdatedAt: new Date('2026-07-02T00:00:00.000Z'),
@@ -71,7 +74,7 @@ async function run() {
         sql: sqlTypes as any
     });
 
-    const expectedConfig = {
+    const expectedConfig: KioskConfig = {
         kioskId: 'LT-KIOSK-01',
         displayName: 'Main entrance',
         description: null,
@@ -82,6 +85,7 @@ async function run() {
         longitude: 106.1234,
         heading: 0,
         defaultZoom: 1,
+        idleResetSeconds: 90,
         isActive: false,
         createdAt: dbRow.CreatedAt,
         updatedAt: dbRow.UpdatedAt,
@@ -102,6 +106,7 @@ async function run() {
         longitude: 0,
         heading: 0,
         defaultZoom: 1,
+        idleResetSeconds: 90,
         isActive: false
     }, 'admin'), expectedConfig);
     assert.equal(await repository.setKioskDeviceActive('LT-KIOSK-01', false, 'admin'), false);
@@ -119,12 +124,28 @@ async function run() {
     assert.equal(upsertInputs.Longitude, 0);
     assert.equal(upsertInputs.Heading, 0);
     assert.equal(upsertInputs.DefaultZoom, 1);
+    assert.equal(upsertInputs.IdleResetSeconds, 90);
     assert.equal(upsertInputs.IsActive, false);
     assert.equal(upsertInputs.UpdatedBy, 'admin');
 
     const activeInputs = Object.fromEntries(fake.executions[4].inputs.map((input) => [input.name, input.value]));
     assert.equal(activeInputs.IsActive, false);
     assert.equal(activeInputs.UpdatedBy, 'admin');
+
+    const schemaMismatch = Object.assign(new Error('Too many arguments specified'), { number: 8144 });
+    const oldSchema = createFakeDb([{ recordset: [{ ...dbRow, IdleResetSeconds: undefined }] }, schemaMismatch]);
+    const oldRepository = createKioskRepository({
+        getDbConnection: async () => oldSchema.db as any,
+        sql: sqlTypes as any
+    });
+    const { idleResetSeconds, ...legacyInput } = expectedConfig;
+    const legacySaved = await oldRepository.upsertKioskDevice(legacyInput, 'admin');
+    assert.equal(legacySaved?.idleResetSeconds, 120);
+    assert.equal(oldSchema.executions[0].inputs.some(input => input.name === 'IdleResetSeconds'), false);
+    await assert.rejects(
+        () => oldRepository.upsertKioskDevice({ ...legacyInput, idleResetSeconds }, 'admin'),
+        { name: 'KioskRepositoryValidationError', message: /cập nhật cơ sở dữ liệu/ }
+    );
 
     const sqlValidationError = Object.assign(new Error('Latitude must be between -90 and 90.'), { number: 51005 });
     const invalidFake = createFakeDb([sqlValidationError]);

@@ -1,3 +1,5 @@
+import {bindSelectAllChannels} from './channelSelection.js';
+
 const kinds = [
   ['featured', 'Nổi bật'],
   ['sale', 'Khuyến mãi'],
@@ -209,9 +211,11 @@ export function mountCampaignEditor(container, {value, places = []} = {}) {
   const endsAt = timeControl(schedule, 'Kết thúc', 'endsAt', value.endsAt);
   const readPlaces = placePicker(root, places, value.placeIds);
   const channelFields = group(root, 'Kênh hiển thị');
+  const allChannels = checkbox(channelFields, 'Tất cả', 'selectAllChannels', false);
   const enabledChannels = new Set(value.channels ?? ['web']);
   const channelControls = new Map(channels.map(([key, label]) =>
     [key, checkbox(channelFields, label, 'channels', enabledChannels.has(key), key)]));
+  bindSelectAllChannels(allChannels, [...channelControls.values()]);
   const channelOrder = new Set([...enabledChannels, ...channelControls.keys()]);
 
   const display = group(root, 'Hiển thị trên bản đồ');

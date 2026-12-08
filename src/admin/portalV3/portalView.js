@@ -8,10 +8,15 @@ import {mountPartnerAdmin,mountPartnerTrial} from './partnerView.js';
 import {mountEngagementView} from './engagementView.js';
 import {mountServiceTemplateView} from './serviceTemplateView.js';
 import {SERVICE_PRESETS,applyServicePreset} from './servicePresets.js';
+import {bindSelectAllChannels} from './channelSelection.js';
 
 const panels={places:'Hồ sơ địa điểm',partner:'Đối tác và thương hiệu',campaign:'Ưu đãi',service:'Dịch vụ',bookings:'Đặt chỗ',
   providers:'Nguồn kết nối',trial:'Thử nghiệm đối tác',engagement:'Hội viên và thông báo',metrics:'Báo cáo tương tác',settings:'Cấu hình',release:'Phát hành'};
 const channels={web:'Website',kiosk:'Kiosk',mobile:'Ứng dụng di động'};
+const channelKeys=Object.keys(channels);
+const channelOptions=[['all','Tất cả'],...Object.entries(channels)];
+const channelPanels=new Set(['places','campaign','service','bookings','metrics','settings','release']);
+const selectedChannels=channel=>channel==='all'?channelKeys:[channel];
 const languageLabels={vi:'Tiếng Việt',en:'Tiếng Anh',zh:'Tiếng Trung',ja:'Tiếng Nhật',ko:'Tiếng Hàn'};
 const releaseStates={candidate:'Chờ duyệt',approved:'Đã duyệt',scheduled:'Đã lên lịch',published:'Đã phát hành',superseded:'Hết hiệu lực'};
 const admin='/admin/v3';
@@ -95,7 +100,10 @@ function mountServiceEditor(parent,{value={},places=[]}={}) {
   }
   kind.addEventListener('input',syncServiceKind);syncServiceKind();
   const enabled=check(parent,'Cho phép hiển thị sau phát hành',value.active??true);
-  const channelControls=Object.entries(channels).map(([key,label])=>[key,check(parent,`Hiển thị trên ${label}`,value.channels?.includes(key)??key==='web')]);
+  const channelFields=el(parent,'fieldset');el(channelFields,'legend','Kênh hiển thị');
+  const allChannels=check(channelFields,'Tất cả',false);
+  const channelControls=Object.entries(channels).map(([key,label])=>[key,check(channelFields,`Hiển thị trên ${label}`,value.channels?.includes(key)??key==='web')]);
+  bindSelectAllChannels(allChannels,channelControls.map(([,input])=>input));
   const resourceTypes=[['building','Tòa nhà'],['floor','Tầng'],['zone','Khu vực'],['space','Ô đỗ'],['property','Cơ sở'],['room-type','Loại phòng'],['capacity','Nhóm sức chứa']];
   const resourcesHost=el(parent,'div');
   const mountResources=initial=>repeatable(resourcesHost,'Tầng, khu vực và tài nguyên',initial,(row,entry)=>{
@@ -192,8 +200,8 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     catch(error){message(status,error.message||'Không hoàn tất được thao tác.',true);}
     finally {if(node) node.disabled=false;}
   }
-  const settings=()=>get(`/settings/${state.channel}`);
-  function visitorUrl(placeId,channel=state.channel) {
+  const settings=()=>get(`/settings/${state.channel==='all'?'web':state.channel}`);
+  function visitorUrl(placeId,channel) {
     const params=new URLSearchParams({site:state.site,channel});
     if(placeId) params.set('place',placeId);
     return `/viewer-v3?${params}`;
@@ -219,8 +227,16 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     }
     const top=el(root,'div',undefined,'section-toolbar v3-channel-toolbar');
     el(top,'h2',panels[panel]);
-    const channel=field(top,'Kênh',state.channel,{tag:'select',options:Object.entries(channels)});
-    channel.addEventListener('change',()=>{state.channel=channel.value;navigate(panel,state.channel);show(panel);});
+    if(channelPanels.has(panel)) {
+      const channel=field(top,'Kênh',state.channel,{tag:'select',options:channelOptions});
+      channel.setAttribute('aria-label','Kênh');
+      channel.addEventListener('change',()=>{
+        state.channel=channel.value;
+        navigate(panel,state.channel);show(panel);
+      });
+    } else if(panel==='partner'||panel==='providers') {
+      el(top,'span','Dùng chung cho cả ba kênh','field-help');
+    }
     const content=el(root,'article',undefined,'panel-card');
     const status=el(content,'p',undefined,'form-message');status.setAttribute('role','status');
     const area=el(content,'div',undefined,'stack-form');
@@ -229,7 +245,14 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     else if(panel==='partner'||panel==='campaign'||panel==='service') void work(status,()=>showCommerce(panel,area,status,alive));
     else if(panel==='metrics') void work(status,()=>showMetrics(area,status,alive));
     else if(panel==='providers') void work(status,()=>mountProviderView({area,request,status,alive,fixtures:state.features.fixtures!==false}));
-    else if(panel==='bookings') disposeEditor=mountBookingView(area,{request,channel:state.channel,fixtures:state.features.fixtures!==false});
+    else if(panel==='bookings') {
+      const disposers=selectedChannels(state.channel).map(channel=>{
+        const host=el(area,'section',undefined,'stack-form');
+        if(state.channel==='all') el(host,'h3',channels[channel]);
+        return mountBookingView(el(host,'div'),{request,channel,fixtures:state.features.fixtures!==false});
+      });
+      disposeEditor=()=>disposers.forEach(dispose=>dispose());
+    }
     else if(panel==='trial') void work(status,()=>showPartnerTrial(area,alive));
     else if(panel==='engagement') disposeEditor=mountEngagementView(area,{request});
     else if(panel==='settings') void work(status,()=>showSettings(area,status,alive));
@@ -245,9 +268,9 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
   }
 
   async function showMetrics(area,status,alive) {
+    const target=state.channel;
     const filters=el(area,'form',undefined,'v3-toolbar v3-metrics-toolbar');
     const days=field(filters,'Kỳ báo cáo','30',{tag:'select',options:[['7','7 ngày'],['14','14 ngày'],['30','30 ngày']]});
-    const target=field(filters,'Kênh báo cáo','',{tag:'select',options:[['','Tất cả kênh'],...Object.entries(channels)]});
     const detail=check(filters,'Chi tiết theo bản phát hành và đối tượng',false);
     const apply=button(filters,'Áp dụng bộ lọc',null,{submit:true});
     const csv=href(filters,'Tải báo cáo CSV','/api/admin/v3/metrics?format=csv');
@@ -258,7 +281,7 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
       'route-request':'Yêu cầu chỉ đường','booking-referral':'Mở trang đặt chỗ'};
     async function load() {
       const detailed=detail.checked,query=new URLSearchParams({days:days.value});
-      if(target.value)query.set('channel',target.value);
+      if(target!=='all')query.set('channel',target);
       if(detailed)query.set('dimension','entity');
       const data=await get(`/metrics?${query}`);
       if(!alive())return;
@@ -369,7 +392,10 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     }
     const actions=el(form,'div',undefined,'v3-toolbar');
     const save=button(actions,'Lưu bản nháp',null,{primary:true,submit:true});
-    if(id) href(actions,'Mở bản đang phát hành',visitorUrl(id));
+    if(id) for(const channel of selectedChannels(state.channel)) {
+      const label=state.channel==='all'?`Mở bản đang phát hành · ${channels[channel]}`:'Mở bản đang phát hành';
+      href(actions,label,visitorUrl(id,channel));
+    }
     button(actions,'Đóng hồ sơ',()=>{closeEditor();parent.replaceChildren();});
     form.addEventListener('submit',event=>{
       event.preventDefault();
@@ -392,6 +418,8 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
   }
 
   async function showCommerce(kind,area,status,alive) {
+    const target=state.channel;
+    const hasTargets=kind==='service'||kind==='campaign';
     const [data,picker]=await Promise.all([get(`/entities/${kind}`),get('/places?picker=true')]);
     if(!alive()) return;
     const editor=el(area,'div');
@@ -403,7 +431,12 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
       form.dataset.scopeAction=record?'edit':'create';
       el(form,'h3',record?(record.value.name??record.value.names?.vi??record.id):`Thêm ${caption}`);
       const mount=kind==='partner'?mountPartnerEditor:kind==='campaign'?mountCampaignEditor:mountServiceEditor;
-      const instance=mount(el(form,'div'),{value:record?.value??defaults,places:picker.items});
+      let value=record?.value??defaults;
+      if(hasTargets&&(target==='all'||!record)) {
+        value={...value,channels:selectedChannels(target)};
+      }
+      if(hasTargets&&target==='all') el(form,'p','Đã chọn Website, Kiosk và Ứng dụng di động cho bản nháp.','field-help');
+      const instance=mount(el(form,'div'),{value,places:picker.items});
       const actions=el(form,'div',undefined,'v3-toolbar');
       const save=button(actions,'Lưu bản nháp',null,{primary:true,submit:true});
       button(actions,'Đóng',()=>editor.replaceChildren());
@@ -434,11 +467,13 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
       }});
       disposeEditor=()=>templates.dispose();
     }
-    if(!data.items.length) el(list,'p',`Chưa có ${caption}.`,'empty-state');
-    for(const row of data.items) {
+    const rows=hasTargets&&target!=='all'?data.items.filter(row=>row.value.channels?.includes(target)):data.items;
+    if(!rows.length) el(list,'p',`Chưa có ${caption}.`,'empty-state');
+    for(const row of rows) {
       const line=el(list,'div',undefined,'v3-toolbar');
       el(line,'strong',row.value.name??row.value.names?.vi??Object.values(row.value.names??{})[0]??row.id);
       el(line,'span',`Phiên bản ${row.revision}`,'field-help');
+      if(hasTargets) el(line,'span',(row.value.channels??[]).map(key=>channels[key]).filter(Boolean).join(' · '),'field-help');
       button(line,'Chỉnh sửa',()=>open(row));
     }
   }
@@ -495,12 +530,22 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
   }
 
   async function showSettings(area,status,alive) {
-    const current=await settings();if(!alive()) return;
+    const all=state.channel==='all',path=all?'/settings/web?scope=all':`/settings/${state.channel}`;
+    const current=await get(path);if(!alive()) return;
     const value=current.value;
     const form=el(area,'form',undefined,'stack-form');
+    if(all) el(form,'p','Lưu cấu hình vào bản nháp của Website, Kiosk và Ứng dụng di động. Từng kênh được duyệt và phát hành riêng.','field-help');
+    if(current.mixed) {
+      el(form,'p','Các kênh đang có cấu hình khác nhau. Các ô bên dưới lấy giá trị Website làm điểm bắt đầu.','field-help');
+      const list=el(form,'ul');
+      for(const entry of current.channelValues)
+        el(list,'li',`${channels[entry.channel]} · ${entry.galleryIntervalSeconds} giây · Ưu đãi ${entry.commercial?'bật':'tắt'}`);
+    }
     const galleryInterval=field(form,'Thời gian tự chuyển ảnh (giây)',value.galleryIntervalSeconds,{type:'number',required:true});
     galleryInterval.min=3;galleryInterval.max=60;
-    const commercial=check(form,'Cho phép hiện ưu đãi ở kênh này',value.commercial);
+    const commercial=check(form,all?'Cho phép hiện ưu đãi trên cả ba kênh':'Cho phép hiện ưu đãi ở kênh này',value.commercial);
+    const confirmMixed=current.mixed?check(form,'Xác nhận áp dụng thời gian chuyển ảnh và hiển thị ưu đãi cho cả ba kênh',false):null;
+    if(confirmMixed) confirmMixed.required=true;
     el(form,'p','Ngôn ngữ, loại địa điểm, trường tùy chỉnh và từ đồng nghĩa dùng chung cho các kênh.','field-help');
     const locales=field(form,'Mã ngôn ngữ, cách nhau bằng dấu phẩy',value.locales.join(', '),{required:true});
     const group=(title,initial,make)=>repeatable(form,title,initial,make);
@@ -523,7 +568,7 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     form.addEventListener('submit',event=>{
       event.preventDefault();
       void work(status,async()=>{
-        await post(`/settings/${state.channel}`,{expectedRevision:current.revision,value:{types:types(),fields:fields(),synonyms:synonyms(),
+        await post(path,{expectedRevision:current.revision,...(confirmMixed&&{overwriteMixed:confirmMixed.checked}),value:{types:types(),fields:fields(),synonyms:synonyms(),
           locales:split(locales.value),galleryIntervalSeconds:galleryInterval.valueAsNumber,commercial:commercial.checked}});
         if(alive()) show('settings');
       },save);
@@ -531,22 +576,84 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
   }
 
   async function showReleases(area,status,alive) {
-    const target=state.channel;
-    const data=await get(`/releases?channel=${target}`);if(!alive()) return;
+    const targets=selectedChannels(state.channel);
+    const groups=await Promise.all(targets.map(async target=>({
+      target,data:await get(`/releases?channel=${target}`)
+    })));
+    if(!alive()) return;
+    if(state.channel==='all') {
+      renderAllReleaseControls(area,status,alive,groups);
+      for(const {target,data} of groups) {
+        const section=el(area,'section',undefined,'stack-form');
+        el(section,'h3',channels[target]);
+        renderChannelReleases(section,status,alive,target,data,false);
+      }
+      return;
+    }
+    const [{target,data}]=groups;
+    renderChannelReleases(area,status,alive,target,data,true);
+  }
+
+  function renderAllReleaseControls(area,status,alive,groups) {
+    const prepare=el(area,'form',undefined,'v3-toolbar');
+    const label=field(prepare,'Tên bản phát hành','',{required:true});label.maxLength=200;
+    const create=button(prepare,'Tạo bản chờ duyệt cho cả ba kênh',null,{primary:true,submit:true});
+    prepare.addEventListener('submit',event=>{
+      event.preventDefault();
+      void work(status,async()=>{
+        const expectedRevisions=Object.fromEntries(groups.map(({target,data})=>[target,data.head.revision]));
+        await post('/releases',{channel:'all',label:label.value,expectedRevisions});
+        if(alive()) show('release');
+      },create);
+    });
+
+    for(const [action,requiredState,title] of [
+      ['approve','candidate','Duyệt cả ba kênh'],
+      ['publish','approved','Phát hành cả ba kênh']
+    ]) {
+      const eligible=groups.map(({target,data})=>({
+        target, rows:data.releases.filter(row=>!row.restoredFrom&&row.state===requiredState&&row.expectedRevision===data.head.revision)
+      }));
+      if(!eligible.every(({rows})=>rows.length)) continue;
+      const form=el(area,'form',undefined,'v3-toolbar');
+      el(form,'h3',title);
+      const choices=eligible.map(({target,rows})=>{
+        const control=field(form,channels[target],'',{tag:'select',required:true,
+          options:[['','Chọn bản phát hành'],...rows.map(row=>[row.id,`${row.label} · ${row.id.slice(0,8)}`])]});
+        return {control,rows};
+      });
+      const apply=button(form,title,null,{primary:action==='publish',submit:true});
+      form.addEventListener('submit',event=>{
+        event.preventDefault();
+        void work(status,async()=>{
+          const releases=choices.map(({control,rows})=>rows.find(row=>row.id===control.value));
+          if(releases.some(row=>!row)) throw Error('Chọn một bản phát hành cho mỗi kênh.');
+          const targets=releases.map(({id,digest})=>({id,digest}));
+          const [first]=targets;
+          await post(`/releases/${first.id}/${action}`,{digest:first.digest,targets});
+          if(alive()) show('release');
+        },apply);
+      });
+    }
+  }
+
+  function renderChannelReleases(area,status,alive,target,data,canPrepare) {
     const bar=el(area,'div',undefined,'v3-toolbar');
     el(bar,'p',data.head.releaseId?`Phiên bản đang sử dụng: ${data.head.revision}`:'Chưa có bản phát hành.');
     href(bar,`Mở ${channels[target]}`,visitorUrl(null,target));
     if(target==='web') href(bar,'Xem trước bản đồ 3D',`/map-v3?${new URLSearchParams({portalContent:'v3',portalSite:state.site})}`);
-    const prepare=el(area,'form',undefined,'v3-toolbar');
-    const label=field(prepare,'Tên bản phát hành','',{required:true});label.maxLength=200;
-    const create=button(prepare,'Tạo bản chờ duyệt',null,{primary:true,submit:true});
-    prepare.addEventListener('submit',event=>{
-      event.preventDefault();
-      void work(status,async()=>{
-        await post('/releases',{channel:target,label:label.value,expectedRevision:data.head.revision});
-        if(alive()) show('release');
-      },create);
-    });
+    if(canPrepare) {
+      const prepare=el(area,'form',undefined,'v3-toolbar');
+      const label=field(prepare,'Tên bản phát hành','',{required:true});label.maxLength=200;
+      const create=button(prepare,'Tạo bản chờ duyệt',null,{primary:true,submit:true});
+      prepare.addEventListener('submit',event=>{
+        event.preventDefault();
+        void work(status,async()=>{
+          await post('/releases',{channel:target,label:label.value,expectedRevision:data.head.revision});
+          if(alive()) show('release');
+        },create);
+      });
+    }
     const preview=el(area,'div',undefined,'stack-form');
     const showRelease=async row=>{
       const snapshot=await get(`/releases/${row.id}`);if(!alive()) return;
@@ -593,6 +700,6 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
   return {
     /** @param {{site?:string,query?:string,placeId?:string|null,panel?:string,channel?:string,features?:{partnerTrial?:boolean,engagementFixtures?:boolean,fixtures?:boolean}}} [options] */
     open({site,query='',placeId=null,panel='places',channel='web',features={}}={}) {
-    state={site,query,placeId,panel,features,channel:Object.hasOwn(channels,channel)?channel:'web',offset:0};show(panel);
+      state={site,query,placeId,panel,features,channel:channel==='all'||Object.hasOwn(channels,channel)?channel:'web',offset:0};show(panel);
   },invalidate};
 }

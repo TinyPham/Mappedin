@@ -16,7 +16,7 @@ import {projectParkingAvailability,projectAvailability,validateAvailabilityEvent
 import {GovernanceError} from './governance';
 import {validateProviderProfile} from './providerRegistry';
 import {BookingError,type BookingIntent,type BookingScope} from './booking';
-import {PortalError,channel,conflict,defaultSettings,flag,id,integer,invalid,locale,missing,object,pickText,resolvePlaceLink,
+import {PortalError,channel,channels,conflict,defaultSettings,flag,id,integer,invalid,locale,missing,object,pickText,resolvePlaceLink,
     snapshotDigest,text,validateProfile,validateSettings,type Channel,type Place,type Settings} from './model';
 import {createPortalV3Repository,validateProfileExtensions,type EntityType,type Snapshot,type StoreActor} from './repository';
 
@@ -25,6 +25,13 @@ type RepositoryState=Awaited<ReturnType<Repository['published']>>;
 const admin='/api/admin/v3';
 const publicBase='/api/v1/sites/:siteId/channels/:channel';
 const revision=(value:unknown)=>integer(value,0,2147483646);
+function settingsTarget(req:Request) {
+    const target=channel(req.params.channel);
+    if(req.query.scope===undefined) return target;
+    // Reuse the existing settings permission for the bulk operation.
+    if(target!=='web'||req.query.scope!=='all') invalid('Phạm vi cấu hình không hợp lệ.');
+    return 'all';
+}
 const maxCycle=60000;
 const metricKinds=new Set(['search','place-open','campaign-impression','campaign-open','route-request','booking-referral']);
 const entityFeatures = {place:'places',partner:'partners',campaign:'campaigns',service:'services'} as const;
@@ -314,23 +321,42 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         res.json({items:await repository.history(contentKind(req.params.kind),id(req.params.id))});
     }));
     app.get(admin+'/settings/:channel',requireAdmin,handler(async(req,res)=>{
-        res.json(await repository.getSettings(channel(req.params.channel)));
+        res.json(await repository.getSettings(settingsTarget(req)));
     }));
     app.post(admin+'/settings/:channel',requireAdmin,handler(async(req,res)=>{
-        const actor=edit(req),target=channel(req.params.channel),body=object(req.body,['expectedRevision','value']);
-        res.json(await repository.writeSettings(target,revision(body.expectedRevision),validateSettings(body.value),actor));
+        const actor=edit(req),target=settingsTarget(req);
+        const body=object(req.body,target==='all'?['expectedRevision','value','overwriteMixed']:['expectedRevision','value']);
+        const overwriteMixed=body.overwriteMixed===undefined?false:flag(body.overwriteMixed);
+        res.json(await repository.writeSettings(target,revision(body.expectedRevision),validateSettings(body.value),actor,overwriteMixed));
     }));
     app.get(admin+'/releases',requireAdmin,handler(async(req,res)=>res.json(await repository.releases(channel(req.query.channel)))));
     app.get(admin+'/releases/:id',requireAdmin,handler(async(req,res)=>res.json(await repository.candidate(id(req.params.id)))));
     app.post(admin+'/releases',requireAdmin,handler(async(req,res)=>{
-        const actor=edit(req),body=object(req.body,['channel','label','expectedRevision','restoreId']);
+        const actor=edit(req),scope=object(req.body).channel;
+        if(scope==='all') {
+            const body=object(req.body,['channel','label','expectedRevisions']);
+            const expected=object(body.expectedRevisions,channels);
+            return res.json(await repository.prepareAll(text(body.label,200),{
+                web:revision(expected.web),kiosk:revision(expected.kiosk),mobile:revision(expected.mobile)
+            },actor));
+        }
+        const body=object(req.body,['channel','label','expectedRevision','restoreId']);
         res.json(await repository.prepare(channel(body.channel),text(body.label,200),revision(body.expectedRevision),actor,body.restoreId==null?null:id(body.restoreId)));
     }));
     app.post(admin+'/releases/:id/:action',requireAdmin,handler(async(req,res)=>{
         const actor=edit(req),action=req.params.action;
         if(action!=='approve'&&action!=='publish'&&action!=='schedule') return missing();
-        const body=object(req.body,action==='schedule'?['digest','runAt']:['digest']);
-        res.json(await repository.releaseAction(id(req.params.id),action,hash(body.digest),actor,action==='schedule'?validDate(body.runAt):undefined));
+        const body=object(req.body,action==='schedule'?['digest','runAt']:['digest','targets']);
+        const anchor={id:id(req.params.id),digest:hash(body.digest)};
+        if(action!=='schedule'&&body.targets!==undefined) {
+            if(!Array.isArray(body.targets)||body.targets.length!==channels.length) invalid('Cần chỉ định đủ ba bản phát hành.');
+            const targets=body.targets.map(value=>{
+                const target=object(value,['id','digest']);
+                return {id:id(target.id),digest:hash(target.digest)};
+            });
+            return res.json(await repository.releaseActionAll(anchor,action,targets,actor));
+        }
+        res.json(await repository.releaseAction(anchor.id,action,anchor.digest,actor,action==='schedule'?validDate(body.runAt):undefined));
     }));
     app.post(admin+'/campaigns/:id/suppression',requireAdmin,handler(async(req,res)=>{
         const actor=edit(req),body=object(req.body,['suppressed']);

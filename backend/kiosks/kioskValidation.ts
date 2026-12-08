@@ -1,4 +1,4 @@
-import type { KioskOriginType, KioskUpsertInput } from './kioskTypes';
+import { MAX_KIOSK_IDLE_RESET_SECONDS, type KioskOriginType, type KioskUpsertInput } from './kioskTypes';
 
 const KIOSK_ID_PATTERN = /^[A-Z0-9_-]+$/;
 const KIOSK_ID_MAX_LENGTH = 100;
@@ -101,6 +101,12 @@ export function parseKioskUpsertInput(kioskIdValue: unknown, payloadValue: unkno
     let longitude = optionalNumber(payload.longitude, 'longitude');
     const heading = optionalNumber(payload.heading, 'heading');
     const defaultZoom = optionalNumber(payload.defaultZoom, 'defaultZoom');
+    const idleResetSeconds = payload.idleResetSeconds;
+    if (idleResetSeconds !== undefined &&
+        (typeof idleResetSeconds !== 'number' || !Number.isInteger(idleResetSeconds) ||
+         idleResetSeconds < 1 || idleResetSeconds > MAX_KIOSK_IDLE_RESET_SECONDS)) {
+        throw new KioskValidationError(`idleResetSeconds must be an integer between 1 and ${MAX_KIOSK_IDLE_RESET_SECONDS}`);
+    }
 
     inRange(latitude, -90, 90, 'latitude');
     inRange(longitude, -180, 180, 'longitude');
@@ -139,6 +145,7 @@ export function parseKioskUpsertInput(kioskIdValue: unknown, payloadValue: unkno
         longitude,
         heading,
         defaultZoom,
+        ...(typeof idleResetSeconds === 'number' ? { idleResetSeconds } : {}),
         isActive
     };
 }

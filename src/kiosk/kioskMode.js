@@ -1,3 +1,5 @@
+import { isKioskIdleResetSeconds } from './kioskIdleReset.js';
+
 const KIOSK_ID_PATTERN = /^[A-Z0-9_-]+$/;
 const KIOSK_ID_MAX_LENGTH = 100;
 const STICKY_URL_KEYS = ['mode', 'kioskId', 'admin', 'debug', 'lang', 'delay', 'sync'];
@@ -106,6 +108,7 @@ export function isKioskConfigValid(config) {
   if (!isNullableFiniteNumber(config.defaultZoom)) return false;
   if (!isOptionalNumberInRange(config.heading, 0, 360, false)) return false;
   if (!isOptionalNumberInRange(config.defaultZoom, 1, 30)) return false;
+  if (config.idleResetSeconds !== undefined && !isKioskIdleResetSeconds(config.idleResetSeconds)) return false;
 
   if (config.originType === 'mappedinObject') {
     return isNonEmptyString(config.originMappedinId) &&

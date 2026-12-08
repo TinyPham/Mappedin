@@ -50,6 +50,7 @@ const config = {
     longitude: 106,
     heading: 0,
     defaultZoom: 19,
+    idleResetSeconds: 90,
     isActive: true,
     createdAt: new Date('2026-07-01T00:00:00.000Z'),
     updatedAt: new Date('2026-07-01T00:00:00.000Z'),
@@ -140,6 +141,7 @@ async function run() {
             longitude: 106,
             heading: 0,
             defaultZoom: 19,
+            idleResetSeconds: 90,
             isActive: true
         });
     }
@@ -185,12 +187,14 @@ async function run() {
                 floorId: 'f_1',
                 latitude: 0,
                 longitude: 0,
+                idleResetSeconds: 90,
                 isActive: false,
                 updatedBy: 'body-admin'
             }
         });
         assert.equal(res.statusCode, 200);
         assert.equal(capturedInput.kioskId, 'LT-KIOSK-01');
+        assert.equal(capturedInput.idleResetSeconds, 90);
         assert.equal(capturedInput.isActive, false);
         assert.equal('updatedBy' in capturedInput, false);
         assert.equal(capturedUpdatedBy, 'token-admin');

@@ -6,7 +6,7 @@ import {getAssetPreview} from '../assets/assetLibraryRepository';
 import {bindAssetObjectStore} from '../assets/assetObjectContent';
 import type {AssetObjectStore} from '../assets/persistentAssetStore';
 import {type Channel,type LegacyPlace,type Localized,type Place,type Profile,type Revision,type Settings,
-    PortalError,buildPlaces,conflict,defaultSettings,invalid,missing,snapshotDigest,uuid} from './model';
+    PortalError,buildPlaces,channels,conflict,defaultSettings,invalid,missing,snapshotDigest,uuid} from './model';
 import {validateGallery} from './gallery';
 import {validateOpeningSchedule} from './openingHours';
 import {validatePartner,validateCampaign} from './commerce';
@@ -29,6 +29,9 @@ export type EntityType='place'|'partner'|'campaign'|'settings'|'service';
 type Partner=ReturnType<typeof validatePartner>;
 type Campaign=ReturnType<typeof validateCampaign>;
 type Ref={assetId:string;revision:number};
+type ReleaseTarget={id:string;digest:string};
+type BulkReleaseAction='approve'|'publish';
+type ReleaseAction=BulkReleaseAction|'schedule';
 export type Snapshot={version:1;settings:Settings;places:Place[];partners:Revision<Partner>[];
     campaigns:Revision<Campaign>[];assets:Ref[];aliases:Record<string,string>;services?:Revision<Service>[]};
 type Head={releaseId:string|null;revision:number};
@@ -36,9 +39,12 @@ const emptyHead:Head={releaseId:null,revision:0};
 const settingsKey='00000000-0000-4000-8000-000000000011';
 type ChannelSettings=Pick<Settings,'galleryIntervalSeconds'|'commercial'>;
 type SiteSettings={registry:Omit<Settings,keyof ChannelSettings>;channels:Partial<Record<Channel,ChannelSettings>>};
-function settingsDocument(value:Settings,previous?:SiteSettings,target?:Channel):SiteSettings {
+type SettingsTarget=Channel|'all';
+function settingsDocument(value:Settings,previous?:SiteSettings,targets:readonly Channel[]=[]):SiteSettings {
     const {galleryIntervalSeconds,commercial,...registry}=value;
-    return {registry,channels:{...previous?.channels,...(target?{[target]:{galleryIntervalSeconds,commercial}}:{})}};
+    const next={...previous?.channels};
+    for(const target of targets) next[target]={galleryIntervalSeconds,commercial};
+    return {registry,channels:next};
 }
 const emptySettings=settingsDocument(defaultSettings);
 function readSettings(row?:DraftRow):SiteSettings {
@@ -46,6 +52,16 @@ function readSettings(row?:DraftRow):SiteSettings {
 }
 function channelSettings(value:SiteSettings,target:Channel):Settings {
     return {...defaultSettings,...value.registry,...value.channels[target]};
+}
+function settingsView(document:SiteSettings,target:SettingsTarget) {
+    if(target!=='all') return {value:channelSettings(document,target)};
+    const value=channelSettings(document,'web');
+    const channelValues=channels.map(channel=>{
+        const {galleryIntervalSeconds,commercial}=channelSettings(document,channel);
+        return {channel,galleryIntervalSeconds,commercial};
+    });
+    const mixed=channelValues.some(row=>row.galleryIntervalSeconds!==value.galleryIntervalSeconds||row.commercial!==value.commercial);
+    return {value,channelValues,mixed};
 }
 type DraftRow={EntityType:EntityType;EntityId:string;Revision:number;ContentJson:string;UpdatedAt:Date;UpdatedBy:string};
 type ReleaseRow={ReleaseId:string;ChannelId:Channel;ExpectedHead:number;State:string;ContentHash:string;
@@ -244,6 +260,58 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore,s
             INSERT dbo.ContentReleaseAssets(SiteId,ReleaseId,AssetId,AssetRevision)
             SELECT @site,@id,assetId,revision FROM OPENJSON(@assets) WITH(assetId uniqueidentifier,revision int);`);
     }
+    async function prepareRelease(tx:sql.Transaction,target:Channel,label:string,expectedRevision:number,actor:string,restoreId:string|null) {
+        const current=await head(tx,target);
+        if(current.revision!==expectedRevision) conflict('RELEASE_CHANGED','Kênh đã đổi. Tải lại trước khi tạo bản phát hành.');
+        let content:Snapshot;
+        if(restoreId) {
+            const source=await exactRelease(tx,restoreId);
+            if(source.ChannelId!==target||source.State!=='published') invalid('Chọn bản đã phát hành của kênh này để khôi phục.');
+            content=snapshotFrom(source);
+        } else content=await snapshot(tx,target);
+        const digest=snapshotDigest({channel:target,expectedRevision,restoredFrom:restoreId,snapshot:content});
+        const key=randomUUID();
+        await byChannel(tx,target).input('id',types.UniqueIdentifier,key).input('expected',types.Int,expectedRevision)
+            .input('label',types.NVarChar(200),label).input('hash',types.Char(64),digest).input('actor',types.NVarChar(200),actor)
+            .input('json',types.NVarChar(types.MAX),JSON.stringify(content)).input('restore',types.UniqueIdentifier,restoreId).query(`
+            INSERT dbo.ContentReleases(SiteId,ReleaseId,ChannelId,ExpectedHead,Label,State,ContentHash,SnapshotJson,CreatedBy,RestoredFrom)
+            VALUES(@site,@id,@channel,@expected,@label,'candidate',@hash,@json,@actor,@restore);`);
+        await persistPins(tx,key,content.assets);
+        await audit(tx,'release',key,restoreId?'prepare-rollback':'prepare',actor,expectedRevision,null,{digest,channel:target});
+        return releaseView(await exactRelease(tx,key));
+    }
+    function checkedSnapshot(row:ReleaseRow,digest:string) {
+        if(row.ContentHash!==digest) conflict('HASH_CHANGED','Mã bản phát hành không khớp.');
+        return snapshotFrom(row);
+    }
+    async function verifyPins(tx:sql.Transaction,key:string,assets:Ref[]) {
+        const {recordset}=await byRelease(tx,key).query<{AssetId:string;AssetRevision:number}>(`SELECT AssetId,AssetRevision
+            FROM dbo.ContentReleaseAssets WHERE SiteId=@site AND ReleaseId=@id;`);
+        const pins=new Set(recordset.map(row=>`${row.AssetId.toLowerCase()}:${row.AssetRevision}`));
+        if(pins.size!==assets.length||assets.some(asset=>!pins.has(`${asset.assetId.toLowerCase()}:${asset.revision}`)))
+            throw new PortalError(503,'RELEASE_INTEGRITY','Không xác minh được ảnh của bản phát hành.');
+    }
+    async function applyReleaseAction(tx:sql.Transaction,row:ReleaseRow,action:ReleaseAction,digest:string,actor:string,runAt?:Date) {
+        const key=row.ReleaseId;
+        if(action==='publish'&&row.State==='published') return activate(tx,row,actor);
+        const current=await head(tx,row.ChannelId);
+        if(current.revision!==row.ExpectedHead) conflict('RELEASE_CHANGED','Kênh đã đổi. Tạo ứng viên mới.');
+        if(action==='approve') {
+            if(row.State==='approved'&&row.ReviewedBy===actor) return releaseView(row);
+            if(row.State!=='candidate') conflict('INVALID_TRANSITION','Bản phát hành không còn chờ duyệt.');
+            if(row.CreatedBy===actor) throw new PortalError(403,'REVIEWER_REQUIRED','Cần người duyệt khác người tạo bản phát hành.');
+            await byRelease(tx,key).input('actor',types.NVarChar(200),actor).query(`UPDATE dbo.ContentReleases
+                SET State='approved',ReviewedBy=@actor WHERE SiteId=@site AND ReleaseId=@id;`);
+        } else {
+            if(row.State!=='approved'||!row.ReviewedBy) conflict('APPROVAL_REQUIRED','Cần duyệt bản phát hành trước.');
+            if(action==='publish') return activate(tx,row,actor);
+            if(!runAt||runAt<=new Date()) invalid('Chọn thời gian phát hành trong tương lai.');
+            await byRelease(tx,key).input('runAt',types.DateTime2,runAt).query(`UPDATE dbo.ContentReleases
+                SET State='scheduled',RunAt=@runAt WHERE SiteId=@site AND ReleaseId=@id;`);
+        }
+        await audit(tx,'release',key,action,actor,row.ExpectedHead,{state:row.State},{digest,runAt:runAt?.toISOString()});
+        return releaseView(await exactRelease(tx,key));
+    }
     async function reviewerIsActive(tx:sql.Transaction,username:string|null) {
         if(!username) return false;
         const [row]=(await tx.request().input('reviewer',types.NVarChar(200),username).query(`
@@ -393,20 +461,22 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore,s
             return storeCampaignView(saved);
         },true);},
         async getDrafts(kind:EntityType) {return transaction(async tx=>(await drafts(tx,kind)).map(decodeDraft));},
-        async getSettings(target:Channel) {return transaction(async tx=>{
+        async getSettings(target:SettingsTarget) {return transaction(async tx=>{
             const row=await draft(tx,'settings',settingsKey);
-            return {id:settingsKey,revision:row?.Revision??0,value:channelSettings(readSettings(row),target)};
+            return {id:settingsKey,revision:row?.Revision??0,...settingsView(readSettings(row),target)};
         });},
-        async writeSettings(target:Channel,expected:number,value:Settings,actor:string) {return transaction(async tx=>{
+        async writeSettings(target:SettingsTarget,expected:number,value:Settings,actor:string,overwriteMixed=false) {return transaction(async tx=>{
             const previous=await draft(tx,'settings',settingsKey);
             if((previous?.Revision??0)!==expected) conflict('REVISION_CHANGED','Cấu hình đã đổi. Tải lại trước khi lưu.');
             const old=readSettings(previous);
+            if(target==='all'&&!overwriteMixed&&settingsView(old,target).mixed)
+                conflict('SETTINGS_MIXED_CHANNELS','Các kênh có cấu hình khác nhau. Cần xác nhận trước khi áp dụng cho tất cả.');
             for(const field of value.fields) {
                 const prior=old.registry.fields.find(def=>def.key===field.key);
                 if(prior&&prior.kind!==field.kind) conflict('FIELD_KIND_IMMUTABLE','Tạo mã trường mới khi thay đổi kiểu dữ liệu.');
             }
-            const stored=await saveDraft(tx,'settings',settingsKey,expected+1,settingsDocument(value,old,target),actor,previous);
-            return {...stored,value:channelSettings(stored.value,target)};
+            const stored=await saveDraft(tx,'settings',settingsKey,expected+1,settingsDocument(value,old,target==='all'?channels:[target]),actor,previous);
+            return {id:stored.id,revision:stored.revision,...settingsView(stored.value,target)};
         },true);},
         async write(kind:Exclude<EntityType,'settings'>,key:string|null,expected:number,value:Profile|Partner|Campaign|Service,actor:string,sourceHash?:string) {
             return transaction(async tx=>{
@@ -543,25 +613,13 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore,s
             releases:(await byChannel(tx,target).query<ReleaseRow>(`SELECT TOP(60) ${releaseColumns}
                 FROM dbo.ContentReleases WHERE SiteId=@site AND ChannelId=@channel ORDER BY CreatedAt DESC,ReleaseId;`)).recordset.map(releaseView)}));},
         async prepare(target:Channel,label:string,expectedRevision:number,actor:string,restoreId:string|null) {
+            return transaction(tx=>prepareRelease(tx,target,label,expectedRevision,actor,restoreId),true);
+        },
+        async prepareAll(label:string,expectedRevisions:Record<Channel,number>,actor:string) {
             return transaction(async tx=>{
-                const current=await head(tx,target);
-                if(current.revision!==expectedRevision) conflict('RELEASE_CHANGED','Kênh đã đổi. Tải lại trước khi tạo bản phát hành.');
-                let content:Snapshot;
-                if(restoreId) {
-                    const source=await exactRelease(tx,restoreId);
-                    if(source.ChannelId!==target||source.State!=='published') invalid('Chọn bản đã phát hành của kênh này để khôi phục.');
-                    content=snapshotFrom(source);
-                } else content=await snapshot(tx,target);
-                const digest=snapshotDigest({channel:target,expectedRevision,restoredFrom:restoreId,snapshot:content});
-                const key=randomUUID();
-                await byChannel(tx,target).input('id',types.UniqueIdentifier,key).input('expected',types.Int,expectedRevision)
-                    .input('label',types.NVarChar(200),label).input('hash',types.Char(64),digest).input('actor',types.NVarChar(200),actor)
-                    .input('json',types.NVarChar(types.MAX),JSON.stringify(content)).input('restore',types.UniqueIdentifier,restoreId).query(`
-                    INSERT dbo.ContentReleases(SiteId,ReleaseId,ChannelId,ExpectedHead,Label,State,ContentHash,SnapshotJson,CreatedBy,RestoredFrom)
-                    VALUES(@site,@id,@channel,@expected,@label,'candidate',@hash,@json,@actor,@restore);`);
-                await persistPins(tx,key,content.assets);
-                await audit(tx,'release',key,restoreId?'prepare-rollback':'prepare',actor,expectedRevision,null,{digest,channel:target});
-                return releaseView(await exactRelease(tx,key));
+                const releases=[];
+                for(const target of channels) releases.push(await prepareRelease(tx,target,label,expectedRevisions[target],actor,null));
+                return {releases};
             },true);
         },
         async candidate(key:string) {return transaction(async tx=>{
@@ -571,29 +629,33 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore,s
                 changedPlaces:content.places.filter(x=>x.revision>0).map(x=>({id:x.id,name:x.names.vi,revision:x.revision})),
                 campaigns:content.campaigns.map(x=>({id:x.id,name:x.value.name,revision:x.revision}))};
         });},
-        async releaseAction(key:string,action:'approve'|'publish'|'schedule',digest:string,actor:string,runAt?:Date) {
+        async releaseAction(key:string,action:ReleaseAction,digest:string,actor:string,runAt?:Date) {
             return transaction(async tx=>{
                 const row=await exactRelease(tx,key);
-                if(row.ContentHash!==digest) conflict('HASH_CHANGED','Mã bản phát hành không khớp.');
-                snapshotFrom(row);
-                if(action==='publish'&&row.State==='published') return activate(tx,row,actor);
-                const current=await head(tx,row.ChannelId);
-                if(current.revision!==row.ExpectedHead) conflict('RELEASE_CHANGED','Kênh đã đổi. Tạo ứng viên mới.');
-                if(action==='approve') {
-                    if(row.State==='approved'&&row.ReviewedBy===actor) return releaseView(row);
-                    if(row.State!=='candidate') conflict('INVALID_TRANSITION','Bản phát hành không còn chờ duyệt.');
-                    if(row.CreatedBy===actor) throw new PortalError(403,'REVIEWER_REQUIRED','Cần người duyệt khác người tạo bản phát hành.');
-                    await byRelease(tx,key).input('actor',types.NVarChar(200),actor).query(`UPDATE dbo.ContentReleases
-                        SET State='approved',ReviewedBy=@actor WHERE SiteId=@site AND ReleaseId=@id;`);
-                } else {
-                    if(row.State!=='approved'||!row.ReviewedBy) conflict('APPROVAL_REQUIRED','Cần duyệt bản phát hành trước.');
-                    if(action==='publish') return activate(tx,row,actor);
-                    if(!runAt||runAt<=new Date()) invalid('Chọn thời gian phát hành trong tương lai.');
-                    await byRelease(tx,key).input('runAt',types.DateTime2,runAt).query(`UPDATE dbo.ContentReleases
-                        SET State='scheduled',RunAt=@runAt WHERE SiteId=@site AND ReleaseId=@id;`);
+                checkedSnapshot(row,digest);
+                return applyReleaseAction(tx,row,action,digest,actor,runAt);
+            },true);
+        },
+        async releaseActionAll(anchor:ReleaseTarget,action:BulkReleaseAction,targets:ReleaseTarget[],actor:string) {
+            if(targets.length!==channels.length||new Set(targets.map(target=>target.id)).size!==channels.length||
+                !targets.some(target=>target.id===anchor.id&&target.digest===anchor.digest))
+                invalid('Cần chỉ định ba bản phát hành khác nhau và mã khớp với bản phát hành trên đường dẫn.');
+            return transaction(async tx=>{
+                const rows=new Map<Channel,{row:ReleaseRow;digest:string}>();
+                for(const target of targets) {
+                    const row=await exactRelease(tx,target.id);
+                    if(!channels.includes(row.ChannelId)||rows.has(row.ChannelId)||row.RestoredFrom)
+                        invalid('Chọn một bản phát hành không khôi phục cho mỗi kênh web, kiosk và mobile.');
+                    const content=checkedSnapshot(row,target.digest);
+                    await verifyPins(tx,target.id,content.assets);
+                    rows.set(row.ChannelId,{row,digest:target.digest});
                 }
-                await audit(tx,'release',key,action,actor,row.ExpectedHead,{state:row.State},{digest,runAt:runAt?.toISOString()});
-                return releaseView(await exactRelease(tx,key));
+                const results=[];
+                for(const target of channels) {
+                    const {row,digest}=rows.get(target)!;
+                    results.push({channel:target,...await applyReleaseAction(tx,row,action,digest,actor)});
+                }
+                return action==='publish'?{heads:results}:{releases:results};
             },true);
         },
         async runDue() {

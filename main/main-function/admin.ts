@@ -1,6 +1,7 @@
 import { can, canManageAccounts, panelAllowed } from '../../src/admin/account/permissions.js';
 import { createAccountManager } from '../../src/admin/account/accountView.js';
 import { createScopedControls } from '../../src/admin/account/scopedControls.js';
+import { bindPortalSidebarResize } from '../../src/admin/sidebarResize.js';
 import { toLocationEditor, diffLocationEditor, locationSearchScore, applyPlaceContent, toPlaceContentChanges } from '../../src/admin/locations/locationAdapter.js';
 import { PORTAL_SECTIONS, resolvePortalRoute, portalSectionPath } from '../../src/admin/portalRoutes.js';
 import { createPlaceInventoryView } from '../../src/admin/places/placeInventoryView.js';
@@ -16,6 +17,7 @@ import { createRuntimeConfigView } from '../../src/admin/runtime/runtimeConfigVi
 import { createStagingWorkflowView } from '../../src/admin/stagingWorkflowView.js';
 import { createPortalV3View } from '../../src/admin/portalV3/portalView.js';
 import { mountStoreWorkspace } from '../../src/admin/portalV3/storeWorkspaceView.js';
+import { DEFAULT_KIOSK_IDLE_RESET_SECONDS, MAX_KIOSK_IDLE_RESET_SECONDS, isKioskIdleResetSeconds } from '../../src/kiosk/kioskIdleReset.js';
 
 interface AdminSession {
   authenticated: boolean;
@@ -64,6 +66,7 @@ interface KioskRecord {
   longitude: number | null;
   heading: number | null;
   defaultZoom: number | null;
+  idleResetSeconds: number;
   isActive: boolean;
 }
 
@@ -339,7 +342,16 @@ function activateSection(section: string, pushHistory = true, panel?: string) {
     if (expandedMenu.offsetParent) pageTitle.focus();
   }
   if (pushHistory) {
-    const nextPath = sectionPath(section) + (section === 'place-management' && panel ? `?${new URLSearchParams({panel})}` : '');
+    const path = sectionPath(section);
+    const nextParams = new URLSearchParams();
+    if (section === 'place-management' && panel) {
+      nextParams.set('panel', panel);
+      if (window.location.pathname === path) {
+        const channel = new URLSearchParams(window.location.search).get('channel');
+        if (channel) nextParams.set('channel', channel);
+      }
+    }
+    const nextPath = path + (nextParams.size ? `?${nextParams}` : '');
     if (window.location.pathname !== sectionPath(section) || (section === 'place-management' && panel && activePortalUrl !== nextPath)) {
       window.history.pushState({ section }, '', nextPath);
     }
@@ -573,7 +585,7 @@ function emptyKiosk(): KioskRecord {
   return {
     kioskId: '', displayName: '', description: null, originType: 'mappedinObject',
     originMappedinId: '', floorId: null, latitude: null, longitude: null,
-    heading: 90, defaultZoom: 19, isActive: true
+    heading: 90, defaultZoom: 19, idleResetSeconds: DEFAULT_KIOSK_IDLE_RESET_SECONDS, isActive: true
   };
 }
 
@@ -590,6 +602,10 @@ function selectKiosk(kiosk: KioskRecord) {
   byId<HTMLInputElement>('kiosk-longitude').value = kiosk.longitude === null ? '' : String(kiosk.longitude);
   byId<HTMLInputElement>('kiosk-heading').value = kiosk.heading === null ? '' : String(kiosk.heading);
   byId<HTMLInputElement>('kiosk-default-zoom').value = kiosk.defaultZoom === null ? '' : String(kiosk.defaultZoom);
+  const idleReset = byId<HTMLInputElement>('kiosk-idle-reset-seconds');
+  idleReset.max = String(MAX_KIOSK_IDLE_RESET_SECONDS);
+  idleReset.defaultValue = String(kiosk.idleResetSeconds ?? DEFAULT_KIOSK_IDLE_RESET_SECONDS);
+  idleReset.value = idleReset.defaultValue;
   byId<HTMLInputElement>('kiosk-is-active').checked = kiosk.isActive;
   updateKioskWriteControls();
   updateKioskOriginFields();
@@ -651,6 +667,7 @@ function readKioskForm(): KioskRecord {
     longitude: originType === 'coordinate' ? nullableNumber(byId<HTMLInputElement>('kiosk-longitude').value) : null,
     heading: nullableNumber(byId<HTMLInputElement>('kiosk-heading').value),
     defaultZoom: nullableNumber(byId<HTMLInputElement>('kiosk-default-zoom').value),
+    idleResetSeconds: byId<HTMLInputElement>('kiosk-idle-reset-seconds').valueAsNumber,
     isActive: byId<HTMLInputElement>('kiosk-is-active').checked
   };
 }
@@ -663,9 +680,17 @@ async function saveKiosk(event: Event) {
     setMessage('kiosk-form-message', 'Mã kiosk và tên hiển thị là bắt buộc.', true);
     return;
   }
+  if (!isKioskIdleResetSeconds(payload.idleResetSeconds)) {
+    setMessage('kiosk-form-message', 'Thời gian chờ phải là số giây nguyên từ 1 đến 86400.', true);
+    return;
+  }
   try {
+    const { idleResetSeconds, ...kiosk } = payload;
+    const originalTimeout = byId<HTMLInputElement>('kiosk-idle-reset-seconds').defaultValue;
     const saved = await apiRequest(`/admin/kiosks/${encodeURIComponent(payload.kioskId)}`, {
-      method: 'PUT', body: JSON.stringify(payload)
+      method: 'PUT', body: JSON.stringify(
+        idleResetSeconds === Number(originalTimeout) ? kiosk : payload
+      )
     });
     await loadKiosks();
     selectKiosk(saved as KioskRecord);
@@ -954,6 +979,7 @@ async function logout() {
 }
 
 function bindEvents() {
+  bindPortalSidebarResize(byId<HTMLElement>('portal-sidebar-resize'));
   const menuToggle = document.querySelector<HTMLButtonElement>('.portal-menu-toggle');
   menuToggle?.addEventListener('click', () => {
     const open = menuToggle.getAttribute('aria-expanded') === 'true';

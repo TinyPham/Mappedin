@@ -87,6 +87,7 @@ import {projectArrivalWayfindingNodes} from '../../src/navigation/arrivalGatePro
 
 
 import { buildKioskLaunchUrl, buildMapUrl, parseKioskModeFromUrl } from "../../src/kiosk/kioskMode.js";
+import { installKioskIdleReset } from "../../src/kiosk/kioskIdleReset.js";
 import {
   escapeHtmlAttribute,
   getEffectiveWayfindingOrigin,
@@ -7080,6 +7081,14 @@ async function init() {
     if (site) next.searchParams.set('portalSite', site);
     return next.pathname + next.search;
   };
+  if (kioskRuntime.isKioskMode && kioskRuntime.kioskId && !kioskRuntime.error) {
+    const homePath = buildKioskLaunchUrl(kioskRuntime.kioskId);
+    installKioskIdleReset({
+      input: document,
+      seconds: kioskRuntime.config?.idleResetSeconds,
+      onIdle: () => window.location.replace(withPortalContentQuery(homePath))
+    });
+  }
   const syncURL = (forceReplace = false) => {
     try {
       if (kioskRuntime.isKioskMode && kioskRuntime.kioskId) {

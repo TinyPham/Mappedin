@@ -50,6 +50,7 @@ export function toPublicKioskConfig(config: KioskConfig): PublicKioskConfig {
         longitude: config.longitude,
         heading: config.heading,
         defaultZoom: config.defaultZoom,
+        idleResetSeconds: config.idleResetSeconds,
         isActive: config.isActive
     };
 }

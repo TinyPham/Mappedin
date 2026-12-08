@@ -63,8 +63,9 @@ export function controlAllowed(session,id,panel='',label='',{action,assetAction}
     return false;
   }
   if(panel==='release'){
-    if(label==='Tạo bản chờ duyệt')return can(session,'releases','create');
-    return ['Duyệt bản phát hành','Phát hành ngay','Lên lịch','Chuẩn bị khôi phục'].includes(label)&&can(session,'releases','approve');
+    if(['Tạo bản chờ duyệt','Tạo bản chờ duyệt cho cả ba kênh'].includes(label))return can(session,'releases','create');
+    return ['Duyệt bản phát hành','Phát hành ngay','Lên lịch','Chuẩn bị khôi phục','Duyệt cả ba kênh','Phát hành cả ba kênh'].includes(label)
+      &&can(session,'releases','approve');
   }
   if(panel==='campaign'&&['Gỡ khỏi các kênh','Cho phép hiển thị lại'].includes(label))return can(session,'campaigns','edit');
   if(panel==='partner'){

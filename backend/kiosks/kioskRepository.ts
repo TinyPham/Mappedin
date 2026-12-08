@@ -1,8 +1,8 @@
 import { getDbConnection, sql } from '../db';
 import type { PortalWriteAuthorizer } from '../auth/portalPermissions';
-import type { KioskConfig, KioskOriginType, KioskUpsertInput } from './kioskTypes';
+import { DEFAULT_KIOSK_IDLE_RESET_SECONDS, MAX_KIOSK_IDLE_RESET_SECONDS, type KioskConfig, type KioskOriginType, type KioskUpsertInput } from './kioskTypes';
 
-type SqlTypes = Pick<typeof sql, 'NVarChar' | 'Decimal' | 'Bit' | 'ISOLATION_LEVEL'>;
+type SqlTypes = Pick<typeof sql, 'NVarChar' | 'Decimal' | 'Int' | 'Bit' | 'ISOLATION_LEVEL'>;
 
 type RepositoryDependencies = {
     getDbConnection: () => Promise<any>;
@@ -19,7 +19,8 @@ const SQL_VALIDATION_MESSAGES: Record<number, string> = {
     51007: 'heading must be greater than or equal to 0 and less than 360',
     51008: 'defaultZoom must be between 1 and 30',
     51009: 'originMappedinId is required for mappedinObject origin',
-    51010: 'floorId, latitude, and longitude are required for coordinate origin'
+    51010: 'floorId, latitude, and longitude are required for coordinate origin',
+    51011: `idleResetSeconds must be between 1 and ${MAX_KIOSK_IDLE_RESET_SECONDS}`
 };
 
 const DATABASE_UNAVAILABLE_CODES = new Set([
@@ -88,6 +89,7 @@ function mapKioskRow(row: any): KioskConfig {
         longitude: nullableNumber(row.Longitude),
         heading: nullableNumber(row.Heading),
         defaultZoom: nullableNumber(row.DefaultZoom),
+        idleResetSeconds: nullableNumber(row.IdleResetSeconds) ?? DEFAULT_KIOSK_IDLE_RESET_SECONDS,
         isActive: Boolean(row.IsActive),
         createdAt: row.CreatedAt,
         updatedAt: row.UpdatedAt,
@@ -107,7 +109,7 @@ export function createKioskRepository(dependencies: RepositoryDependencies) {
     }
 
     async function upsert(context: Pick<sql.Transaction, 'request'>, input: KioskUpsertInput, updatedBy: string) {
-        const result = await context.request()
+        const request = context.request()
             .input('KioskId', dependencies.sql.NVarChar(100), input.kioskId)
             .input('DisplayName', dependencies.sql.NVarChar(200), input.displayName)
             .input('Description', dependencies.sql.NVarChar(500), input.description ?? null)
@@ -119,8 +121,16 @@ export function createKioskRepository(dependencies: RepositoryDependencies) {
             .input('Heading', dependencies.sql.Decimal(10, 4), input.heading ?? null)
             .input('DefaultZoom', dependencies.sql.Decimal(10, 4), input.defaultZoom ?? null)
             .input('IsActive', dependencies.sql.Bit, input.isActive ?? true)
-            .input('UpdatedBy', dependencies.sql.NVarChar(100), updatedBy)
-            .execute('dbo.SP_UpsertKioskDevice');
+            .input('UpdatedBy', dependencies.sql.NVarChar(100), updatedBy);
+        if (input.idleResetSeconds !== undefined) {
+            request.input('IdleResetSeconds', dependencies.sql.Int, input.idleResetSeconds);
+        }
+        const result = await request.execute('dbo.SP_UpsertKioskDevice').catch((error: unknown) => {
+            if (input.idleResetSeconds !== undefined && sqlErrorNumber(error) === 8144) {
+                throw new KioskRepositoryValidationError('Cần cập nhật cơ sở dữ liệu trước khi lưu thời gian chờ kiosk.');
+            }
+            throw error;
+        });
         const row = result.recordset?.[0];
         return row ? mapKioskRow(row) : null;
     }
