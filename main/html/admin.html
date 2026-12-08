@@ -146,42 +146,10 @@
       <div id="portal-global-message" class="banner" hidden></div>
 
       <section class="admin-section active" id="section-dashboard" data-section-panel="dashboard">
-        <div class="metric-grid">
-          <article class="metric-card">
-            <span>Kiosk đã cấu hình</span>
-            <strong id="dashboard-kiosk-count">—</strong>
-          </article>
-          <article class="metric-card">
-            <span>Khu vực / POI</span>
-            <strong id="dashboard-location-count">—</strong>
-          </article>
-          <article class="metric-card">
-            <span>Model 3D</span>
-            <strong id="dashboard-model-count">—</strong>
-          </article>
-        </div>
-
-        <div class="panel-grid two-columns">
-          <article class="panel-card">
-            <div class="panel-heading">
-              <div>
-                <h2>Triển khai kiosk</h2>
-              </div>
-            </div>
-            <p>Mỗi kiosk có một đường dẫn riêng. Tầng, vị trí gốc, hướng nhìn và mức thu phóng được tải từ cơ sở dữ liệu.</p>
-            <button type="button" class="secondary-button" data-admin-section="kiosks">Quản lý kiosk</button>
-          </article>
-
-          <article class="panel-card" data-map-editor-card hidden>
-            <div class="panel-heading">
-              <div>
-                <h2>Chỉnh sửa trực tiếp trên bản đồ</h2>
-              </div>
-            </div>
-            <p>Dùng trình biên tập bản đồ khi cần chọn tọa độ trực quan, đặt model 3D hoặc chỉnh màu khu vực.</p>
-            <a class="primary-link" href="/admin/map" data-map-editor-link hidden>Mở trình biên tập</a>
-          </article>
-        </div>
+        <div id="portal-dashboard"></div>
+        <p class="dashboard-editor-link" data-map-editor-card hidden>
+          <a class="secondary-link" href="/admin/map" data-map-editor-link hidden>Mở trình biên tập bản đồ</a>
+        </p>
       </section>
 
       <section class="admin-section" id="section-kiosks" data-section-panel="kiosks">

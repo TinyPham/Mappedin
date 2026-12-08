@@ -34,7 +34,16 @@ export function registerBookingRoutes(app:Application,{repository,requireAdmin,s
     const query=(req:Request,allowed:string[])=>{if(Object.keys(req.query).some(key=>!allowed.includes(key))) invalid('Tham số không được hỗ trợ.');};
     const count=(raw:unknown,fallback:number,min:number,max:number)=>raw===undefined?fallback:typeof raw==='string'&&/^\d+$/.test(raw)?integer(Number(raw),min,max):invalid('Phân trang không hợp lệ.');
     const base='/api/admin/v3/bookings/:channel';
-    app.get(base,requireAdmin,handle(async(req,res)=>{actor(req);query(req,['offset','limit']);res.json(await repository.list(channel(req.params.channel),now(),count(req.query.offset,0,0,100000),count(req.query.limit,50,1,100)));}));
+    app.get(base,requireAdmin,handle(async(req,res)=>{
+        actor(req);
+        if(req.query.summary!==undefined) {
+            query(req,['summary']);
+            if(req.query.summary!=='true') invalid('Tham số tổng hợp không hợp lệ.');
+            return res.json(await repository.summary(channel(req.params.channel),now()));
+        }
+        query(req,['offset','limit']);
+        return res.json(await repository.list(channel(req.params.channel),now(),count(req.query.offset,0,0,100000),count(req.query.limit,50,1,100)));
+    }));
     app.get(base+'/:id/events',requireAdmin,handle(async(req,res)=>{actor(req);query(req,[]);res.json(await repository.history(channel(req.params.channel),id(req.params.id)));}));
     app.post(base+'/:id/fixture-outcome',requireAdmin,handle(async(req,res)=>{const account=actor(req);query(req,[]);res.json(await repository.fixtureOutcome(channel(req.params.channel),id(req.params.id),parseFixtureOutcome(req.body),account,now()));}));
 

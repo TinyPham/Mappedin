@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {registerBookingRoutes} from './bookingRoutes';
 import type {BookingIntent} from './booking';
 import {missing} from './model';
+import {canAccessPortal} from '../auth/portalPermissions';
 
 const intentId='00000000-0000-4000-8000-000000000001';
 const session='a'.repeat(64),hash=createHash('sha256').update(session).digest('hex');
@@ -14,7 +15,10 @@ function harness() {
     const routes=new Map<string,Function>();
     const app={get:(path:string,...handlers:Function[])=>routes.set(`GET ${path}`,handlers[handlers.length-1]),post:(path:string,...handlers:Function[])=>routes.set(`POST ${path}`,handlers[handlers.length-1])};
     let writes=0;
-    const repository={list:async()=>({items:[],nextOffset:null}),history:async()=>({items:[]}),fixtureOutcome:async()=>{writes++;return {intent:{id:intentId,status:'confirmed'},duplicate:false};}};
+    const summaries:Array<[string,number]>=[];
+    const repository={list:async()=>({items:[],nextOffset:null}),history:async()=>({items:[]}),
+        summary:async(channel:string,clock:Date)=>{summaries.push([channel,clock.getTime()]);return {items:[{status:'expired',total:245}]};},
+        fixtureOutcome:async()=>{writes++;return {intent:{id:intentId,status:'confirmed'},duplicate:false};}};
     const publicRepository={startBooking:async(scope)=>{assert.equal(scope.subjectId,hash);return {intent,url:'https://example.test/reserve'};},bookingStatus:async(scope)=>{if(scope.subjectId!==hash||scope.channel!=='web') missing();return intent;}};
     registerBookingRoutes(app as any,{repository:repository as any,requireAdmin:(_req,_res,next)=>next(),site:'default',publicRepository,now:()=>new Date(150)});
     async function invoke(method:string,path:string,overrides:any={}) {
@@ -25,8 +29,27 @@ function harness() {
         await routes.get(`${method} ${path}`)(req,res);
         assert.deepEqual(cache,['no-store']);return {status,body};
     }
-    return {invoke,writes:()=>writes};
+    return {invoke,summaries,writes:()=>writes};
 }
+
+test('booking summary uses the existing view permission and database account checks',async()=>{
+    const {invoke,summaries}=harness();
+    const request={admin:{role:'admin',sub:'operator'},adminAuthMode:'database',
+        adminAccount:{role:'operator',permissions:['bookings:view'],mustChangePassword:false}};
+    const query={summary:'true'};
+    assert.equal(canAccessPortal('GET','/api/admin/v3/bookings/mobile?summary=true',['bookings:view']),true);
+    assert.equal(canAccessPortal('GET','/api/admin/v3/bookings/mobile?summary=true',['dashboard:view']),false);
+    assert.equal((await invoke('GET',admin,{request:{query}})).status,403);
+    assert.equal((await invoke('GET',admin,{request:{...request,adminAuthMode:'legacy',query}})).status,403);
+    assert.equal((await invoke('GET',admin,{request:{...request,query:{summary:'false'}}})).status,400);
+    assert.equal((await invoke('GET',admin,{request:{...request,query:{...query,limit:'10'}}})).status,400);
+    assert.equal((await invoke('GET',admin,{params:{channel:'all'},request:{...request,query}})).status,400);
+    assert.deepEqual(await invoke('GET',admin,{params:{channel:'mobile'},request:{...request,query}}),
+        {status:200,body:{items:[{status:'expired',total:245}]}});
+    assert.deepEqual(summaries,[['mobile',150]]);
+    assert.deepEqual((await invoke('GET',admin,{request:{...request,query:{limit:'10'}}})).body,
+        {items:[],nextOffset:null});
+});
 
 test('public booking routes bind site, channel and hashed session and omit internal fields',async()=>{
     const {invoke}=harness();

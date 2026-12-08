@@ -1,6 +1,6 @@
 import type sql from 'mssql';
 import {stagingTransaction} from '../releases/manifestRepository';
-import {expireBookingIntent,type BookingIntent} from './booking';
+import {expireBookingIntent,type BookingIntent,type BookingStatus} from './booking';
 import {applyFixtureOutcome,bookingAdminView,type FixtureOutcome} from './bookingFixtures';
 import {conflict,missing,type Channel} from './model';
 
@@ -18,6 +18,17 @@ export function createBookingRepository({pool,sql:types,site}:{pool:sql.Connecti
             const {recordset}=await scoped(tx,channel).input('offset',types.Int,offset).input('limit',types.Int,limit+1).query(`SELECT BookingJson FROM dbo.BookingRequests
                 WHERE SiteId=@site AND ChannelId=@channel ORDER BY ExpiresAt DESC,IntentId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;`);
             return {items:recordset.slice(0,limit).map(row=>bookingAdminView(decode(row))),nextOffset:recordset.length>limit?offset+limit:null};
+        });},
+        async summary(channel:Channel,clock:Date) {return stagingTransaction(pool,types,true,async tx=>{
+            // Apply the list's expiry rule at read time without updating booking records.
+            const {recordset}=await scoped(tx,channel).input('now',types.DateTime2,clock)
+                .query<{status:BookingStatus;total:number|string}>(`WITH CurrentStatuses AS (
+                    SELECT CASE WHEN ExpiresAt<=@now AND JSON_VALUE(BookingJson,'$.status')='pending'
+                        THEN 'expired' ELSE JSON_VALUE(BookingJson,'$.status') END AS status
+                    FROM dbo.BookingRequests WHERE SiteId=@site AND ChannelId=@channel
+                )
+                SELECT status,COUNT_BIG(*) AS total FROM CurrentStatuses GROUP BY status;`);
+            return {items:recordset.map(({status,total})=>({status,total:Number(total)}))};
         });},
         async fixtureOutcome(channel:Channel,intentId:string,event:FixtureOutcome,actor:string,clock:Date) {return transaction(async tx=>{
             const request=()=>scoped(tx,channel).input('intent',types.UniqueIdentifier,intentId);

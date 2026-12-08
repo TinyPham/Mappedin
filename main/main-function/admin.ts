@@ -2,6 +2,9 @@ import { can, canManageAccounts, panelAllowed } from '../../src/admin/account/pe
 import { createAccountManager } from '../../src/admin/account/accountView.js';
 import { createScopedControls } from '../../src/admin/account/scopedControls.js';
 import { bindPortalSidebarResize } from '../../src/admin/sidebarResize.js';
+import { createDashboardView } from '../../src/admin/dashboard/dashboardView.js';
+import { buildMapOverviewSections } from '../../src/admin/dashboard/mapOverview.js';
+import { createV3OverviewSections } from '../../src/admin/dashboard/v3Overview.js';
 import { toLocationEditor, diffLocationEditor, locationSearchScore, applyPlaceContent, toPlaceContentChanges } from '../../src/admin/locations/locationAdapter.js';
 import { PORTAL_SECTIONS, resolvePortalRoute, portalSectionPath } from '../../src/admin/portalRoutes.js';
 import { createPlaceInventoryView } from '../../src/admin/places/placeInventoryView.js';
@@ -125,6 +128,10 @@ let modelAssetsView: ReturnType<typeof createModelAssetsView> | null = null;
 let runtimeConfigView: ReturnType<typeof createRuntimeConfigView> | null = null;
 let stagingWorkflowView: ReturnType<typeof createStagingWorkflowView> | null = null;
 let portalV3View: ReturnType<typeof createPortalV3View> | null = null;
+let dashboardView: ReturnType<typeof createDashboardView> | null = null;
+let overviewInitialData: Record<string, unknown> | undefined;
+let overviewKiosks: KioskRecord[] | undefined;
+let overviewModels: ModelRecord[] | undefined;
 
 async function apiRequest(path: string, options: RequestInit = {}, responseType: 'json' | 'blob' = 'json') {
   if (session?.role === 'operator' && /^\/v1(?:\/|$)/i.test(path)) throw new PortalApiError(403, 'Chức năng xem trước chỉ dành cho quản trị viên.');
@@ -172,10 +179,12 @@ function showLogin() {
   closeStoreWorkspace = null;
   scopedControls?.refresh();
   portalV3View?.invalidate();
+  dashboardView?.invalidate(true);
   byId<HTMLFormElement>('change-password-form').reset();
   byId<HTMLFormElement>('admin-login-form').reset();
   if (byId<HTMLDialogElement>('location-dialog').open) byId<HTMLDialogElement>('location-dialog').close();
   locations = {}; languages = []; categories = []; placeCategories = []; kiosks = []; models = [];
+  overviewInitialData = overviewKiosks = overviewModels = undefined;
   resetPortalCapabilities();
   locationLoadSequence++;
   currentLocation = null;
@@ -358,6 +367,8 @@ function activateSection(section: string, pushHistory = true, panel?: string) {
   }
   const params = new URLSearchParams(window.location.search);
   updateSidebar(section, params.get('panel'));
+  if (section === 'dashboard' && has('dashboard')) void dashboardView?.open();
+  else dashboardView?.invalidate();
   if (section === 'account' && canManageAccounts(session)) accountManager?.open({storeWorkspace:storeWorkspaceEnabled});
   else accountManager?.invalidate();
   if (section === storeWorkspaceSection) {
@@ -499,6 +510,7 @@ async function loadInitialData() {
   if (!loadingSession || session !== loadingSession) return;
   setPortalCapabilities(data);
   if (loadingSession.placeRestricted === true) return;
+  overviewInitialData = data ?? undefined;
   languages = Array.isArray(data?.languages) ? data.languages : [];
   categories = Array.isArray(data?.categories) ? data.categories : [];
   placeCategories = Array.isArray(data?.subcategories) ? data.subcategories : [];
@@ -507,7 +519,6 @@ async function loadInitialData() {
   locations = has('locations') && data?.locations && typeof data.locations === 'object' ? data.locations : {};
   renderLocationFilters();
   renderLocations();
-  byId<HTMLElement>('dashboard-location-count').textContent = has('locations') && data?.locations ? String(Object.keys(locations).length) : '—';
 }
 
 async function loadKiosks() {
@@ -516,8 +527,8 @@ async function loadKiosks() {
   const data = await apiRequest('/admin/kiosks');
   if (!loadingSession || session !== loadingSession) return;
   kiosks = Array.isArray(data) ? data : [];
+  overviewKiosks = Array.isArray(data) ? kiosks : undefined;
   renderKiosks();
-  byId<HTMLElement>('dashboard-kiosk-count').textContent = String(kiosks.length);
 }
 
 async function loadModels() {
@@ -526,17 +537,17 @@ async function loadModels() {
   const data = await apiRequest('/models');
   if (!loadingSession || session !== loadingSession) return;
   models = Array.isArray(data) ? data : [];
+  overviewModels = Array.isArray(data) ? models : undefined;
   renderModels();
-  byId<HTMLElement>('dashboard-model-count').textContent = String(models.length);
 }
 
-async function loadPortalData() {
-  resetPortalCapabilities();
+async function loadPortalData(refresh = false) {
+  if (!refresh) resetPortalCapabilities();
   const loadingSession = session;
   const banner = byId<HTMLElement>('portal-global-message');
   if (!loadingSession || loadingSession.mustChangePassword) return;
   banner.hidden = loadingSession.authMode !== 'legacy';
-  for (const id of ['dashboard-location-count','dashboard-kiosk-count','dashboard-model-count']) byId<HTMLElement>(id).textContent = '—';
+  overviewInitialData = overviewKiosks = overviewModels = undefined;
   const results = await Promise.allSettled([loadInitialData(), ...(has('kiosks') ? [loadKiosks()] : []), ...(has('models') ? [loadModels()] : [])]);
   if (!loadingSession || session !== loadingSession) return;
   const failed = results.filter((result) => result.status === 'rejected');
@@ -1043,6 +1054,26 @@ async function init() {
   modelAssetsView = createModelAssetsView({request: apiRequest, apiBaseUrl: API_BASE_URL});
   runtimeConfigView = createRuntimeConfigView({request: apiRequest});
   stagingWorkflowView = createStagingWorkflowView({request: apiRequest});
+  dashboardView = createDashboardView({
+    root: byId<HTMLElement>('portal-dashboard'),
+    refreshBase: () => loadPortalData(true),
+    getSections: ({ days, channel, signal }) => {
+      if (!has('dashboard')) return [];
+      const request = (path: string, options?: RequestInit) => apiRequest(path, { ...options, signal });
+      const allowed = (feature: string) => feature === 'accounts' ? canManageAccounts(session) : has(feature);
+      const portalSections = portalV3Site ? createV3OverviewSections({request, allowed, days, channel}) : [];
+      const allChannelSections = portalV3Site && channel !== 'all'
+        ? createV3OverviewSections({request, allowed, days, channel: 'all'})
+        : portalSections;
+      return [
+        ...portalSections.filter(({id}) => id === 'metrics'),
+        ...buildMapOverviewSections({
+          allowed, initialData: overviewInitialData, kiosks: overviewKiosks, models: overviewModels, request, stagingWorkflows
+        }),
+        ...allChannelSections.filter(({id}) => id !== 'metrics')
+      ];
+    }
+  });
   portalV3View = createPortalV3View({root:byId<HTMLElement>('portal-v3-content'),request:apiRequest,
     navigate: (panel: string, channel: string) => {
       if (!sectionAllowed('place-management',panel)) return;

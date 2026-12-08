@@ -718,13 +718,14 @@ export function createPortalV3Repository({pool,sql:types,site,assetObjectStore,s
                 SELECT 1 AS accepted;`)).recordset;
             return {accepted:Boolean(accepted)};
         },true);},
-        async metrics({days,target,detail}:{days:number;target:Channel|null;detail:boolean}) {return transaction(async tx=>{
+        async metrics({days,target,detail,asOfDay}:{days:number;target:Channel|null;detail:boolean;asOfDay:string}) {return transaction(async tx=>{
             const columns=detail?',ReleaseId,EntityId':'';
             const projection=detail?',LOWER(CONVERT(char(36),ReleaseId)) AS releaseId,LOWER(CONVERT(char(36),EntityId)) AS entityId':'';
             const {recordset}=await scoped(tx).input('days',types.Int,days).input('channel',types.VarChar(12),target)
+                .input('asOfDay',types.VarChar(10),asOfDay)
                 .query(`SELECT CONVERT(char(10),BucketDate,23) AS day,ChannelId AS channel,EventType AS kind,COUNT(*) AS total${projection}
                 FROM dbo.UsageMetrics WHERE SiteId=@site AND (@channel IS NULL OR ChannelId=@channel)
-                  AND BucketDate>=DATEADD(day,1-@days,CONVERT(date,DATEADD(hour,7,SYSUTCDATETIME())))
+                  AND BucketDate BETWEEN DATEADD(day,1-@days,CONVERT(date,@asOfDay,23)) AND CONVERT(date,@asOfDay,23)
                 GROUP BY BucketDate,ChannelId,EventType${columns} ORDER BY BucketDate DESC,ChannelId,EventType${columns};`);
             return recordset;
         });},

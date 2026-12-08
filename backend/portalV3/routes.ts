@@ -234,7 +234,35 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         }));
     }
     app.get(admin+'/places',requireAdmin,handler(async(req,res)=>{
-        checkQuery(req,['q','offset','limit','picker']);
+        checkQuery(req,['q','offset','limit','picker','summary']);
+        if(req.query.summary!==undefined) {
+            checkQuery(req,['summary']);
+            if(req.query.summary!=='true') return invalid('Tham số tổng hợp không hợp lệ.');
+            const places=await repository.getPlaces();
+            const active=places.filter(place=>place.active);
+            const floors=new Map<string,{id:string|null;label:string;value:number}>();
+            for(const place of active) {
+                const floorId=place.floorId||place.mapFloorId||null;
+                const label=place.floorLabel||floorId||'Chưa xác định tầng';
+                const key=floorId?`id:${floorId}`:`label:${label}`;
+                const current=floors.get(key);
+                if(current) {
+                    current.value++;
+                    if(place.floorLabel) current.label=place.floorLabel;
+                } else floors.set(key,{id:floorId,label,value:1});
+            }
+            const labelCounts=new Map<string,number>();
+            for(const {label} of floors.values()) labelCounts.set(label,(labelCounts.get(label)??0)+1);
+            const ranked=[...floors.values()].map(({id,label,value})=>({
+                label:id&&(labelCounts.get(label)??0)>1?`${label} · ${id}`:label,value
+            }))
+                .sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,'vi'));
+            const breakdown=ranked.slice(0,8);
+            if(ranked.length>8) breakdown.push({label:'Các tầng còn lại',value:ranked.slice(8).reduce((sum,row)=>sum+row.value,0)});
+            res.set('Cache-Control','no-store').json({total:places.length,active:active.length,
+                navigable:active.filter(place=>place.canNavigate).length,floors:breakdown});
+            return;
+        }
         const q=clean(req.query.q,160);
         const offset=req.query.offset===undefined?0:integer(Number(one(req.query.offset)),0,20000);
         const limit=req.query.limit===undefined?60:integer(Number(one(req.query.limit)),1,100);
@@ -256,14 +284,15 @@ export function registerPortalV3Routes(app:Application,{repository,requireAdmin,
         const detail=req.query.dimension==='entity';
         const days=req.query.days===undefined?30:integer(Number(one(req.query.days)),1,30);
         const target=req.query.channel===undefined?null:channel(req.query.channel);
-        const items=await repository.metrics({days,target,detail});
+        const asOfDay=new Date(now().getTime()+7*3_600_000).toISOString().slice(0,10);
+        const items=await repository.metrics({days,target,detail,asOfDay});
         res.set('Cache-Control','no-store');
         if(req.query.format==='csv') {
             const keys=['day','channel','kind','total',...(detail?['releaseId','entityId']:[])];
             return res.type('text/csv').attachment('bao-cao-tuong-tac.csv')
                 .send([keys.join(','),...items.map(row=>keys.map(key=>row[key]).join(','))].join('\r\n'));
         }
-        return res.json({days,items});
+        return res.json({days,asOfDay,items});
     }));
     app.post(admin+'/place-import/:action',requireAdmin,handler(async(req,res)=>{
         const actor=edit(req),action=req.params.action;

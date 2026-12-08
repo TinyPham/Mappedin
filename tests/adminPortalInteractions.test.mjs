@@ -39,6 +39,7 @@ function createPortal(search = '') {
       '../../src/admin/account/accountView.js': {createAccountManager: () => ({invalidate() {}, open() {}})},
       '../../src/admin/account/scopedControls.js': {createScopedControls: () => ({refresh() {}})},
       '../../src/admin/sidebarResize.js': {bindPortalSidebarResize() {}},
+      '../../src/admin/dashboard/dashboardView.js': {createDashboardView: () => ({invalidate() {}, open() {}})},
       '../../src/admin/locations/locationAdapter.js': locationAdapter,
       '../../src/admin/portalRoutes.js': portalRoutes,
       '../../src/admin/places/placeInventoryView.js': { ...placeInventoryView,
