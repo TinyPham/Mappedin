@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import test, {type TestContext} from 'node:test';
 import express from 'express';
 import {canAccessPortal} from '../auth/portalPermissions';
-import {channels,defaultSettings,PortalError} from './model';
+import {channels,defaultSettings,PortalError,snapshotDigest} from './model';
 import {createPortalV3Repository} from './repository';
 import {registerPortalV3Routes} from './routes';
 
@@ -21,7 +21,7 @@ const create={channel:'all',label:'Airport update',expectedRevisions:revisions};
 const assetBytes=Buffer.from('fixture image');
 const asset={assetId,revision:1};
 
-function database(commercialOnKiosk=false) {
+function database(commercialOnKiosk=false,placeDrafts:Params[]=[]) {
     let state={releases:new Map<string,Params>(),heads:new Map<string,Params>(),pins:new Map<string,Params[]>(),audits:[] as Params[]};
     let assetApproved=true,reviewerActive=true,failPinnedAudit=false;
     const stats={commits:0,rollbacks:0};
@@ -56,7 +56,8 @@ function database(commercialOnKiosk=false) {
                             })},
                             {EntityType:'service',EntityId:serviceId,Revision:1,ContentJson:JSON.stringify({
                                 kind:'parking',names:{vi:'Dịch vụ thử'},channels,active:true,placeIds:[],resources:[],actions:[]
-                            })}
+                            })},
+                            ...placeDrafts
                         );
                         if(query.includes('FROM dbo.ActiveReleases')) return result(...[working.heads.get(p.channel)].filter(Boolean));
                         if(query.includes('FROM dbo.ContentReleases')) return result(...[working.releases.get(p.id)].filter(Boolean));
@@ -100,10 +101,11 @@ function database(commercialOnKiosk=false) {
         setReviewerActive:(active:boolean)=>{reviewerActive=active;},setPinnedAuditFailure:(fail:boolean)=>{failPinnedAudit=fail;}};
 }
 
-async function server(t:TestContext,commercialOnKiosk=false) {
-    const db=database(commercialOnKiosk),app=express();
+async function server(t:TestContext,commercialOnKiosk=false,placeDrafts:Params[]=[]) {
+    const db=database(commercialOnKiosk,placeDrafts),app=express();
+    let clock=new Date('2026-06-01T12:00:00.000Z');
     app.use(express.json());
-    registerPortalV3Routes(app,{repository:db.repository,site:'default',now:()=>new Date('2026-06-01T12:00:00.000Z'),requireAdmin(req,res,next) {
+    registerPortalV3Routes(app,{repository:db.repository,site:'default',now:()=>clock,requireAdmin(req,res,next) {
         const actor=req.get('x-test-actor')??'editor';
         const permissions=['releases:view',actor==='editor'?'releases:create':'releases:approve'];
         if(!canAccessPortal(req.method,req.originalUrl,permissions)) {
@@ -133,11 +135,41 @@ async function server(t:TestContext,commercialOnKiosk=false) {
         assert.equal(response.status,200);
         return (await response.json()).items.map((item:Params)=>item.id);
     };
-    return {...db,post,bootstrap,publicItems};
+    const publicPlace=async(id:string)=>{
+        const response=await fetch(`${origin}/api/v1/sites/default/channels/web/places/${id}`);
+        assert.equal(response.status,200);
+        return (await response.json()).place;
+    };
+    return {...db,post,bootstrap,publicItems,publicPlace,setClock:(instant:string)=>{clock=new Date(instant);}};
 }
 
 type Target={id:string;digest:string};
 const payload=(releases:Target[])=>({digest:releases[0].digest,targets:releases.map(({id,digest})=>({id,digest}))});
+
+test('published snapshots preserve both schedule shapes and expose the first opening to public clients',async t=>{
+    const futureId='00000000-0000-4000-8000-000000000031',legacyId='00000000-0000-4000-8000-000000000032';
+    const weekly={mon:[{open:'18:00',close:'22:00'}]};
+    const startsAt='2026-06-01T12:15:00.123Z';
+    const legacySchedule={weekly,exceptions:[],temporaryClosures:[],closingSoonMinutes:30};
+    const futureSchedule={...legacySchedule,startsAt};
+    const db=await server(t,false,[[futureId,futureSchedule],[legacyId,legacySchedule]].map(([id,schedule])=>({
+        EntityType:'place',EntityId:id,Revision:1,ContentJson:JSON.stringify({names:{vi:'Fixture place'},schedule})
+    })));
+    const created=await db.post('',{channel:'web',label:'Opening schedules',expectedRevision:0});
+    assert.equal(created.status,200);
+    const {id,digest}=created.body;
+    const snapshot=JSON.parse(db.state().releases.get(id)!.SnapshotJson);
+    assert.deepEqual(snapshot.places.map((place:Params)=>place.schedule),[futureSchedule,legacySchedule]);
+    assert.equal(digest,snapshotDigest({channel:'web',expectedRevision:0,restoredFrom:null,snapshot}));
+    assert.equal((await db.post(`/${id}/approve`,{digest},'reviewer')).status,200);
+    assert.equal((await db.post(`/${id}/publish`,{digest},'reviewer')).status,200);
+    assert.deepEqual((await db.publicPlace(futureId)).openingStatus,{
+        state:'closed',nextChangeAt:startsAt,asOf:'2026-06-01T12:00:00.000Z'
+    });
+    assert.equal((await db.publicPlace(legacyId)).openingStatus.state,'open');
+    db.setClock(startsAt);
+    assert.equal((await db.publicPlace(futureId)).openingStatus.state,'open');
+});
 
 test('bulk creation uses all revisions and rolls back candidates, assets and audit together',async t=>{
     const db=await server(t);

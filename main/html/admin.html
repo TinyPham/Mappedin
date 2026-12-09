@@ -563,9 +563,10 @@
                   </select>
                 </label>
                 <label>Tên tài nguyên<input id="asset-library-label" maxlength="160" required disabled></label>
-                <label>Bằng chứng quyền sử dụng<input id="asset-library-license" maxlength="500" required disabled></label>
+                <label>Bằng chứng quyền sử dụng<input id="asset-library-license" maxlength="500" aria-describedby="asset-library-license-help" required disabled></label>
                 <label>Mô tả ảnh (alt, không bắt buộc)<input id="asset-library-alt" maxlength="200" disabled></label>
               </div>
+              <p id="asset-library-license-help" class="field-help">Ghi nguồn và căn cứ được phép sử dụng để người duyệt đối chiếu, ví dụ đơn vị sở hữu, số văn bản, email chấp thuận hoặc đường dẫn giấy phép.</p>
               <label>Tệp ảnh
                 <input id="asset-library-file" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="asset-library-file-help" required disabled>
               </label>

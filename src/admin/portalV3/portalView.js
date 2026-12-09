@@ -1,5 +1,5 @@
 import {mountGalleryEditor} from './galleryEditor.js';
-import {mountOpeningHoursEditor} from './openingHoursEditor.js';
+import {formatOpeningMoment,mountOpeningHoursEditor} from './openingHoursEditor.js';
 import {mountCampaignEditor,mountPartnerEditor,placePicker} from './commerceEditor.js';
 import {mountPlaceImport} from './placeImportView.js';
 import {mountProviderView} from './providerView.js';
@@ -504,9 +504,10 @@ export function createPortalV3View({root,request,navigate=(_panel,_channel)=>{}}
     const week={mon:'Thứ hai',tue:'Thứ ba',wed:'Thứ tư',thu:'Thứ năm',fri:'Thứ sáu',sat:'Thứ bảy',sun:'Chủ nhật'};
     function scheduleLines(value) {
       if(!value)return ['Dùng thông tin giờ hiện có'];
-      return [...Object.entries(value.weekly).map(([key,ranges])=>`${week[key]} · ${ranges.map(x=>`${x.open}–${x.close}`).join(', ')}`),
+      return [...(value.startsAt?[`Khai trương từ ${formatOpeningMoment(value.startsAt)} (giờ Việt Nam)`]:[]),
+        ...Object.entries(value.weekly).map(([key,ranges])=>`${week[key]} · ${ranges.map(x=>`${x.open}–${x.close}`).join(', ')}`),
         ...(value.exceptions??[]).map(x=>`${x.date} · ${x.closed?'Đóng cửa':x.intervals.map(r=>`${r.open}–${r.close}`).join(', ')}`),
-        ...(value.temporaryClosures??[]).map(x=>`Đóng tạm ${new Date(x.startAt).toLocaleString('vi-VN')}–${new Date(x.endAt).toLocaleString('vi-VN')}`)];
+        ...(value.temporaryClosures??[]).map(x=>`Đóng tạm ${formatOpeningMoment(x.startAt)}–${formatOpeningMoment(x.endAt)}`)];
     }
     for(const row of result.items) {
       const {proposal,payload}=row;

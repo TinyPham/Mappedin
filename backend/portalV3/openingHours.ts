@@ -8,6 +8,7 @@ export type OpeningException = { date: string; closed: true } | { date: string; 
 export type OpeningClosure = { startAt: string; endAt: string };
 export type OpeningSchedule = {
     weekly: Partial<Record<OpeningWeekday, OpeningInterval[]>>;
+    startsAt?: string;
     exceptions?: OpeningException[];
     temporaryClosures?: OpeningClosure[];
     closingSoonMinutes?: number;
@@ -144,7 +145,7 @@ function compileDays(schedule: OpeningSchedule) {
 /** A null schedule keeps the structured status unknown. Invalid input throws a 400 error. */
 export function validateOpeningSchedule(input: unknown): OpeningSchedule | null {
     if (input === null) return null;
-    const fields = record(input, ['weekly', 'exceptions', 'temporaryClosures', 'closingSoonMinutes'], 'Lịch hoạt động');
+    const fields = record(input, ['weekly', 'exceptions', 'temporaryClosures', 'closingSoonMinutes', 'startsAt'], 'Lịch hoạt động');
     const weeklyInput = record(fields.weekly, OPENING_WEEKDAYS, 'Lịch tuần');
     const weekly: OpeningSchedule['weekly'] = {};
     for (const [i, key] of OPENING_WEEKDAYS.entries()) {
@@ -182,6 +183,9 @@ export function validateOpeningSchedule(input: unknown): OpeningSchedule | null 
     }
 
     const schedule: OpeningSchedule = { weekly, exceptions, temporaryClosures, closingSoonMinutes };
+    if (fields.startsAt !== undefined) {
+        schedule.startsAt = iso(instant(fields.startsAt, 'Thời điểm bắt đầu hoạt động'));
+    }
     const days = compileDays(schedule);
     for (const [i, day] of days.weekly.entries()) {
         const previous = days.weekly[(i + 6) % 7];
@@ -190,7 +194,12 @@ export function validateOpeningSchedule(input: unknown): OpeningSchedule | null 
     for (const day of days.exceptions.keys()) {
         assertNoOverlap(days.rangesOn(day), `ngày ${iso(day).slice(0, 10)}`);
         const followingDay = day + DAY;
-        assertNoOverlap(days.rangesOn(followingDay), `ngày ${iso(followingDay).slice(0, 10)}`);
+        const nextRanges = days.rangesOn(followingDay);
+        // An overnight exception adds no hours to a day already open from midnight to midnight.
+        // The full day's own intervals are still checked separately.
+        if (!nextRanges.some(range => range.start === 0 && range.end === DAY)) {
+            assertNoOverlap(nextRanges, `ngày ${iso(followingDay).slice(0, 10)}`);
+        }
     }
     return schedule;
 }
@@ -269,6 +278,7 @@ export function evaluateOpeningSchedule(schedule: OpeningSchedule | null, now: D
 
     const clock = zonedClock(timezone);
     const { exceptions, rangesOn } = compileDays(schedule);
+    const startsAt = schedule.startsAt === undefined ? -Infinity : Date.parse(schedule.startsAt);
     const closures = (schedule.temporaryClosures ?? []).map(({ startAt, endAt }) => ({ start: Date.parse(startAt), end: Date.parse(endAt) }));
     const localRanges = new Map<number, Range[]>();
     function rangesForDay(day: number): Range[] {
@@ -280,6 +290,7 @@ export function evaluateOpeningSchedule(schedule: OpeningSchedule | null, now: D
         return ranges;
     }
     function isOpenAt(timestamp: number): boolean {
+        if (timestamp < startsAt) return false;
         if (closures.some(range => range.start <= timestamp && timestamp < range.end)) return false;
         const local = clock.localAt(timestamp);
         const day = Math.floor(local / DAY) * DAY;
@@ -287,26 +298,30 @@ export function evaluateOpeningSchedule(schedule: OpeningSchedule | null, now: D
     }
 
     const timestamp = now.getTime();
-    const today = clock.dayAt(timestamp);
+    const searchFrom = Math.max(timestamp, startsAt);
+    const firstDay = clock.dayAt(searchFrom);
     const isOpen = isOpenAt(timestamp);
     let boundary = Infinity;
     function consider(candidate: number) {
-        if (timestamp < candidate && candidate < boundary && isOpenAt(candidate - 1) !== isOpenAt(candidate)) boundary = candidate;
+        if (timestamp < candidate && searchFrom <= candidate && candidate < boundary
+            && isOpenAt(candidate - 1) !== isOpenAt(candidate)) boundary = candidate;
     }
 
     // Outside exception and closure windows, two weeks cover a full weekly cycle even
     // if a clock change removes a recurring transition in one of those weeks.
     const daysToScan = new Set<number>();
     function addWeeklyWindow(day: number) {
-        if (day < today - DAY) return;
+        if (day < firstDay - DAY) return;
         for (let i = -1; i <= 14; i++) daysToScan.add(day + i * DAY);
     }
-    addWeeklyWindow(today);
+    // Starting within an open interval can create a boundary of its own.
+    consider(startsAt);
+    addWeeklyWindow(firstDay);
     for (const day of exceptions.keys()) addWeeklyWindow(day);
     for (const { start, end } of closures) {
         consider(start);
         consider(end);
-        if (end > timestamp) addWeeklyWindow(clock.dayAt(end));
+        if (end > searchFrom) addWeeklyWindow(clock.dayAt(end));
     }
 
     for (const day of [...daysToScan].sort((a, b) => a - b)) {

@@ -1,7 +1,6 @@
 import {
     DEFAULT_CLOSING_SOON_MINUTES,
     OPENING_WEEKDAYS,
-    OPENING_HOURS_TIMEZONE,
     evaluateOpeningSchedule,
     formatOpeningLocalDateTime,
     parseOpeningLocalDateTime,
@@ -16,15 +15,47 @@ const STATUS_LABELS = {
     closed: 'Đang đóng cửa',
     'closing-soon': 'Sắp đóng cửa'
 };
+const SCHEDULE_MODES = [
+    ['none', 'Chưa đặt lịch'],
+    ['always', 'Mở 24/7'],
+    ['daily', 'Cùng giờ mỗi ngày'],
+    ['weekly', 'Lịch theo từng ngày']
+];
+
+function sameDailyHours(schedule) {
+    const first = schedule?.weekly.mon?.[0];
+    return first && OPENING_WEEKDAYS.every(day => {
+        const hours = schedule.weekly[day];
+        return hours?.length === 1 && hours[0].open === first.open && hours[0].close === first.close;
+    }) ? first : null;
+}
+
+function displayDate(value) {
+    return value ? value.split('-').reverse().join('/') : '';
+}
+
+function displayClock(value) {
+    if (value.endsWith(':00.000')) return value.slice(0, 5);
+    return value.replace(/\.000$/, '');
+}
+
+export function formatOpeningMoment(value) {
+    const [date, time] = formatOpeningLocalDateTime(value).split('T');
+    return `${displayClock(time)} ${displayDate(date)}`;
+}
+
+function readDate(value) {
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+    if (!match) throw new Error('Nhập ngày theo định dạng DD/MM/YYYY, ví dụ 15/01/2027.');
+    const [, day, month, year] = match;
+    return `${year}-${month}-${day}`;
+}
 
 export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
     const initial = validateOpeningSchedule(schedule);
     const doc = container.ownerDocument;
     const lifetime = new doc.defaultView.AbortController();
     const { signal } = lifetime;
-    const previewFormat = new Intl.DateTimeFormat('vi-VN', {
-        dateStyle: 'short', timeStyle: 'medium', timeZone: OPENING_HOURS_TIMEZONE
-    });
 
     function node(tag, text, className) {
         const element = doc.createElement(tag);
@@ -50,7 +81,6 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
     function input(parent, caption, type, value = '') {
         const control = node('input');
         control.type = type;
-        if (type === 'datetime-local') control.step = '0.001';
         control.value = value;
         field(parent, caption, control);
         return control;
@@ -68,15 +98,69 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
         return control;
     }
 
+    function dateField(parent, caption, value) {
+        const control = input(parent, caption, 'text', displayDate(value));
+        control.placeholder = 'DD/MM/YYYY';
+        control.maxLength = 10;
+        return control;
+    }
+
+    function clockField(parent, caption, value = '') {
+        const control = input(parent, caption, 'text', value);
+        control.placeholder = 'HH:MM';
+        control.maxLength = 5;
+        return control;
+    }
+
+    function readClock(control) {
+        return control.value.trim().replace(/^(\d):/, '0$1:');
+    }
+
+    function dateTime(parent, caption, value, optional = false) {
+        const group = node('fieldset', undefined, 'hours-moment');
+        group.append(node('legend', caption));
+        const inputs = node('div', undefined, 'form-grid two');
+        group.append(inputs);
+        parent.append(group);
+        const initialWallTime = value ? formatOpeningLocalDateTime(value) : '';
+        const initialDate = initialWallTime.slice(0, 10);
+        const initialClock = displayClock(initialWallTime.slice(11));
+        const hasSeconds = initialClock.length > 5;
+        const date = dateField(inputs, 'Ngày (DD/MM/YYYY)', initialDate);
+        const time = clockField(inputs, hasSeconds ? 'Giờ (24h, có giây)' : 'Giờ (24h)', initialClock);
+        if (hasSeconds) time.maxLength = 12;
+        return {
+            group,
+            date,
+            read() {
+                if (!date.value.trim() && !time.value.trim() && optional) return null;
+                const hhmm = readClock(time);
+                const pattern = hasSeconds ? /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?$/ : /^([01]\d|2[0-3]):[0-5]\d$/;
+                if (!pattern.test(hhmm)) {
+                    throw new Error(`Nhập giờ cho “${caption}” theo định dạng 24 giờ, ví dụ 08:00 hoặc 17:00.`);
+                }
+                const dateValue = readDate(date.value);
+                return dateValue === initialDate && hhmm === initialClock ? value : parseOpeningLocalDateTime(`${dateValue}T${hhmm}`);
+            }
+        };
+    }
+
     const root = node('section', undefined, 'portal-v3-opening-hours stack-form');
     root.lang = 'vi';
-    const enabled = node('input');
-    enabled.type = 'checkbox';
-    enabled.checked = initial !== null;
-    field(root, 'Dùng lịch hoạt động', enabled).className = 'toggle-line';
-    const fields = node('fieldset', undefined, 'form-grid');
-    fields.append(node('legend', 'Lịch hoạt động theo giờ Việt Nam'));
+    const dailyHours = sameDailyHours(initial);
+    const useAlways = dailyHours?.open === '00:00' && dailyHours.close === '24:00';
+    const mode = select(root, 'Loại lịch hoạt động', SCHEDULE_MODES,
+        initial === null ? 'none' : useAlways ? 'always' : dailyHours ? 'daily' : 'weekly');
+    const fields = node('fieldset', undefined, 'form-grid hours-settings');
+    fields.append(node('legend', 'Lịch áp dụng · Giờ Việt Nam (UTC+7)'));
     root.append(fields);
+    const daily = node('fieldset', undefined, 'form-grid two');
+    daily.append(node('legend', 'Khung giờ hằng ngày'));
+    const dailyOpen = clockField(daily, 'Giờ mở hằng ngày', dailyHours?.open ?? '08:00');
+    const dailyClose = clockField(daily, 'Giờ đóng hằng ngày', dailyHours?.close ?? '17:00');
+    fields.append(daily);
+    const launch = dateTime(fields, 'Khai trương từ (không bắt buộc)', initial?.startsAt, true);
+    launch.group.append(node('p', 'Trước mốc này cửa hàng hiển thị đóng cửa. Từ mốc này, áp dụng lịch đã chọn. Dùng ngày ngoại lệ nếu ngày khai trương có khung giờ riêng.', 'hours-help'));
     const message = node('p', '', 'form-message error');
     message.setAttribute('role', 'alert');
     const previewResult = node('p', '', 'form-message');
@@ -87,14 +171,7 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
         previewResult.textContent = '';
     }
 
-    function syncEnabled() {
-        fields.hidden = !enabled.checked;
-        fields.disabled = !enabled.checked;
-    }
-
     root.addEventListener('input', markChanged, { signal });
-    enabled.addEventListener('change', syncEnabled, { signal });
-    syncEnabled();
 
     function intervalList(parent, initialIntervals, context) {
         const list = node('div', undefined, 'form-grid');
@@ -108,10 +185,8 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
 
         function addInterval(interval = {}) {
             const row = node('div', undefined, 'form-grid three');
-            const open = input(row, 'Giờ mở', 'text', interval.open);
-            const close = input(row, 'Giờ đóng', 'text', interval.close);
-            open.placeholder = close.placeholder = 'HH:MM';
-            open.maxLength = close.maxLength = 5;
+            const open = clockField(row, 'Giờ mở', interval.open);
+            const close = clockField(row, 'Giờ đóng', interval.close);
             const controls = { open, close };
             const remove = button('Xóa khung giờ', () => {
                 rows.delete(controls);
@@ -134,7 +209,7 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
 
         set(initialIntervals);
         return {
-            get: () => Array.from(rows, ({ open, close }) => ({ open: open.value.trim(), close: close.value.trim() })),
+            get: () => Array.from(rows, ({ open, close }) => ({ open: readClock(open), close: readClock(close) })),
             set
         };
     }
@@ -142,7 +217,7 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
     const week = node('fieldset', undefined, 'form-grid');
     week.append(
         node('legend', 'Lịch tuần'),
-        node('p', 'Nhập 22:00 đến 02:00 cho ca qua đêm. Nhập 00:00 đến 24:00 để mở cả ngày.', 'field-help')
+        node('p', 'Ngày không có khung giờ được tính là đóng cửa. Dùng 22:00–02:00 cho ca qua đêm, hoặc 00:00–24:00 cho cả ngày.', 'hours-help')
     );
     const weekly = new Map(DAY_OPTIONS.map(([day, label]) => {
         const group = node('fieldset', undefined, 'form-grid');
@@ -162,6 +237,30 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
     }));
     week.append(copyControls);
     fields.append(week);
+    let previousMode = mode.value;
+    let editedWeek = previousMode === 'weekly';
+    week.addEventListener('input', () => { editedWeek = true; }, { signal });
+    week.addEventListener('click', event => {
+        if (event.target.closest('button')) editedWeek = true;
+    }, { signal });
+    function syncMode() {
+        if (mode.value === 'weekly' && !editedWeek && ['always', 'daily'].includes(previousMode)) {
+            const interval = previousMode === 'always' ? { open: '00:00', close: '24:00' }
+                : { open: readClock(dailyOpen), close: readClock(dailyClose) };
+            for (const editor of weekly.values()) editor.set([interval]);
+        }
+        previousMode = mode.value;
+        fields.hidden = fields.disabled = mode.value === 'none';
+        daily.hidden = daily.disabled = mode.value !== 'daily';
+        week.hidden = week.disabled = mode.value !== 'weekly';
+    }
+    mode.addEventListener('change', syncMode, { signal });
+    syncMode();
+    const advanced = node('details', undefined, 'v3-details');
+    advanced.append(node('summary', 'Ngày ngoại lệ, đóng tạm và báo sắp đóng cửa'));
+    const advancedFields = node('div', undefined, 'stack-form');
+    advanced.append(advancedFields);
+    fields.append(advanced);
 
     function editableList(title, help, addLabel, removeLabel, items, render) {
         const group = node('fieldset', undefined, 'form-grid');
@@ -172,7 +271,7 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
             markChanged();
         });
         group.append(node('legend', title), node('p', help, 'field-help'), list, add);
-        fields.append(group);
+        advancedFields.append(group);
 
         function addItem(value = {}) {
             const row = node('div', undefined, 'form-grid');
@@ -195,7 +294,7 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
     const readExceptions = editableList(
         'Ngày lễ và ngày ngoại lệ', 'Lịch của ngày ngoại lệ thay lịch tuần và ca kéo dài từ hôm trước.',
         'Thêm ngày ngoại lệ', 'Xóa ngày ngoại lệ', initial?.exceptions ?? [], (row, value) => {
-            const date = input(row, 'Ngày ngoại lệ', 'date', value.date);
+            const date = dateField(row, 'Ngày ngoại lệ (DD/MM/YYYY)', value.date);
             const mode = select(row, 'Cách áp dụng', [['closed', 'Đóng cả ngày'], ['hours', 'Dùng khung giờ riêng']], value.closed === true || !value.date ? 'closed' : 'hours');
             const group = node('fieldset', undefined, 'form-grid');
             group.append(node('legend', 'Khung giờ riêng'));
@@ -209,7 +308,7 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
             syncMode();
             return {
                 first: date,
-                read: () => mode.value === 'closed' ? { date: date.value, closed: true } : { date: date.value, intervals: intervals.get() }
+                read: () => mode.value === 'closed' ? { date: readDate(date.value), closed: true } : { date: readDate(date.value), intervals: intervals.get() }
             };
         }
     );
@@ -217,49 +316,58 @@ export function mountOpeningHoursEditor(container, { schedule = null } = {}) {
     const readClosures = editableList(
         'Đóng cửa tạm thời', 'Khoảng đóng tạm được ưu tiên hơn lịch tuần và ngày ngoại lệ.',
         'Thêm khoảng đóng tạm', 'Xóa khoảng đóng tạm', initial?.temporaryClosures ?? [], (row, value) => {
-            const start = input(row, 'Bắt đầu đóng tạm', 'datetime-local', value.startAt ? formatOpeningLocalDateTime(value.startAt) : '');
-            const end = input(row, 'Kết thúc đóng tạm', 'datetime-local', value.endAt ? formatOpeningLocalDateTime(value.endAt) : '');
+            const start = dateTime(row, 'Bắt đầu đóng tạm', value.startAt);
+            const end = dateTime(row, 'Kết thúc đóng tạm', value.endAt);
             return {
-                first: start,
-                read: () => ({ startAt: parseOpeningLocalDateTime(start.value), endAt: parseOpeningLocalDateTime(end.value) })
+                first: start.date,
+                read: () => ({ startAt: start.read(), endAt: end.read() })
             };
         }
     );
 
-    const threshold = input(fields, 'Báo sắp đóng cửa trước bao nhiêu phút', 'number', initial?.closingSoonMinutes ?? DEFAULT_CLOSING_SOON_MINUTES);
+    const threshold = input(advancedFields, 'Báo sắp đóng cửa trước bao nhiêu phút', 'number', initial?.closingSoonMinutes ?? DEFAULT_CLOSING_SOON_MINUTES);
     threshold.min = '0';
     threshold.max = '1440';
     threshold.step = '1';
-    fields.append(node('p', 'Nhập 0 để tắt trạng thái sắp đóng cửa.', 'field-help'));
+    advancedFields.append(node('p', 'Nhập 0 để tắt trạng thái sắp đóng cửa.', 'hours-help'));
 
     function getValue() {
         message.textContent = '';
-        if (!enabled.checked) return null;
+        if (mode.value === 'none') return null;
         try {
+            const startsAt = launch.read();
+            const interval = mode.value === 'always' ? { open: '00:00', close: '24:00' }
+                : { open: readClock(dailyOpen), close: readClock(dailyClose) };
+            const weeklyHours = mode.value === 'weekly'
+                ? Object.fromEntries(Array.from(weekly, ([day, editor]) => [day, editor.get()]))
+                : Object.fromEntries(OPENING_WEEKDAYS.map(day => [day, [interval]]));
             return validateOpeningSchedule({
-                weekly: Object.fromEntries(Array.from(weekly, ([day, editor]) => [day, editor.get()])),
+                weekly: weeklyHours,
+                ...(startsAt ? { startsAt } : {}),
                 exceptions: readExceptions(),
                 temporaryClosures: readClosures(),
                 closingSoonMinutes: threshold.valueAsNumber
             });
         } catch (error) {
+            if (/ngoại lệ|đóng tạm|ngày \d{4}-\d{2}-\d{2}/i.test(error.message)) advanced.open = true;
             message.textContent = error.message;
             throw error;
         }
     }
 
-    const preview = node('fieldset', undefined, 'form-grid');
-    preview.append(node('legend', 'Xem trước theo giờ Việt Nam'));
-    const previewTime = input(preview, 'Thời điểm xem trước', 'datetime-local');
+    const preview = node('div', undefined, 'form-grid');
+    const nowAtMinute = new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString();
+    const previewTime = dateTime(preview, 'Thời điểm xem trước', nowAtMinute);
+    previewTime.group.append(node('p', 'Chỉ kiểm tra trạng thái tại mốc giờ Việt Nam này. Lịch hoạt động không thay đổi.', 'hours-help'));
     preview.append(button('Xem trạng thái', () => {
         markChanged();
         try {
             const value = getValue();
-            const now = new Date(parseOpeningLocalDateTime(previewTime.value));
+            const now = new Date(previewTime.read());
             const result = evaluateOpeningSchedule(value, now);
             previewResult.textContent = STATUS_LABELS[result.state];
             if (result.nextChangeAt) {
-                previewResult.textContent += ` · Mốc thay đổi tiếp theo lúc ${previewFormat.format(new Date(result.nextChangeAt))}`;
+                previewResult.textContent += ` · Mốc thay đổi tiếp theo lúc ${formatOpeningMoment(result.nextChangeAt)}`;
             }
         } catch (error) {
             message.textContent = error.message;

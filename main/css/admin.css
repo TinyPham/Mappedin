@@ -722,6 +722,19 @@ button:disabled { cursor: default; opacity: .5; }
   margin-bottom: 0.85rem;
 }
 
+.portal-v3-opening-hours fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.portal-v3-opening-hours legend { padding-inline: 5px; color: var(--portal-heading); font-size: 13px; font-weight: 700; }
+.portal-v3-opening-hours :is(.hours-settings, .hours-moment) { background: var(--surface-soft); }
+.portal-v3-opening-hours .hours-help, .gallery-editor .gallery-license-help { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.gallery-editor .gallery-license-help { margin-bottom: 10px; }
+.portal-v3-opening-hours .form-message:empty { display: none; }
+
 .account-permission-table th:first-child { text-align: left; }
 .account-permission-table td { text-align: center; }
 .account-permission-table input[type="checkbox"] { width: 18px; height: 18px; accent-color: #2c507b; }

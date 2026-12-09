@@ -193,6 +193,22 @@ test('scheduled partner changes preserve the draft until a publisher applies the
     assert.deepEqual(JSON.parse(f.state.drafts.get(`place:${placeA}`).ContentJson),{descriptions:{vi:'Scheduled'}});
 });
 
+test('a proposed future opening survives payload integrity checks and draft application',async()=>{
+    const {repository:r,state}=fixture();
+    const grant=await r.issueAccess(issuer,partnerA,[placeA],[],at);
+    const [place]=(await r.overview(grant.token,at)).places;
+    const weekly={mon:[{open:'08:00',close:'18:00'}]};
+    const schedule={weekly,startsAt:'2027-01-04T08:00:15.123+07:00'};
+    const submitted=await r.submit(grant.token,placeA,'opening-hours',schedule,place.revision,place.baseVersion,at);
+    const id=submitted.proposal.id;
+    const canonical={weekly,exceptions:[],temporaryClosures:[],closingSoonMinutes:30,startsAt:'2027-01-04T01:00:15.123Z'};
+    assert.deepEqual(JSON.parse(state.proposals.get(id).PayloadJson),{kind:'opening-hours',value:canonical});
+    const approved=await r.review(reviewer,id,'approve',submitted.proposal.revision,at);
+    await r.review(publisher,id,'apply',approved.proposal.revision,at);
+    assert.deepEqual(JSON.parse(state.drafts.get(`place:${placeA}`).ContentJson).schedule,canonical);
+    assert.deepEqual((await r.overview(grant.token,at)).places[0].schedule,canonical);
+});
+
 test('loopback routes fail closed without a trial flag, same origin, bearer, or database staff session',async t=>{
     const f=fixture(),app=express();
     app.use(express.json());
@@ -237,12 +253,17 @@ test('loopback routes fail closed without a trial flag, same origin, bearer, or 
     await code(await call(api+'/proposals',{...auth,'Sec-Fetch-Site':'cross-site'},body),403,'SAME_ORIGIN_REQUIRED');
     await code(await call(api+'/proposals',auth,body),400,'INVALID_INPUT');
     await code(await call(api+'/proposals',auth,{...body,expectedBaseVersion:place.baseVersion,role:'admin'}),400,'INVALID_INPUT');
-    const submitted=await call(api+'/proposals',auth,{...body,expectedBaseVersion:place.baseVersion});
+    const startsAt='2027-01-04T08:00:15.123+07:00';
+    const submitted=await call(api+'/proposals',auth,{
+        ...body,kind:'opening-hours',value:{weekly:{},startsAt},expectedBaseVersion:place.baseVersion
+    });
     assert.equal(submitted.status,201);
     const {proposal}=await submitted.json();
     const detail=await call(admin+'/proposals/'+proposal.id,staffHeaders);
     assert.equal(detail.status,200);
-    assert.deepEqual((await detail.json()).comparison.base.value,{vi:'Original'});
+    const reviewed=await detail.json();
+    assert.deepEqual(reviewed.comparison.base.value,{schedule:null,legacyHours:'08:00–18:00'});
+    assert.equal(reviewed.payload.value.startsAt,'2027-01-04T01:00:15.123Z');
     assert.equal((await call(admin+'/proposals/'+proposal.id,auth)).status,401);
     f.setDatabase('MappedIn3DModels');
     await code(await call(api,auth),503,'STAGING_ONLY');

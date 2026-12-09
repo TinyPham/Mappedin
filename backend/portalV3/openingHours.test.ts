@@ -65,6 +65,14 @@ test('special hours own their local date and can extend into a regular day', () 
     assert.equal(at(schedule, '2026-11-24T20:00:00Z').state, 'closed');
 });
 
+test('an overnight exception can lead back into a 24-hour day without a new transition', () => {
+    const schedule = { weekly: alwaysOpen,
+        exceptions: [{ date: '2026-11-24', intervals: [hours('22:00', '02:00')] }] };
+    assert.equal(at(schedule, '2026-11-24T14:59:00Z').nextChangeAt, '2026-11-24T15:00:00.000Z');
+    assert.equal(at(schedule, '2026-11-24T15:00:00Z').state, 'open');
+    assert.equal(at(schedule, '2026-11-24T15:00:00Z').nextChangeAt, null);
+});
+
 test('finds distant schedule changes and gives temporary closures priority', () => {
     const schedule = {
         weekly: alwaysOpen,
@@ -84,6 +92,65 @@ test('finds a special opening months ahead on an otherwise closed schedule', () 
     assert.equal(at(schedule, '2026-11-25T00:00:00Z').nextChangeAt, '2027-03-09T03:00:00.000Z');
 });
 
+test('a future start opens a 24/7 schedule at the exact instant', () => {
+    const startsAt = '2030-01-07T03:00:00.123Z';
+    const schedule = { weekly: alwaysOpen, startsAt };
+    assert.deepEqual(at(schedule, '2026-11-25T00:00:00Z'), {
+        state: 'closed', nextChangeAt: startsAt, asOf: '2026-11-25T00:00:00.000Z'
+    });
+    assert.equal(at(schedule, '2030-01-07T03:00:00.122Z').nextChangeAt, startsAt);
+    assert.deepEqual(at(schedule, startsAt), { state: 'open', nextChangeAt: null, asOf: startsAt });
+});
+
+test('a start time inside a shift preserves its closing-soon and closing boundaries', () => {
+    const startsAt = '2026-11-23T04:45:00.123Z';
+    const schedule = { weekly: { mon: [hours('09:00', '12:00')] }, startsAt };
+    assert.equal(at(schedule, '2026-11-23T02:00:00Z').nextChangeAt, startsAt);
+    assert.deepEqual(at(schedule, startsAt), {
+        state: 'closing-soon', nextChangeAt: '2026-11-23T05:00:00.000Z', asOf: startsAt
+    });
+});
+
+test('finds the next weekly shift after a distant start that falls outside opening hours', () => {
+    const schedule = { weekly: { mon: [hours('09:00', '12:00')] }, startsAt: '2030-01-07T06:00:00Z' };
+    assert.equal(at(schedule, '2026-11-25T00:00:00Z').nextChangeAt, '2030-01-14T02:00:00.000Z');
+});
+
+test('skips weekly openings blocked by a temporary closure and a closed exception after the start', () => {
+    const schedule = {
+        weekly: { mon: [hours('09:00', '12:00')] },
+        startsAt: '2030-01-07T03:00:00Z',
+        temporaryClosures: [{ startAt: '2029-12-01T00:00:00Z', endAt: '2030-02-04T05:00:00Z' }],
+        exceptions: [{ date: '2030-02-11', closed: true }]
+    };
+    for (const now of ['2026-11-25T00:00:00Z', schedule.startsAt]) {
+        assert.equal(at(schedule, now).nextChangeAt, '2030-02-18T02:00:00.000Z');
+    }
+});
+
+test('ends a temporary closure at the first actual opening when the start was blocked', () => {
+    const endAt = '2030-01-07T04:00:00.456Z';
+    const schedule = {
+        weekly: alwaysOpen, startsAt: '2030-01-07T03:00:00Z',
+        temporaryClosures: [{ startAt: '2030-01-01T00:00:00Z', endAt }]
+    };
+    assert.equal(at(schedule, '2026-11-25T00:00:00Z').nextChangeAt, endAt);
+    assert.equal(at(schedule, endAt).state, 'open');
+});
+
+test('finds a distant exception-only opening after the start and ignores earlier exceptions', () => {
+    const schedule = {
+        weekly: {},
+        startsAt: '2030-01-07T03:00:00Z',
+        exceptions: [
+            { date: '2029-12-01', intervals: [hours('10:00', '12:00')] },
+            { date: '2031-03-09', intervals: [hours('10:00', '12:00')] }
+        ]
+    };
+    assert.equal(at(schedule, '2026-11-25T00:00:00Z').nextChangeAt, '2031-03-09T03:00:00.000Z');
+    assert.equal(at({ ...schedule, exceptions: schedule.exceptions.slice(0, 1) }, '2026-11-25T00:00:00Z').nextChangeAt, null);
+});
+
 test('evaluates wall-clock hours in the supplied timezone during offset changes', () => {
     const schedule = { weekly: { sun: [hours('01:30', '03:30')] }, closingSoonMinutes: 0 };
     assert.equal(at(schedule, '2026-03-08T06:30:00Z', 'America/New_York').nextChangeAt, '2026-03-08T07:30:00.000Z');
@@ -97,6 +164,9 @@ test('round-trips editor timestamps and rejects nonexistent local times', () => 
     const instant = '2026-11-25T14:30:15.123Z';
     assert.equal(formatOpeningLocalDateTime(instant), '2026-11-25T21:30:15.123');
     assert.equal(parseOpeningLocalDateTime(formatOpeningLocalDateTime(instant)), instant);
+    const historical = '1900-01-01T00:00:15.123Z';
+    assert.equal(formatOpeningLocalDateTime(historical), '1900-01-01T07:06:45.123');
+    assert.equal(parseOpeningLocalDateTime(formatOpeningLocalDateTime(historical)), historical);
     assert.equal(parseOpeningLocalDateTime('2026-11-01T01:30', 'America/New_York'), '2026-11-01T05:30:00.000Z');
     assert.throws(() => parseOpeningLocalDateTime('2026-03-08T02:30', 'America/New_York'), { status: 400 });
 });
@@ -114,6 +184,18 @@ test('returns a canonical copy with sorted intervals and UTC closures', () => {
     assert.deepEqual(schedule?.temporaryClosures, [{ startAt: '2026-12-01T01:00:00.000Z', endAt: '2026-12-01T04:00:00.000Z' }]);
     assert.equal(input.weekly.mon[0].open, '13:00');
     assert.deepEqual(validateOpeningSchedule(schedule), schedule);
+});
+
+test('omits an absent start and canonicalizes a timezone-qualified start with millisecond precision', () => {
+    const legacy = { weekly: {}, exceptions: [], temporaryClosures: [], closingSoonMinutes: 30 };
+    assert.deepEqual(validateOpeningSchedule(legacy), legacy);
+    assert.deepEqual(validateOpeningSchedule({ ...legacy, startsAt: undefined }), legacy);
+    const schedule = validateOpeningSchedule({ weekly: {}, startsAt: '2030-01-07T10:30:15.123+07:00' });
+    assert.deepEqual(schedule, { ...legacy, startsAt: '2030-01-07T03:30:15.123Z' });
+    assert.deepEqual(validateOpeningSchedule(JSON.parse(JSON.stringify(schedule))), schedule);
+    for (const startsAt of [null, '', 0, '2030-01-07', '2030-01-07T10:30', '2030-02-29T10:30Z', '0001-01-01T00:00+07:00']) {
+        assert.throws(() => validateOpeningSchedule({ weekly: {}, startsAt }), { status: 400 });
+    }
 });
 
 test('rejects invalid schedules and overnight overlaps on effective days', () => {

@@ -137,8 +137,14 @@ export function mountGalleryEditor(container, { items = [], locale = 'vi', asset
   file.accept = IMAGE_TYPES.join(',');
   const label = field(fields, 'Tên ảnh', { max: 160 });
   const license = field(fields, 'Bằng chứng quyền sử dụng', { max: 500 });
+  label.placeholder = 'Ví dụ: Mặt tiền cửa hàng OOG';
+  license.placeholder = 'Ví dụ: Ảnh do đối tác cung cấp theo email chấp thuận ngày …';
   const alt = field(fields, 'Mô tả ảnh (tiếng Việt)', { max: 200 });
-  upload.append(fields);
+  const licenseHelp = 'Ghi nguồn ảnh và căn cứ được phép đăng để người duyệt đối chiếu. Có thể ghi đơn vị sở hữu ảnh, số văn bản, email chấp thuận hoặc đường dẫn giấy phép.';
+  license.setAttribute('aria-description', licenseHelp);
+  const help = node('p', licenseHelp);
+  help.className = 'gallery-license-help';
+  upload.append(fields, help);
   const uploadButton = button('Tải ảnh lên', () => void startUpload());
   const uploaded = node('div');
   const retry = button('Thử lại', () => void writePending());
@@ -408,8 +414,14 @@ export function mountGalleryEditor(container, { items = [], locale = 'vi', asset
       say('Hãy chọn ảnh PNG, JPEG hoặc WebP tĩnh, dung lượng tối đa 5 MiB.');
       return;
     }
-    if (!label.value.trim() || !license.value.trim()) {
-      say('Hãy nhập tên ảnh và bằng chứng quyền sử dụng.');
+    if (!label.value.trim()) {
+      say('Nhập tên để nhận biết ảnh trong thư viện.');
+      label.focus();
+      return;
+    }
+    if (!license.value.trim()) {
+      say('Ghi nguồn ảnh và căn cứ được phép đăng ảnh.');
+      license.focus();
       return;
     }
     busy = true;
