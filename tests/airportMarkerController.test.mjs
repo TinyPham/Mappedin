@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAirportMarkerController} from '../src/map/airportMarkerController.js';
+import {GROUND_FLOOR_ID} from '../src/config/selectableFloors.js';
 
 const point=(id,name,x=0,floorId='f')=>({id,name,coordinate:{latitude:10,longitude:107+x/109628,floorId}});
 
@@ -35,6 +36,63 @@ function harness(t,objects,{zoom=17,floorId='f',locations={},markerStyles={}}={}
  };
  return {controller,mapView,markerIdToObject,frames,dialogs,selected,removed,markers,camera,flush,click,clickSurface,markups:()=>[...elements.values()].map(e=>e.html),stats:()=>({adds,nameReads,labelClears})};
 }
+
+test('GF category pins stay visible up close and return to normal collision priority at distance', t=>{
+ const floorId=GROUND_FLOOR_ID;
+ const atm=point('atm','ATM',0,floorId);
+ const h=harness(t,[atm],{floorId,zoom:21.5,locations:{atm:{subCategoryId:185,subCategoryIcon:'AirportService/atm.png'}}});
+ h.controller.refresh();
+ assert.match(h.markups()[0],/src="\/icon-category\/AirportService\/atm.png"/);
+ assert.equal(h.markers[0].options.occlude,false);
+ assert.equal(h.markers[0].options.rank,'high');
+ assert.deepEqual(h.markers[0].options.placement,['center','top','bottom']);
+ h.camera(18.5);h.flush();
+ assert.equal(h.markers.at(-1).options.rank,'low');
+ h.camera(19);h.flush();
+ assert.equal(h.markers.at(-1).options.rank,'high');
+ h.mapView.currentFloor={id:'f'};
+ h.controller.refresh();
+ assert.equal(h.controller.count(),0);
+});
+
+test('GF hall and service road use catalogue icons instead of photos',t=>{
+ const floorId=GROUND_FLOOR_ID;
+ const h=harness(t,[point('hall','Sảnh đến',0,floorId),point('road','Đường công vụ',50,floorId)],
+   {floorId,zoom:21,locations:{hall:{AreaListID:99},road:{AreaListID:101}}});
+ h.controller.refresh();
+ const html=h.markups().join('');
+ assert.match(html,/arrivalflightprocedures.png/);
+ assert.match(html,/airportservice.png/);
+});
+
+test('opening a GF result keeps its exact icon visible until the panel closes', t=>{
+ const floorId=GROUND_FLOOR_ID;
+ const h=harness(t,[point('left','ATM',0,floorId),point('right','ATM',20,floorId)],{floorId,zoom:17});
+ h.controller.refresh();
+ h.controller.setFocusedId('right');
+ assert.equal(h.controller.count(),1);
+ assert.equal(h.markers.at(-1).options.rank,'always-visible');
+ assert.equal(h.markerIdToObject.get(h.markers.at(-1).id).id,'right');
+ h.camera(21.5); h.flush();
+ const active=()=>h.markers.filter(m=>!h.removed.includes(m.id));
+ assert.equal(active().filter(m=>m.options.rank==='always-visible').length,1);
+ h.controller.setFocusedId(null);
+ assert.ok(active().every(m=>m.options.rank==='high'));
+});
+
+test('unassigned GF connections use their own icons while an assigned escalator keeps its category', t=>{
+ const floorId=GROUND_FLOOR_ID;
+ const lift={...point('lift','P1A',0,floorId),type:'elevator'};
+ const stairs={...point('stairs','ST-2F',50,floorId),type:'stairs'};
+ const escalator={...point('esc','Escalator',100,floorId),type:'stairs'};
+ const h=harness(t,[lift,stairs,escalator],{floorId,zoom:21.5,locations:{esc:{subCategoryId:62,subCategoryIcon:'Connection/escalator.png'}}});
+ h.controller.refresh();
+ const html=h.markups().join('');
+ assert.match(html,/Connection\/elevator.png/);
+ assert.match(html,/stairs.svg/);
+ assert.match(html,/Connection\/escalator.png/);
+ assert.doesNotMatch(html,/information.png|wc.png/);
+});
 
 test('raised icons use DOM clicks without leaving SDK hit boxes on the original map surfaces',t=>{
  const objects=[point('s_sbd','A1'),point('s_checkin','A5',30),point('s_sup','SUP Desk',60),point('s_wc','WC',90)];

@@ -19,7 +19,7 @@ import { parseOverviewFloorSyncPayload } from './overviewFloorSync';
 
 (() => {
   assert.throws(() => parseOverviewFloorSyncPayload({
-    overviewFloorId: 'm_dae8f26a40f6017f'
+    overviewFloorId: 'm_ac567aa0069af653'
   }), /must start with f_/i);
 })();
 

@@ -1,3 +1,10 @@
+// An error payload must not prevent the panel from rendering cached init-data.
+export async function readCategoryRows(response) {
+  if (!response.ok) return [];
+  const rows = await response.json();
+  return Array.isArray(rows) ? rows : [];
+}
+
 function normalizeFloorId(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();

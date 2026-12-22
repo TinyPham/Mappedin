@@ -168,7 +168,7 @@ subcategory_data = [
 
 # Floor Data
 floor_data = [
-    ('GF', 'm_dae8f26a40f6017f', 1, 'Tầng trệt', 'Ground Floor', '底楼', '1階', '지상층'),
+    ('GF', 'm_ac567aa0069af653', 1, 'Tầng trệt', 'Ground Floor', '底楼', '1階', '지상층'),
     ('1F', 'm_41a38d6d0411d397', 2, 'Tầng 1 - Đến', '1F - Arrival', '1层', '1階', '1층'),
     ('2F', 'm_d4b5674c0b15e099', 3, 'Tầng 2 - Đi', '2F - Departure', '2层', '2階', '2층'),
     ('3F', 'm_1523f7dcde647c40', 4, 'Tầng 3 - Check-in', '3F - Check-in', '3层', '3階', '3층'),

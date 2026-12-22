@@ -1,3 +1,4 @@
+import { GROUND_FLOOR_ID } from '../config/selectableFloors.js';
 import configured from '../config/arrivalGateEntries.json' with {type:'json'};
 import {normalizeJourneyCoordinate,journeyDistanceMeters} from './fullJourneyRouting.js';
 
@@ -9,7 +10,7 @@ export function resolveArrivalGateProjection(gate,{arrivalFloorId=configured.arr
  if(!position||!arrivalFloorId)return null;
  // Ground-floor gates must use their actual named bus-arrivals entry;
  // projecting a numbered departure door upstairs would erase its DGATE role.
- if(position.floorId==='m_dae8f26a40f6017f')return null;
+ if(position.floorId===GROUND_FLOOR_ID)return null;
  const id=gate?.id||gate?.mappedinId;
  const entry=entries?.[id];
  const target=entry?normalizeJourneyCoordinate(entry):{...position,floorId:arrivalFloorId};

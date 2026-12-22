@@ -73,7 +73,7 @@ PRINT N'✅ Translation_SubCategories created';
 -- 4. LOCATION TRANSLATIONS (Map Objects with MappedinId)
 CREATE TABLE [dbo].[Translation_Locations] (
     [LocationId] BIGINT IDENTITY(1,1) NOT NULL,
-    [MappedinId] VARCHAR(100) NULL,             -- s_dea0b3d07f4eb13c
+    [MappedinId] VARCHAR(100) NULL,             -- s_ba1b15a610401dbb
     [LocationType] VARCHAR(50) NULL,            -- 'room', 'poi', 'area'
     [CategoryId] INT NULL,                      -- Optional category link
     [VN] NVARCHAR(500) NOT NULL,               -- Vietnamese
@@ -93,7 +93,7 @@ PRINT N'✅ Translation_Locations created';
 -- 5. FLOOR TRANSLATIONS
 CREATE TABLE [dbo].[Translation_Floors] (
     [FloorId] INT IDENTITY(1,1) NOT NULL,
-    [MappedinId] VARCHAR(100) NULL,             -- m_dae8f26a40f6017f
+    [MappedinId] VARCHAR(100) NULL,             -- m_ac567aa0069af653
     [FloorCode] VARCHAR(20) NULL,               -- 'GF', '1F', '2F', '3F', 'ROOF'
     [SortOrder] INT DEFAULT 0,
     [VN] NVARCHAR(255) NOT NULL,               -- Vietnamese

@@ -6,16 +6,16 @@
   "gates": [
     {
       "gateNo": 1,
-      "mappedinId": "e_1ac11b3beb89c85f",
-      "floorId": "m_dae8f26a40f6017f",
+      "mappedinId": "e_eee0d45b9634afbb",
+      "floorId": "m_ac567aa0069af653",
       "accessRole": "departure",
       "trafficClass": "domestic",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
       "gateNo": 2,
-      "mappedinId": "e_61fb2f9333e9f6eb",
-      "floorId": "m_dae8f26a40f6017f",
+      "mappedinId": "e_46fe592776a4913d",
+      "floorId": "m_ac567aa0069af653",
       "accessRole": "departure",
       "trafficClass": "domestic",
       "source": "database-gate-map+user-floor1-correction"
@@ -142,40 +142,40 @@
     },
     {
       "gateNo": 18,
-      "mappedinId": "e_ffa8785fbbf8f380",
-      "floorId": "m_dae8f26a40f6017f",
+      "mappedinId": "e_ede914deaec3524f",
+      "floorId": "m_ac567aa0069af653",
       "accessRole": "departure",
       "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
       "gateNo": 19,
-      "mappedinId": "e_c5f8906f747bcd04",
-      "floorId": "m_dae8f26a40f6017f",
+      "mappedinId": "e_5b5e9194e18c4cb1",
+      "floorId": "m_ac567aa0069af653",
       "accessRole": "departure",
       "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
       "gateNo": 20,
-      "mappedinId": "e_e5ecd84f77bfb5a5",
-      "floorId": "m_dae8f26a40f6017f",
+      "mappedinId": "e_72feb91f1dd28ddd",
+      "floorId": "m_ac567aa0069af653",
       "accessRole": "departure",
       "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
       "gateNo": 21,
-      "mappedinId": "e_b827a9a63872f1bc",
-      "floorId": "m_dae8f26a40f6017f",
+      "mappedinId": "e_45f4a21460fd4cda",
+      "floorId": "m_ac567aa0069af653",
       "accessRole": "departure",
       "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"
     },
     {
       "gateNo": 22,
-      "mappedinId": "e_1277e6948a3b43be",
-      "floorId": "m_dae8f26a40f6017f",
+      "mappedinId": "e_2cc0d8bb27e6e5ad",
+      "floorId": "m_ac567aa0069af653",
       "accessRole": "departure",
       "trafficClass": "international",
       "source": "database-gate-map+user-floor1-correction"

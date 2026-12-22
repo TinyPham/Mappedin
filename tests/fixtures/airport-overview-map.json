@@ -2,7 +2,7 @@
   "description": "Minimal T1 overview geometry fixture extracted from the 2026-10-12 map position audit. Positions only; no SDK credentials or routing graph.",
   "floors": [
     {
-      "id": "m_dae8f26a40f6017f",
+      "id": "m_ac567aa0069af653",
       "name": "Tầng trệt (GF)"
     },
     {
@@ -20,26 +20,26 @@
   ],
   "rows": [
     {
-      "id": "s_0e839cef7e3fec34",
+      "id": "s_44147e44d4bef4ff",
       "type": "space",
       "name": "Phòng chờ ga đi quốc nội",
       "coordinate": {
         "latitude": 10.771976968032003,
         "longitude": 107.0378425296745,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "s_6cc860e82ef2201f",
+      "id": "s_e80e7f9dc0d46be0",
       "type": "space",
       "name": "Phòng chờ ga đi quốc tế",
       "coordinate": {
         "latitude": 10.775347840183235,
         "longitude": 107.0390479755503,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
       "id": "s_c49e458806dc7775",
@@ -2867,15 +2867,15 @@
       "floorId": "m_41a38d6d0411d397"
     },
     {
-      "id": "s_d3e768ad2c0abcb9",
+      "id": "s_16282a9fec0efd34",
       "type": "point-of-interest",
       "name": "Sảnh đến",
       "coordinate": {
         "latitude": 10.77309529768295,
         "longitude": 107.04073018085646,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
       "id": "s_4ace75481f12c846",
@@ -2988,147 +2988,147 @@
       "floorId": "m_1523f7dcde647c40"
     },
     {
-      "id": "e_526ae0f4146d9a93",
+      "id": "e_8465f953ea7e46b1",
       "type": "door",
       "name": "Cửa ra vào sảnh A1",
       "coordinate": {
         "latitude": 10.772050754675663,
         "longitude": 107.03973633049624,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_c00cbde4ee9fc417",
+      "id": "e_9f6706db11ca70a6",
       "type": "door",
       "name": "Cửa ra vào sảnh A3",
       "coordinate": {
         "latitude": 10.772974132324391,
         "longitude": 107.04081253431315,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_2c21bde269b0c433",
+      "id": "e_78d53d03c950c31d",
       "type": "door",
       "name": "Cửa ra vào sảnh A4",
       "coordinate": {
         "latitude": 10.773032135200229,
         "longitude": 107.04089252574411,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_ca6ffbeb3ce36b08",
+      "id": "e_46baa9b936e058c8",
       "type": "door",
       "name": "Cửa ra vào sảnh A6",
       "coordinate": {
         "latitude": 10.773778772662245,
         "longitude": 107.04210297076918,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_b827a9a63872f1bc",
+      "id": "e_45f4a21460fd4cda",
       "type": "door",
       "name": "Cửa ra tàu bay 21",
       "coordinate": {
         "latitude": 10.775443532274366,
         "longitude": 107.0388434579869,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_1277e6948a3b43be",
+      "id": "e_2cc0d8bb27e6e5ad",
       "type": "door",
       "name": "Cửa ra tàu bay 22",
       "coordinate": {
         "latitude": 10.775573477872838,
         "longitude": 107.0390686394,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_e5ecd84f77bfb5a5",
+      "id": "e_72feb91f1dd28ddd",
       "type": "door",
       "name": "Cửa ra tàu bay 20",
       "coordinate": {
         "latitude": 10.775411306413655,
         "longitude": 107.03886786392897,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_ffa8785fbbf8f380",
+      "id": "e_ede914deaec3524f",
       "type": "door",
       "name": "Cửa ra tàu bay 18",
       "coordinate": {
         "latitude": 10.775136236251516,
         "longitude": 107.03926187817127,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_c5f8906f747bcd04",
+      "id": "e_5b5e9194e18c4cb1",
       "type": "door",
       "name": "Cửa ra tàu bay 19",
       "coordinate": {
         "latitude": 10.775112204078379,
         "longitude": 107.03922869690717,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_61fb2f9333e9f6eb",
+      "id": "e_46fe592776a4913d",
       "type": "door",
       "name": "Cửa ra tàu bay 2",
       "coordinate": {
         "latitude": 10.77190302632694,
         "longitude": 107.03774056169947,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_1ac11b3beb89c85f",
+      "id": "e_eee0d45b9634afbb",
       "type": "door",
       "name": "Cửa ra tàu bay 1",
       "coordinate": {
         "latitude": 10.7719384110978,
         "longitude": 107.03800982005687,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_5b7fcc203470b674",
+      "id": "e_c71c7b2f1593904a",
       "type": "door",
       "name": "Cửa ra vào sảnh A5",
       "coordinate": {
         "latitude": 10.773345480454303,
         "longitude": 107.04134957888022,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
-      "id": "e_110b3ce338784074",
+      "id": "e_99359525955062b4",
       "type": "door",
       "name": "Cửa ra vào sảnh A2",
       "coordinate": {
         "latitude": 10.772634354945453,
         "longitude": 107.04037711475273,
-        "floorId": "m_dae8f26a40f6017f"
+        "floorId": "m_ac567aa0069af653"
       },
-      "floorId": "m_dae8f26a40f6017f"
+      "floorId": "m_ac567aa0069af653"
     },
     {
       "id": "e_39744365a4936660",
@@ -3754,7 +3754,7 @@
         {
           "latitude": 10.7734199,
           "longitude": 107.0414013,
-          "floorId": "m_dae8f26a40f6017f"
+          "floorId": "m_ac567aa0069af653"
         },
         {
           "latitude": 10.7735406,

@@ -105,7 +105,7 @@ ui_data = [
 # ==========================================
 # (FloorId, MappedinId, FloorCode, SortOrder, VN, EN, ZH, JA, KO)
 floors = [
-    (1, 'm_dae8f26a40f6017f', 'GF', 1, 'Tầng trệt', 'Ground Floor', '底楼', '1階', '지상층'),
+    (1, 'm_ac567aa0069af653', 'GF', 1, 'Tầng trệt', 'Ground Floor', '底楼', '1階', '지상층'),
     (2, 'm_41a38d6d0411d397', '1F', 2, 'Tầng 1', '1st Floor', '1层', '1階', '1층'),
     (3, 'm_d4b5674c0b15e099', '2F', 3, 'Tầng 2', '2nd Floor', '2层', '2階', '2층'),
     (4, 'm_1523f7dcde647c40', '3F', 4, 'Tầng 3', '3rd Floor', '3层', '3階', '3층'),

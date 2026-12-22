@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { PASSENGER_FLOOR_IDS } from '../src/config/selectableFloors.js';
+import { GROUND_FLOOR_ID } from '../src/config/selectableFloors.js';
 
 import {
   aggregateNavigationLegs,
@@ -439,10 +439,10 @@ test('uses previous route floor as current floor when enter connection coordinat
 test('A1 GF to D2 and B19 on 3F to Gate 4 on 2F keeps each connection direction local', () => {
   const third = 'm_1523f7dcde647c40';
   const second = 'm_d4b5674c0b15e099';
-  const names = { [PASSENGER_FLOOR_IDS[0]]: 'GF', [third]: '3F', [second]: '2F' };
+  const names = { [GROUND_FLOOR_ID]: 'GF', [third]: '3F', [second]: '2F' };
   const formatter = createInstructionFormatter({ getFloorName: (id) => names[id] });
   const instructions = [
-    { action: { type: 'departure' }, coordinate: { floorId: PASSENGER_FLOOR_IDS[0] } },
+    { action: { type: 'departure' }, coordinate: { floorId: GROUND_FLOOR_ID } },
     { action: { type: 'ENTER', connection: elevator }, coordinate: { floorId: third } },
     { action: { type: 'EXIT', connection: elevator }, coordinate: { floorId: third } },
     ...['D2', 'B19'].flatMap((instruction) => [
@@ -466,7 +466,7 @@ test('A1 GF to D2 and B19 on 3F to Gate 4 on 2F keeps each connection direction 
 
 test('uses the exit floor when the elevator enter coordinate is on an intermediate floor', () => {
   const instructions = [
-    { action: { type: 'departure' }, coordinate: { floorId: PASSENGER_FLOOR_IDS[0] } },
+    { action: { type: 'departure' }, coordinate: { floorId: GROUND_FLOOR_ID } },
     { action: { type: 'takeconnection', connection: elevator }, coordinate: { floorId: 'm_d4b5674c0b15e099' } },
     { action: { type: 'exitconnection', connection: elevator }, coordinate: { floorId: 'm_1523f7dcde647c40' } }
   ];

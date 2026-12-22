@@ -1,3 +1,4 @@
+import { GROUND_FLOOR_ID } from '../config/selectableFloors.js';
 import {selectArrivalMappedAnchor} from './flightTerminalRouting.js';
 import {normalizeJourneyCoordinate,journeyDistanceMeters} from './fullJourneyRouting.js';
 import {resolveArrivalGateProjection} from './arrivalGateProjection.js';
@@ -26,7 +27,7 @@ const fail=message=>{throw new Error(message);};
  * }} [options]
  */
 export async function resolveArrivalTerminalAccess({flight,gate,belt,mode='unspecified',busAreas=[],
- resolveObject,doors=[],getDirections,groundFloorId='m_dae8f26a40f6017f',
+ resolveObject,doors=[],getDirections,groundFloorId=GROUND_FLOOR_ID,
  arrivalFloorId='m_41a38d6d0411d397',maxGapMeters=120,mobility='standard',signal,
  createCoordinate=point=>({...point})}={}){
  if(!['domestic','international'].includes(flight?.TrafficClass))fail('UNKNOWN_TRAFFIC');

@@ -1,168 +1,168 @@
 [
     {
-        "id": "s_dea0b3d07f4eb13c",
+        "id": "s_ba1b15a610401dbb",
         "name": "Nhà vệ sinh (Restroom - Toilet)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_ae8311c5c4a7093e",
+        "id": "s_34a543045c83cc0f",
         "name": "Cửa hàng tiện lợi (convenience store)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_42e9e3758c837e0c",
+        "id": "s_d4b631fca91a39eb",
         "name": "Phòng y tế (Medical Room)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_429137a08e13e068",
+        "id": "s_089635968a23df68",
         "name": "Quầy bán món ăn địa phương (Local food)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_3c287a0ac4e0a4c2",
+        "id": "s_4a512b6be6562d86",
         "name": "Quầy bán món ăn địa phương (Local food)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_b51ee3eb03417ea2",
+        "id": "s_1d4f101dca338c9e",
         "name": "Cửa hàng tiện lợi (convenience store)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_41f27643a59a83b1",
+        "id": "s_faf57431db1aba8d",
         "name": "Phòng cầu nguyện (Prayer Room)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_d349f86e46397d58",
+        "id": "s_23961432f16d81b3",
         "name": "Quầy cà phê (Coffee)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_7209785b40c31ff3",
+        "id": "s_493e180e1a931cee",
         "name": "ATM",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_b046cff71dd5fd66",
+        "id": "s_1707ac870fc53a9b",
         "name": "Quầy thông tin du lịch (Travel Information Support))",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_48c5eb2f2a9cdcef",
+        "id": "s_ec0ec276725c9a43",
         "name": "Quầy bán món tráng miệng (dessert shop)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_67c511131c449faa",
+        "id": "s_dd6c71a6ec4627c2",
         "name": "Nhà vệ sinh (Restroom - Toilet)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_253b06189260056a",
+        "id": "s_7f10d6720c705518",
         "name": "Quầy đồ ăn nhanh (Fast food)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_1e088ccf76cdfda0",
+        "id": "s_73ac70a50579de11",
         "name": "Quầy thu đổi ngoại tệ (Foreign Exchange)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_7b9e39347666083e",
+        "id": "s_f439c05589961ea2",
         "name": "Quầy dịch vụ viễn thông (Telecom)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_ab7d735b5606686b",
+        "id": "s_d189578da92f0d3e",
         "name": "Khu vực nghỉ chờ xe đưa đón khách sạn(Hotel Lounge)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_44700465a4271642",
+        "id": "s_4add3de95388e7e2",
         "name": "Nhà vệ sinh (Restroom - Toilet)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_f2a8c7f9e17bd7f0",
+        "id": "s_881c204943c589d6",
         "name": "Quầy bán đồ ăn (Food Court)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_f26639727936643a",
+        "id": "s_0c8f3519f24d0ae2",
         "name": "Quầy cà phê và bánh ngọt - Khu cách ly (Cafe & Bakery)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_9f653754094f3080",
+        "id": "s_da42627ca62e71cd",
         "name": "Khu vực ghế Massage - Khu cách ly (Massage Chair)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_8ef86c5f67e7a4b5",
+        "id": "s_2a238e903f43f717",
         "name": "Khu vực ghế Massage - Khu cách ly (Massage Chair)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_0e839cef7e3fec34",
+        "id": "s_44147e44d4bef4ff",
         "name": "Khu ga đi nội địa (Domestic Departure Area)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_6cc860e82ef2201f",
+        "id": "s_e80e7f9dc0d46be0",
         "name": "Phòng chờ ga đi quốc tế (International Departure Lounge)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_b9e48319875b983d",
+        "id": "s_f82beb373b24218a",
         "name": "Cổng đến (Arrival gate)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_f7db17aa4d530a32",
+        "id": "s_10b60055d5c6e6a3",
         "name": "Cổng đến (Arrival gate)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_89d47337f8c8bd24",
+        "id": "s_59fe76e4361cc3f9",
         "name": "Nhà vệ sinh (Restroom - Toilet)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_20b034c9c28c7000",
+        "id": "s_aea6296ae986bd4b",
         "name": "Nhà vệ sinh (Restroom - Toilet)",
         "type": "room",
         "floor": "GF"
     },
     {
-        "id": "s_dd4be79a8c172cc1",
+        "id": "s_e106d9a636ba1fba",
         "name": "Quầy cà phê và bánh ngọt (Cafe & Bakery)",
         "type": "room",
         "floor": "GF"
@@ -588,7 +588,7 @@
         "floor": "1F"
     },
     {
-        "id": "s_d3e768ad2c0abcb9",
+        "id": "s_16282a9fec0efd34",
         "name": "Sảnh đến (tầng trệt)",
         "type": "point-of-interest",
         "floor": "GF"
@@ -600,7 +600,7 @@
         "floor": "GF"
     },
     {
-        "id": "s_735bd7669d1ca7af",
+        "id": "s_1da6a4da1a1f94b7",
         "name": "Đường công vụ (Service road)",
         "type": "point-of-interest",
         "floor": "GF"
@@ -636,43 +636,43 @@
         "floor": "1F"
     },
     {
-        "id": "e_b827a9a63872f1bc",
+        "id": "e_45f4a21460fd4cda",
         "name": "Cửa ra tàu bay - 135 (Gate 135)",
         "type": "door",
         "floor": "GF"
     },
     {
-        "id": "e_1277e6948a3b43be",
+        "id": "e_2cc0d8bb27e6e5ad",
         "name": "Cửa ra tàu bay - 136 (Gate 136)",
         "type": "door",
         "floor": "GF"
     },
     {
-        "id": "e_e5ecd84f77bfb5a5",
+        "id": "e_72feb91f1dd28ddd",
         "name": "Cửa ra tàu bay - 134 (Gate 134)",
         "type": "door",
         "floor": "GF"
     },
     {
-        "id": "e_ffa8785fbbf8f380",
+        "id": "e_ede914deaec3524f",
         "name": "Cửa ra tàu bay - 132 (Gate 132)",
         "type": "door",
         "floor": "GF"
     },
     {
-        "id": "e_c5f8906f747bcd04",
+        "id": "e_5b5e9194e18c4cb1",
         "name": "Cửa ra tàu bay - 133 (Gate 133)",
         "type": "door",
         "floor": "GF"
     },
     {
-        "id": "e_61fb2f9333e9f6eb",
+        "id": "e_46fe592776a4913d",
         "name": "Cửa ra tàu bay - 131 (Gate 131)",
         "type": "door",
         "floor": "GF"
     },
     {
-        "id": "e_1ac11b3beb89c85f",
+        "id": "e_eee0d45b9634afbb",
         "name": "Cửa ra tàu bay - 130 (Gate 130)",
         "type": "door",
         "floor": "GF"

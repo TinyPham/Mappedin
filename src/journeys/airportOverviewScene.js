@@ -1,8 +1,9 @@
+import { GROUND_FLOOR_ID } from '../config/selectableFloors.js';
 import {resolveAirportOverview} from './airportOverviewScenarios.js';
 import {createOverviewGeometryFrame,orthogonalOverviewPath,buildOrthogonalOverviewFan} from './airportOverviewGeometry.js';
 
 const TYPES=['space','area','object','point-of-interest','door'];
-const DEFAULT_FLOORS={GF:'m_dae8f26a40f6017f','1F':'m_41a38d6d0411d397','2F':'m_d4b5674c0b15e099','3F':'m_1523f7dcde647c40'};
+const DEFAULT_FLOORS={GF:GROUND_FLOOR_ID,'1F':'m_41a38d6d0411d397','2F':'m_d4b5674c0b15e099','3F':'m_1523f7dcde647c40'};
 const lerp=(a,b,t,floorId=a.floorId)=>({latitude:a.latitude+(b.latitude-a.latitude)*t,longitude:a.longitude+(b.longitude-a.longitude)*t,floorId});
 const distance=(a,b)=>Math.hypot((a.latitude-b.latitude)*111320,(a.longitude-b.longitude)*109200);
 const mean=(coords,floorId)=>coords.length?{latitude:coords.reduce((s,c)=>s+c.latitude,0)/coords.length,longitude:coords.reduce((s,c)=>s+c.longitude,0)/coords.length,floorId:floorId||coords[0].floorId}:null;

@@ -3,6 +3,8 @@ import {markerPresentation} from './markerPresentation.js';
 import {clusterAviationMarkers} from './aviationMarkerClustering.js';
 import {transitAccessAreaById} from './transitAccessAreas.mjs';
 import {frontageAreaById} from './frontageAreaMarkers.mjs';
+import {GROUND_FLOOR_ID} from '../config/selectableFloors.js';
+import {categoryIconPath} from './categoryIcon.js';
 
 /**
  * Each rendered marker is anchored to one real POI, even at reduced detail.
@@ -17,6 +19,7 @@ import {frontageAreaById} from './frontageAreaMarkers.mjs';
  *   }> | null | undefined,
  *   getName: (object: MapObject) => string | null | undefined,
  *   getImage: (object: MapObject) => string | null | undefined,
+ *   getCatalog?: () => {categories?: Array<{id: number, icon?: string}>, subcategories?: Array<{id: number, icon?: string}>},
  *   getGate: (id: string) => import('./aviationMarkerPolicy.js').AviationMarkerGate | null | undefined,
  *   getCheckin?: (id: string) => {island?: string | null} | null | undefined,
  *   getRequiredObjectIds?: () => readonly string[],
@@ -27,10 +30,11 @@ import {frontageAreaById} from './frontageAreaMarkers.mjs';
  *     'clientX' | 'clientY' | 'preventDefault' | 'stopPropagation'> & {target: Element})) => void,
  * }} options
  */
-export function createAirportMarkerController({mapView, objects, getLocations, getName, getImage,
+export function createAirportMarkerController({mapView, objects, getLocations, getName, getImage, getCatalog = () => ({}),
   getGate, getCheckin = () => null, getRequiredObjectIds = () => [], getMarkerStyles = () => ({}), overviewFloorId,
   markerIdToObject, onSelect}) {
   const owned = new Map();
+  let focusedId = null;
   let floorId = null, floorEntries = null, lastBucket = null, pendingFrame = null;
   const pointers = new Map();
   const pendingClicks = [];
@@ -140,6 +144,7 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
   function collectFloorEntries() {
     if (!floorId || floorId === overviewFloorId) return [];
     const locations = getLocations() || {}, requiredObjectIds = getRequiredObjectIds(), markerStyles = getMarkerStyles() || {};
+    const catalog = getCatalog();
     const entries = [];
     for (const obj of objects) {
       const accessArea = transitAccessAreaById.get(obj.id);
@@ -165,7 +170,7 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
         ? 'intl-security-customs-3f'
         : null);
       const iconPath = arrivalBusArea?.iconPath || (area ? (location?.uiImage || area.icon) :
-        (location?.subCategoryIcon || getImage(obj)));
+        (categoryIconPath(obj, location, floorId, catalog) || getImage(obj)));
       const icon = iconPath ? (iconPath.startsWith('/') || /^https?:/.test(iconPath) ?
         iconPath : `/icon-category/${iconPath}`) : null;
       for (const coordinate of coordinates) {
@@ -180,7 +185,10 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
     const visibleEntries = (floorEntries || []).filter(entry => rawZoom >= entry.policy.markerMinZoom);
     const clustered = clusterAviationMarkers(visibleEntries, {zoom, floorId, overviewFloorId});
     const desired = new Map();
-    for (const entry of clustered) {
+    const ground = floorId === GROUND_FLOOR_ID;
+    for (const group of clustered) {
+      const focused = ground && focusedId && group.members.find(member => member.obj.id === focusedId);
+      const entry = focused ? {...group, ...focused} : group;
       const {obj, name, icon, policy, coordinate, members, key} = entry;
       const sourceFloorId = coordinate.sourceFloorId || coordinate.floorId;
       const html = markerPresentation({name, icon, policy, sourceFloorId,
@@ -189,9 +197,13 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
       // The SDK wrapper stays at the geographic anchor while CSS lifts its child.
       // Native gestures pass through the wrapper and visible marker. Our
       // delegated click hit test retains selection at the raised label position.
-      const options = {interactive: false, rank: policy.rank,
-        occlude: policy.occlude, dynamicResize: policy.dynamicResize,
-        placement: ['center'], lowPriorityPin: {enabled: false}};
+      // GF geometry can obscure services even when zoomed in. Keep normal collision
+      // ranking at a distance and for unassigned stairs next to existing lifts.
+      const showDetail = ground && zoom >= 19 && icon && !policy.required && !policy.iconOnly;
+      const rank = focused ? 'always-visible' : showDetail ? 'high' : policy.rank;
+      const options = {interactive: false, rank,
+        occlude: !ground && policy.occlude, dynamicResize: policy.dynamicResize,
+        placement: showDetail ? ['center','top','bottom'] : ['center'], lowPriorityPin: {enabled: false}};
       const signature = JSON.stringify([html, coordinate.latitude, coordinate.longitude,
         sourceFloorId, options.rank, options.occlude, options.dynamicResize]);
       desired.set(key, {...entry, obj, members, sourceFloorId, html, options, signature});
@@ -266,5 +278,12 @@ export function createAirportMarkerController({mapView, objects, getLocations, g
     click.consumed=true;
     return click;
   };
-  return {refresh, clear, resolveMapClick, count: () => owned.size};
+  function setFocusedId(id) {
+    if (focusedId === id) return;
+    focusedId = id;
+    if (floorEntries && floorId === GROUND_FLOOR_ID && mapView.currentFloor?.id === floorId) {
+      reconcile(mapView.Camera.zoomLevel);
+    }
+  }
+  return {refresh, clear, setFocusedId, resolveMapClick, count: () => owned.size};
 }

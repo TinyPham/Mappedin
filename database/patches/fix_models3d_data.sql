@@ -21,7 +21,7 @@ PRINT 'Fixed URL paths: Replaced /Model3D/ with ./Model3D/';
 -- ========================================
 -- Actual Floor IDs from Mappedin map data:
 -- Overview:                    f_b370ebc2bc0fe8db
--- Tầng trệt (GF):              m_dae8f26a40f6017f  
+-- Tầng trệt (GF):              m_ac567aa0069af653
 -- Tầng 1 - Tầng đến (1F):      m_41a38d6d0411d397
 
 -- Fix common typos/mismatches in FloorId
@@ -34,7 +34,7 @@ WHERE FloorId LIKE 'f_b370ebc2bc0fe%'
 
 -- Fix GF floor IDs (common pattern: m_dee -> m_dae, etc.)
 UPDATE [dbo].[Models3D]
-SET FloorId = 'm_dae8f26a40f6017f'
+SET FloorId = 'm_ac567aa0069af653'
 WHERE FloorId LIKE 'm_dee8f26a%'
    OR FloorId LIKE 'm_dae8f26a4d%';  -- Also fix any partial matches
 
@@ -50,7 +50,7 @@ SELECT
     FloorId,
     CASE 
         WHEN FloorId = 'f_b370ebc2bc0fe8db' THEN 'Overview'
-        WHEN FloorId = 'm_dae8f26a40f6017f' THEN 'Tầng trệt (GF)'
+        WHEN FloorId = 'm_ac567aa0069af653' THEN 'Tầng trệt (GF)'
         WHEN FloorId = 'm_41a38d6d0411d397' THEN 'Tầng 1 (1F)'
         ELSE 'OTHER/UNKNOWN'
     END AS FloorName

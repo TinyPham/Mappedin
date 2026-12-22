@@ -1,4 +1,5 @@
 // @ts-check
+import { currentMappedinId } from '../config/selectableFloors.js';
 import { createPortalV3Client, isPortalChannel, isPortalPlaceId } from './publicClient.js';
 
 /** @typedef {import('./publicClient.js').PublicPlace & {locationRef?: unknown}} SearchPlace */
@@ -52,7 +53,7 @@ function locationReference(value) {
     if (typeof mappedinId !== 'string' || !mappedinId.trim() || mappedinId.length > 180 ||
         !(floorId === null || typeof floorId === 'string' && floorId.trim())) return null;
     const mappedinFloorId='mappedinFloorId' in value&&typeof value.mappedinFloorId==='string'?value.mappedinFloorId:null;
-    return { mappedinId,mappedinFloorId };
+    return { mappedinId: currentMappedinId(mappedinId), mappedinFloorId: currentMappedinId(mappedinFloorId) };
 }
 
 /**
@@ -98,15 +99,16 @@ export function mergePortalMapSearch({ items, objects, legacy, allowedFloorIds, 
         if (seenPlaces.has(place.id)) continue;
         seenPlaces.add(place.id);
         const ref = locationReference(place.locationRef);
-        if ((place.mapFloorId && !allowedFloorIds.has(place.mapFloorId)) ||
+        const mapFloorId = currentMappedinId(place.mapFloorId);
+        if ((mapFloorId && !allowedFloorIds.has(mapFloorId)) ||
             (ref?.mappedinFloorId && !allowedFloorIds.has(ref.mappedinFloorId))) continue;
 
-        const objectsForRef = ref ? lookup.get(ref.mappedinId) : undefined;
+        const objectsForRef = ref?.mappedinId ? lookup.get(ref.mappedinId) : undefined;
         const matches = objectsForRef ? [...objectsForRef].map(getEligible).filter(Boolean) : [];
         if (objectsForRef?.size && !matches.length) continue;
         const match = matches[0];
-        const expectedFloor = ref?.mappedinFloorId ?? place.mapFloorId;
-        const agrees = !ref?.mappedinFloorId || !place.mapFloorId || ref.mappedinFloorId === place.mapFloorId;
+        const expectedFloor = ref?.mappedinFloorId ?? mapFloorId;
+        const agrees = !ref?.mappedinFloorId || !mapFloorId || ref.mappedinFloorId === mapFloorId;
         if (place.canNavigate && objectsForRef?.size === 1 && match && agrees &&
             (!expectedFloor || expectedFloor === match.floorId)) {
             const operational = isOperational(match.primaryObject);

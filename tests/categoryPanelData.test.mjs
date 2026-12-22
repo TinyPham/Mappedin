@@ -9,6 +9,17 @@ import {
   normalizeLocationRecord
 } from '../src/data/categoryPanelData.js';
 
+test('a timed-out category API leaves the initial GF locations usable', async () => {
+  const { readCategoryRows } = await import('../src/data/categoryPanelData.js');
+  const initial = [{ MappedinID: 'e_8465f953ea7e46b1', FloorID: 'm_ac567aa0069af653' }];
+  const failed = Response.json({ error: 'operation timed out' }, { status: 500 });
+  const rows = await readCategoryRows(failed);
+  assert.deepEqual(rows, []);
+  assert.equal(buildVisibleCategoryAreas([...initial, ...rows], initial[0].FloorID, false).length, 1);
+  assert.deepEqual(await readCategoryRows(Response.json(initial)), initial);
+  assert.deepEqual(await readCategoryRows(Response.json({ error: 'unexpected' })), []);
+});
+
 test('overview includes locations from every floor', () => {
   const entries = buildVisibleCategoryAreas([
     { MappedinID: 'a1', FloorID: 'm_floor_1' },

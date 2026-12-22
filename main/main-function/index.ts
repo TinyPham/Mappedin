@@ -3,6 +3,7 @@ import {publicPortalContentEnabled} from '../../src/portalV3/publicMapMode.js';
 import {installLegacyInterfloorModels} from '../../src/map/legacyInterfloorModels.js';
 import { createPlaybackLifecycle } from '../../src/journeys/playbackLifecycle.js';
 import { getAviationMarkerPolicy, markerCoordinatesForFloor } from '../../src/map/aviationMarkerPolicy.js';
+import { categoryIconPath } from '../../src/map/categoryIcon.js';
 import { prepareAccessRoadVisuals, installAccessRoadMarkings } from '../../src/map/accessRoadVisuals.mjs';
 import { prepareRoofAppearance, installRoofAppearance } from '../../src/map/roofAppearance.mjs';
 import { createAirportMarkerController } from '../../src/map/airportMarkerController.js';
@@ -56,6 +57,7 @@ import {
   buildVisibleCategoryAreas,
   hasAssignmentsOnVisibleFloor,
   mergeLocationRowsByMappedinId,
+  readCategoryRows,
   normalizeLocationRecord,
   normalizeOptionalNumber
 } from "../../src/data/categoryPanelData.js";
@@ -142,7 +144,7 @@ import {
 } from "../../src/tutorial/tutorialTabState.js";
 import { tutorialSteps } from "../../src/tutorial/tutorialSteps.js";
 import { combinedTutorialUiFallbacks } from "../../src/tutorial/combinedTutorialTranslations.mjs";
-import { selectFloorsForDropdown } from "../../src/config/selectableFloors.js";
+import { currentMappedinId, PASSENGER_FLOOR_IDS, selectFloorsForDropdown } from "../../src/config/selectableFloors.js";
 
 // Global Declarations to resolve scope issues
 let ApiService: any = null;
@@ -2049,12 +2051,7 @@ function getFloorSortRankForObject(obj: any): number {
 
 const AREA_COLOR_LOCAL_STORAGE_KEY = 'customAreaColors';
 const AREA_COLOR_MIGRATION_FLAG_KEY = 'customAreaColorsMigratedToServer';
-const SEARCHABLE_DETAIL_FLOOR_IDS = new Set([
-  'm_dae8f26a40f6017f',
-  'm_41a38d6d0411d397',
-  'm_d4b5674c0b15e099',
-  'm_1523f7dcde647c40'
-]);
+const SEARCHABLE_DETAIL_FLOOR_IDS = new Set(PASSENGER_FLOOR_IDS);
 
 // getApiBaseUrl moved to top
 
@@ -4731,8 +4728,6 @@ async function init() {
    * - Space không có location thì không interactive
    */
   // === HỆ THỐNG MÀU PREMIUM AIRPORT - TẦNG TRỆT ===
-  // ID tầng trệt trong Mappedin
-  const GF_FLOOR_ID = 'm_dae8f26a40f6017f';
 
   // Bảng màu phân lớp theo vai trò không gian
   // Nguyên tắc: 70% trung tính sáng, 20% xám xanh lạnh, 10% nhấn ấm
@@ -5497,6 +5492,7 @@ async function init() {
   const airportMarkerController = createAirportMarkerController({
     mapView, objects: allMapObjects,
     getLocations: () => TranslationManager.data.locations,
+    getCatalog: () => TranslationManager.data,
     getMarkerStyles: () => TranslationManager.data.areaVisualStyles,
     getName: (obj: any) => TranslationManager.getName(obj),
     getImage: getImageUrlForMarker,
@@ -6901,7 +6897,7 @@ async function init() {
             else if (name.includes("2f") || name.includes("tầng 2")) prefix = "2F";
             else if (name.includes("3f") || name.includes("tầng 3")) prefix = "3F";
 
-            const detailMatch = allFloors.find(f => {
+            const detailMatch = selectableFloors.find(f => {
               if (getFloorType(f) !== "detail") return false;
               const n = (f.name || "").toLowerCase();
               return n.includes(prefix.toLowerCase()) || (prefix === "GF" && (n.includes("trệt") || n.includes("ground")));
@@ -9139,9 +9135,9 @@ async function init() {
         },
         getIndoorIcon: node => {
           const location = TranslationManager.data.locations?.[node.id] || TranslationManager.data.locations?.[node.mappedinId];
-          const subcategory = TranslationManager.data.subcategories?.find((sub: any) => String(sub.id) === String(location?.subCategoryId));
-          const path = location?.subCategoryIcon || subcategory?.icon || '';
-          return path.startsWith('/') ? path : path ? '/icon-category/' + path : '';
+          const floorId = node.floor?.id || node.floorId || node.coordinate?.floorId || mapView.currentFloor?.id;
+          const path = categoryIconPath(node, location, floorId, TranslationManager.data) || '';
+          return path.startsWith('/') || /^https?:/.test(path) ? path : path ? '/icon-category/' + path : '';
         },
         onChoose: async node => { await placePreview.stop(); choose(node); },
         onUseLocation: useLocation, locationState, missingKey, icon: journeyIcon,
@@ -9276,6 +9272,7 @@ async function init() {
     }
 
     if (!space) return;
+    airportMarkerController.setFocusedId(space.id || space.mappedinId || null);
     if (cancelPortalSearch()) searchResults.style.display = "none";
     clearPortalInfo();
     syncURL(false); // Update URL when info opens
@@ -9614,6 +9611,7 @@ async function init() {
    * Hide Information Panel
    */
   hideInfo = () => {
+    airportMarkerController.setFocusedId(null);
     cancelPortalSearch();
     const categorySection = document.getElementById("category-section") as HTMLDivElement;
     const sidebarActions = document.querySelector(".sidebar-actions") as HTMLElement;
@@ -11651,7 +11649,7 @@ async function init() {
     async getCategories() {
       try {
         const res = await fetch(`${API_BASE_URL}/categories`);
-        return await res.json();
+        return await readCategoryRows(res);
       } catch (err) {
         console.error("API Get Categories Error:", err);
         return [];
@@ -11674,7 +11672,7 @@ async function init() {
     async getSubCategoryLocations(id: string) {
       try {
         const res = await fetch(`${API_BASE_URL}/categories/subcategory/${id}/locations`);
-        return await res.json();
+        return await readCategoryRows(res);
       } catch (err) {
         return [];
       }
@@ -11697,7 +11695,7 @@ async function init() {
     async getAssignedAreas() {
       try {
         const res = await fetch(`${API_BASE_URL}/areas/assigned`);
-        return await res.json();
+        return await readCategoryRows(res);
       } catch (err) {
         return [];
       }
@@ -11706,7 +11704,7 @@ async function init() {
     async getActiveCategories() {
       try {
         const res = await fetch(`${API_BASE_URL}/categories/active`);
-        return await res.json();
+        return await readCategoryRows(res);
       } catch (err) {
         return [];
       }
@@ -13550,8 +13548,8 @@ async function init() {
   setTimeout(async () => {
     try {
       const params = new URLSearchParams(window.location.search);
-      const locationParam = params.get('location');
-      const floorParam = params.get('floor');
+      const locationParam = currentMappedinId(params.get('location'));
+      const floorParam = currentMappedinId(params.get('floor'));
       const portalDestination = publicPortalContentEnabled(params, import.meta.env?.VITE_PORTAL_V3_PUBLIC === '1') ? params.get('portalDestination') : null;
       let portalTarget: {object: any; floorId: string} | undefined;
       if (portalDestination !== null) {

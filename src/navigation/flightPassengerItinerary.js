@@ -1,3 +1,4 @@
+import { GROUND_FLOOR_ID } from '../config/selectableFloors.js';
 import {findTerminalDoor} from './terminalAccessDoors.js';
 import arrivalBuses from '../config/arrivalBusGates.json' with {type:'json'};
 import {flightGateTargetIds} from './groundFloorGateRoles.js';
@@ -20,7 +21,7 @@ function requireDoor(code, kind, errorCode) {
 }
 
 const displayFloor = id => ({
-  m_dae8f26a40f6017f:'GF', m_41a38d6d0411d397:'1F',
+  [GROUND_FLOOR_ID]:'GF', m_41a38d6d0411d397:'1F',
   m_1523f7dcde647c40:'3F',m_d4b5674c0b15e099:'2F',
 })[id] || null;
 

@@ -1,6 +1,7 @@
+import { GROUND_FLOOR_ID } from '../config/selectableFloors.js';
 const CONNECTION_ACTIONS = new Set(['enter', 'exit', 'takeconnection', 'exitconnection']);
 const FLOOR_RANK_BY_ID = new Map([
-  ['m_dae8f26a40f6017f', 0],
+  [GROUND_FLOOR_ID, 0],
   ['m_41a38d6d0411d397', 1],
   ['m_d4b5674c0b15e099', 2],
   ['m_1523f7dcde647c40', 3]

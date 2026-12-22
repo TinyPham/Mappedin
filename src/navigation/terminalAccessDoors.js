@@ -1,18 +1,19 @@
+import { GROUND_FLOOR_ID } from '../config/selectableFloors.js';
 // Observed in MappedIn3DModels (AreaList, SubCategories, Translation_Floors).
 // Door coordinates/IDs are mapped; passage direction and access controls are NOT verified.
 const FLOOR_IDS = Object.freeze({
-  GF: 'm_dae8f26a40f6017f',
+  GF: GROUND_FLOOR_ID,
   '1F': 'm_41a38d6d0411d397',
   '3F': 'm_1523f7dcde647c40',
 });
 
 const entries = [
-  ['A1', 'e_526ae0f4146d9a93', 'GF', 'terminal-access'],
-  ['A2', 'e_110b3ce338784074', 'GF', 'terminal-access'],
-  ['A3', 'e_c00cbde4ee9fc417', 'GF', 'terminal-access'],
-  ['A4', 'e_2c21bde269b0c433', 'GF', 'terminal-access'],
-  ['A5', 'e_5b7fcc203470b674', 'GF', 'terminal-access'],
-  ['A6', 'e_ca6ffbeb3ce36b08', 'GF', 'terminal-access'],
+  ['A1', 'e_8465f953ea7e46b1', 'GF', 'terminal-access'],
+  ['A2', 'e_99359525955062b4', 'GF', 'terminal-access'],
+  ['A3', 'e_9f6706db11ca70a6', 'GF', 'terminal-access'],
+  ['A4', 'e_78d53d03c950c31d', 'GF', 'terminal-access'],
+  ['A5', 'e_c71c7b2f1593904a', 'GF', 'terminal-access'],
+  ['A6', 'e_46baa9b936e058c8', 'GF', 'terminal-access'],
   ['C1', 'e_6ca6b7fdab6849b1', '1F', 'parking-connection'],
   ['C2', 'e_8bc75c4fda7e14c5', '1F', 'parking-connection'],
   ['C3', 'e_57a2643ae0665715', '1F', 'parking-connection'],

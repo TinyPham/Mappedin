@@ -14,6 +14,18 @@ const place = (n, name, locationRef, fields = {}) => ({
 const ref = (mappedinId, mappedinFloorId = 'public-1') => ({ mappedinId, floorId:id(30),mappedinFloorId });
 const eligible = obj => rankWayfindingSearchResults({ objects: [obj], allowedFloorIds })[0];
 
+test('a previous GF release resolves its old A1 link to the current geometry', () => {
+    const old = 'm_dae8f26a40f6017f', gf = 'm_ac567aa0069af653';
+    const door = object('e_8465f953ea7e46b1', 'Cửa A1', gf);
+    const result = mergePortalMapSearch({
+        items: [place(1, door.name, ref('e_526ae0f4146d9a93', old), {mapFloorId: old})],
+        objects: [door], legacy: [], allowedFloorIds: new Set([gf]),
+        getEligible: obj => ({primaryObject: obj, name: obj.name, floorId: obj.floorId}),
+        getFloorLabel: row => row.floorId, isOperational: () => false
+    });
+    assert.deepEqual(result.mapResults.map(row => row.object.id), [door.id]);
+});
+
 function merge(items, objects, legacy = []) {
     return mergePortalMapSearch({ items, objects, legacy, allowedFloorIds, getEligible: eligible,
         getFloorLabel: row => row.floorId, isOperational: obj => obj.operational });

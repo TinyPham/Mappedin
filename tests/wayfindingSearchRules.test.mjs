@@ -1,3 +1,4 @@
+import { PASSENGER_FLOOR_IDS } from '../src/config/selectableFloors.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -286,7 +287,7 @@ test('excludes English public and restricted area placeholders from search resul
 
 test('excludes places outside the allowed searchable floors', () => {
   const objects = [
-    { id: 'gf', name: 'ATM', floorId: 'm_dae8f26a40f6017f' },
+    { id: 'gf', name: 'ATM', floorId: 'm_ac567aa0069af653' },
     { id: 'f1', name: 'ATM', floorId: 'm_41a38d6d0411d397' },
     { id: 'f2', name: 'ATM', floorId: 'm_d4b5674c0b15e099' },
     { id: 'f3', name: 'ATM', floorId: 'm_1523f7dcde647c40' },
@@ -298,12 +299,7 @@ test('excludes places outside the allowed searchable floors', () => {
     query: 'atm',
     objects,
     nodeType: 'destination',
-    allowedFloorIds: new Set([
-      'm_dae8f26a40f6017f',
-      'm_41a38d6d0411d397',
-      'm_d4b5674c0b15e099',
-      'm_1523f7dcde647c40'
-    ]),
+    allowedFloorIds: new Set(PASSENGER_FLOOR_IDS),
     getName: (obj) => obj.name
   });
 
@@ -311,14 +307,9 @@ test('excludes places outside the allowed searchable floors', () => {
 });
 
 test('excludes places outside allowed floors when floor id is nested on the floor object', () => {
-  const allowedFloorIds = new Set([
-    'm_dae8f26a40f6017f',
-    'm_41a38d6d0411d397',
-    'm_d4b5674c0b15e099',
-    'm_1523f7dcde647c40'
-  ]);
+  const allowedFloorIds = new Set(PASSENGER_FLOOR_IDS);
   const objects = [
-    { id: 'valid', name: 'ATM', floor: { mappedinId: 'm_dae8f26a40f6017f', name: 'Tang tret' } },
+    { id: 'valid', name: 'ATM', floor: { mappedinId: 'm_ac567aa0069af653', name: 'Tang tret' } },
     { id: 'public-transit', name: 'ATM', floor: { mappedinId: 'm_gf_public_transit', name: 'GF - Public-Transit' } },
     { id: 'coordinate-floor', name: 'ATM', coordinate: { latitude: 10, longitude: 107, floor: { mappedinId: 'm_public_transit' } } }
   ];

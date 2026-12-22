@@ -1,4 +1,4 @@
-const GF='m_dae8f26a40f6017f';
+import { GROUND_FLOOR_ID } from '../config/selectableFloors.js';
 
 /**
  * @typedef {{ArrDep?: string|null, TrafficClass?: string|null, Gate_MappedinID?: string|null}} GateFlight
@@ -15,7 +15,7 @@ const numberedGroundGate=(id,gates,groundFloorId)=>gates.find(g=>g.mappedinId===
 // a GF departure door as the passenger entry of an arriving flight.
 /** @param {{flight?: GateFlight|null, gates?: readonly NumberedGate[],
  *   busAreas?: readonly ArrivalBusArea[], groundFloorId?: string}} [options] */
-export function flightGateTargetIds({flight,gates=[],busAreas=[],groundFloorId=GF}={}){
+export function flightGateTargetIds({flight,gates=[],busAreas=[],groundFloorId=GROUND_FLOOR_ID}={}){
  const id=flight?.Gate_MappedinID;
  if(!id)return [];
  if(flight.ArrDep==='A'&&numberedGroundGate(id,gates,groundFloorId)){
@@ -27,7 +27,7 @@ export function flightGateTargetIds({flight,gates=[],busAreas=[],groundFloorId=G
 
 /** @param {{flight?: GateFlight|null, nodes?: readonly (GateNode|null|undefined)[],
  *   gates?: readonly NumberedGate[], groundFloorId?: string}} [options] */
-export function assertGroundGateFlightRole({flight,nodes=[],gates=[],groundFloorId=GF}={}){
+export function assertGroundGateFlightRole({flight,nodes=[],gates=[],groundFloorId=GROUND_FLOOR_ID}={}){
  if(flight?.ArrDep!=='A')return;
  if(nodes.some(node=>numberedGroundGate(idOf(node),gates,groundFloorId)))
   throw Object.assign(new Error('GROUND_GATE_DEPARTURE_ONLY'),{code:'GROUND_GATE_DEPARTURE_ONLY'});
