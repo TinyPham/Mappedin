@@ -341,6 +341,44 @@ test('matches gate synonyms against Vietnamese gate names', () => {
   assert.equal(matchesWayfindingSearch('gate', gate.name, gate), true);
 });
 
+for (const query of ['Gate 9999', 'B999', 'xxxxzz99']) {
+  test(`rejects unrelated locations for ${query}`, () => {
+    const objects = [
+      'Gate 9', 'Cửa ra tàu bay 9', 'Đảo nhận hành lý 9', '9', 'B1', 'B', 'B9',
+      'Quầy thủ tục 99', 'Cửa ra tàu bay 999'
+    ].map(name => ({ name }));
+
+    assert.deepEqual(rankWayfindingSearchResults({ query, objects }).map(row => row.name), []);
+  });
+}
+
+for (const query of ['B25', 'B 25']) {
+  test(`ranks the exact code first and excludes other codes for ${query}`, () => {
+    const objects = [
+      'B', 'B1', 'B2', 'B250', 'AB25', 'B25A', 'A25', 'Gate 25', 'Đảo nhận hành lý 25',
+      'B 25', 'Quầy B-25'
+    ].map(name => ({ name, floorId: 'floor-1' }));
+    objects.push({ name: 'B25', floorId: 'floor-2' });
+
+    const results = rankWayfindingSearchResults({ query, objects, currentFloorId: 'floor-1' });
+    assert.deepEqual(results.map(row => row.name), ['B25', 'B 25', 'Quầy B-25']);
+  });
+}
+
+test('numbered searches keep the requested family, code and complete number', () => {
+  const objects = ['Cửa ra tàu bay 09', 'Gate 90', 'Đảo nhận hành lý 9', 'Gate A9', 'Gate B9']
+    .map(name => ({ name }));
+  const search = query => rankWayfindingSearchResults({ query, objects }).map(row => row.name);
+
+  assert.deepEqual(search('Gate B 9'), ['Gate B9']);
+  assert.deepEqual(search('baggage claim 09'), ['Đảo nhận hành lý 9']);
+  assert.equal(matchesWayfindingSearch('Gate 9', 'Cửa ra tàu bay 09'), true);
+  assert.equal(matchesWayfindingSearch('Gate 9', 'Gate 90'), false);
+  assert.equal(matchesWayfindingSearch('9', 'Đảo nhận hành lý 09'), true);
+  assert.equal(matchesWayfindingSearch('9', 'Gate 19'), false);
+  assert.equal(matchesWayfindingSearch('b-25', 'Quầy', { label: 'B25' }), true);
+});
+
 test('typed destination search keeps duplicate names without nearest distance labels', () => {
   const origin = { id: 'origin', center: coord(10, 107) };
   const objects = [

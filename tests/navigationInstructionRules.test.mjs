@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { PASSENGER_FLOOR_IDS } from '../src/config/selectableFloors.js';
 
 import {
   aggregateNavigationLegs,
@@ -431,6 +432,59 @@ test('uses previous route floor as current floor when enter connection coordinat
     getFloorName: (floorId) => floorId === 'm_d4b5674c0b15e099' ? 'Tang 2 [Ga di]' : 'Tang 1 [Ga den]',
     getName: (obj) => obj?.name
   });
+
+  assert.equal(formatter.format(instructions[1], instructions, 1), 'Vao thang may len Tang 2 [Ga di]');
+});
+
+test('A1 GF to D2 and B19 on 3F to Gate 4 on 2F keeps each connection direction local', () => {
+  const third = 'm_1523f7dcde647c40';
+  const second = 'm_d4b5674c0b15e099';
+  const names = { [PASSENGER_FLOOR_IDS[0]]: 'GF', [third]: '3F', [second]: '2F' };
+  const formatter = createInstructionFormatter({ getFloorName: (id) => names[id] });
+  const instructions = [
+    { action: { type: 'departure' }, coordinate: { floorId: PASSENGER_FLOOR_IDS[0] } },
+    { action: { type: 'ENTER', connection: elevator }, coordinate: { floorId: third } },
+    { action: { type: 'EXIT', connection: elevator }, coordinate: { floorId: third } },
+    ...['D2', 'B19'].flatMap((instruction) => [
+      { action: { type: 'stopover', instruction }, coordinate: { floorId: third } },
+      ...Array.from({ length: 4 }, () => ({ action: { type: 'continue' }, coordinate: { floorId: third } }))
+    ]),
+    { action: { type: 'ENTER', connection: escalator }, coordinate: { floorId: second } },
+    { action: { type: 'EXIT', connection: escalator }, coordinate: { floorId: second } },
+    { action: { type: 'arrival' }, coordinate: { floorId: second } }
+  ];
+
+  assert.equal(formatter.format(instructions[1], instructions, 1), 'Vao thang may len 3F');
+  assert.equal(formatter.format(instructions[2], instructions, 2), 'Ra thang may tai 3F');
+  assert.equal(formatter.format(instructions[13], instructions, 13), 'Di thang cuon xuong 2F');
+  assert.equal(formatter.format(instructions[14], instructions, 14), 'Ra thang cuon tai 2F');
+
+  const adjacent = [...instructions.slice(0, 3), ...instructions.slice(13)];
+  assert.equal(formatter.format(adjacent[1], adjacent, 1), 'Vao thang may len 3F');
+  assert.equal(formatter.format(adjacent[3], adjacent, 3), 'Di thang cuon xuong 2F');
+});
+
+test('uses the exit floor when the elevator enter coordinate is on an intermediate floor', () => {
+  const instructions = [
+    { action: { type: 'departure' }, coordinate: { floorId: PASSENGER_FLOOR_IDS[0] } },
+    { action: { type: 'takeconnection', connection: elevator }, coordinate: { floorId: 'm_d4b5674c0b15e099' } },
+    { action: { type: 'exitconnection', connection: elevator }, coordinate: { floorId: 'm_1523f7dcde647c40' } }
+  ];
+  const formatter = createInstructionFormatter({
+    getFloorName: (id) => id === 'm_1523f7dcde647c40' ? '3F' : '2F'
+  });
+
+  assert.equal(formatter.format(instructions[1], instructions, 1), 'Vao thang may len 3F');
+});
+
+test('uses the first walking floor after an exit when both connection coordinates are on the source floor', () => {
+  const instructions = [
+    { action: { type: 'departure' }, coordinate: { floorId: 'floor-1' } },
+    { action: { type: 'enter', connection: elevator }, coordinate: { floorId: 'floor-1' } },
+    { action: { type: 'exit', connection: elevator }, coordinate: { floorId: 'floor-1' } },
+    { action: { type: 'continue' }, coordinate: { floorId: 'floor-2' } }
+  ];
+  const formatter = createInstructionFormatter({ floors, getFloorName });
 
   assert.equal(formatter.format(instructions[1], instructions, 1), 'Vao thang may len Tang 2 [Ga di]');
 });

@@ -70,6 +70,11 @@ import {normalizeJourneyCoordinate} from "../../src/navigation/fullJourneyRoutin
 import {isOutdoorJourneyNode, createOutdoorJourneyNode, planUnifiedJourney} from "../../src/navigation/unifiedJourneyRouting.js";
 import {decorateJourneyNodeRows, journeyNodePresentation} from "../../src/ui/journeyNodePresentation.js";
 import {journeyIcon} from "../../src/ui/journeyIcons.js";
+import {searchWaypoints, stepDuration} from '../../src/navigation/searchRouteMetrics.js';
+import {attachRouteEstimates} from '../../src/ui/searchRouteEstimates.js';
+import {createPlacePreview} from "../../src/ui/placePreview.js";
+import {createPlaceContext} from "../../src/ui/placeContext.js";
+import {setupMobileRouteSheet} from "../../src/ui/mobileRouteSheet.js";
 import {renderJourneySearchResults} from "../../src/ui/journeySearchResults.js";
 import { createWayfindingSearchController, type WayfindingSearchContext } from "../../src/ui/wayfindingSearchController.js";
 import {installJourneyPreviewControls} from "../../src/ui/journeyPreviewControls.js";
@@ -3626,6 +3631,11 @@ async function init() {
   }
 
   const allMapObjects = getAllMapObjects();
+  let placeContext: ReturnType<typeof createPlaceContext> | undefined;
+  const placePreview = createPlacePreview(mapView, () => TranslationManager.currentLang, (obj: any) => TranslationManager.getName(obj));
+  const places = () => placeContext ??= createPlaceContext(allMapObjects, (obj: any) => TranslationManager.getName(obj));
+  window.addEventListener('language-change', () => { placeContext = undefined; });
+  const placeHint = (obj: any) => places().hint(obj, TranslationManager.currentLang);
   const selfBagDropLettering = prepareSelfBagDropLettering((mapData as any).internal.mvf, TranslationManager.data.locations, selfBagDropBoldFont);
   const selfBagDropText = installSelfBagDropTextLabels({
     mapView,
@@ -3772,6 +3782,10 @@ async function init() {
   };
   const setAreaInfoPanelVisible = (isVisible: boolean) => {
     if (!isVisible) clearPortalInfo();
+    else {
+      document.getElementById('category-section')?.classList.remove('mobile-expanded');
+      document.getElementById('mobile-category-toggle')?.classList.remove('active');
+    }
     const popup = document.getElementById("sidebar-info-panel") as HTMLDivElement | null;
     if (popup) {
       popup.style.display = isVisible ? "flex" : "none";
@@ -3821,6 +3835,7 @@ async function init() {
 
     // Hide results when clicking outside
     document.addEventListener("click", (e) => {
+      if (placePreview.pinned) return;
       // 1. Hide main search results
       if (!searchInput.contains(e.target as Node) && !searchResults.contains(e.target as Node)) {
         if (!e.composedPath().includes(searchResults)) cancelPortalSearch();
@@ -3882,6 +3897,7 @@ async function init() {
     };
 
     const openMapSearchResult = async (obj: any, portalFloorId?: string) => {
+      await placePreview.stop();
       const trackSelection = cancelPortalSearch() || portalFloorId !== undefined;
       const selection = trackSelection ? new AbortController() : undefined;
       portalSearchSelection = selection;
@@ -3975,6 +3991,18 @@ async function init() {
           const panel = renderPortalMapSearch(document, rows, {
             site, channel, onSelect: ({ object, floorId }) => { void openMapSearchResult(object, floorId); },
             canActivate: () => isCurrent() && Date.now() < page.expiresAt
+          });
+          panel.querySelectorAll('button').forEach((button, i) => {
+            const obj = rows.mapResults[i]?.object;
+            if (!obj) return;
+            const hint = placeHint(obj);
+            if (hint) {
+              const extra = document.createElement('small');
+              extra.style.display = 'block';
+              extra.textContent = hint;
+              button.append(extra);
+            }
+            placePreview.bind(button, obj);
           });
           const restore = () => {
             if (searchResults.firstChild === panel) searchResults.replaceChildren(...previous);
@@ -4085,7 +4113,8 @@ async function init() {
           item.style.borderLeft = "3px solid transparent";
         };
 
-        const cleanName = result.name.replace(/room|door|gate/gi, '').trim();
+        const cleanName = escapeHtmlAttribute(result.name);
+        const hint = escapeHtmlAttribute(placeHint(result.primaryObject));
 
         const floorObj = result.primaryObject.floor;
         const floorName = floorObj ? TranslationManager.getFloorName(floorObj.mappedinId || floorObj.id || floorObj.code, floorObj.name) : "";
@@ -4101,13 +4130,15 @@ async function init() {
           </div>
           <div style="flex: 1; overflow: hidden;">
             <div style="font-weight: 500; font-size: 13px; color: #1a1a2e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cleanName}</div>
-            ${floorName ? `<div style="font-size: 11px; color: #999; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${floorName}</div>` : ''}
+            ${hint ? `<div style="font-size:12px;color:#214ca6;overflow-wrap:anywhere">${hint}</div>` : ''}
+            ${floorName ? `<div style="font-size: 11px; color: #59687b; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtmlAttribute(floorName)}</div>` : ''}
           </div>
           <div style="flex-shrink: 0; margin-left: 8px; color: #ccc;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
           </div>
         `;
 
+        placePreview.bind(item, result.primaryObject);
         item.addEventListener("click", () => { void openMapSearchResult(result.primaryObject); });
 
         searchResults.appendChild(item);
@@ -5803,6 +5834,7 @@ async function init() {
   // 11. FLOOR CHANGE HANDLER
   // ============================================
   mapView.on("floor-change", (event) => {
+    if (placePreview.switching) return;
     const id = event?.floor.id;
     if (!id) return;
 
@@ -6909,6 +6941,7 @@ async function init() {
   let isFloorSwitching = false;
 
   mapView.on("camera-change", (transform: any) => {
+    if (placePreview.switching) return;
     refreshPortalCampaigns?.();
     if (isMapRuntimeDebugEnabled()) mapDebugLog(`[Camera] Bearing: ${transform.bearing ?? mapView.Camera.bearing}, Pitch: ${transform.pitch ?? mapView.Camera.pitch}`);
 
@@ -7138,10 +7171,6 @@ async function init() {
   const ensureAirportAnimationFloor = (floorId: string | null | undefined, token: ReturnType<typeof airportPlayback.capture>) =>
     airportPlayback.changeFloor(token, floorId, mapView);
   let latestAirportRoute: any = null;
-  const airportDirections = createAirportDirections({
-    mapData, config: airportOperations,
-    getContext: () => ({ ...airportJourneyPreferences, mode: airportJourneyPreferences.requireProcedure ? 'procedure' : 'physical', origin: wayfindingOrigin, destination: wayfindingDestination, stopovers: wayfindingStopovers })
-  });
   let wayfindingOrigin: any = getEffectiveWayfindingOrigin(kioskRuntime, null);
   let wayfindingDestination: any = null;
   let wayfindingStopovers: any[] = [];
@@ -7607,33 +7636,7 @@ async function init() {
   };
   (window as any).refreshMapColors = updateHighlights;
 
-  /** Route outdoor TomTom legs and native Mappedin walking legs on one 3D map. */
-  const drawUnifiedNavigation = async () => {
-    // Clearing first invalidates older requests and any previously displayed route.
-    clearNavigation(true);
-    const version = airportRouteVersion;
-    const aborter = new AbortController();
-    unifiedJourneyAbort = aborter;
-    const airSession = isArrivalAirOrigin(wayfindingOrigin) && arrivalFlightContext?.origin === wayfindingOrigin
-      ? arrivalFlightContext : null;
-    const isCurrent = () => version === airportRouteVersion && !aborter.signal.aborted &&
-      (!airSession || arrivalFlightContext === airSession);
-    const nodes = [wayfindingOrigin, ...wayfindingStopovers, wayfindingDestination];
-    const tomtomKey = import.meta.env?.VITE_TOMTOM_API_KEY || '';
-    const directionsList = document.getElementById('instructions-list');
-    const status = document.getElementById('wayfinding-status');
-    const setFeedback = (message: string) => {
-      if (!isCurrent()) return;
-      if (directionsList) {
-        directionsList.replaceChildren();
-        const note = document.createElement('p');
-        note.className = 'flight-journey-notice';
-        note.textContent = message;
-        directionsList.append(note);
-      }
-      if (status) { status.textContent = message; status.style.display = 'block'; }
-      syncDirectionsInfoPanelVisibility();
-    };
+  function roadRouting(isCurrent: () => boolean) {
     const getPosition = (node: any): any => {
       for (const candidate of [node?.coordinate, node?.anchor, node?.center, node?.centroid,
         node?.entrances?.[0]?.coordinate, node?.navigableNodes?.[0]?.coordinate, node]) {
@@ -7685,6 +7688,37 @@ async function init() {
       }
       throw new Error('NO_MAPPEDIN_HANDOFF');
     };
+    return {nativeDirections, resolveHandoff};
+  }
+
+  /** Route outdoor TomTom legs and native Mappedin walking legs on one 3D map. */
+  const drawUnifiedNavigation = async () => {
+    // Clearing first invalidates older requests and any previously displayed route.
+    clearNavigation(true);
+    const version = airportRouteVersion;
+    const aborter = new AbortController();
+    unifiedJourneyAbort = aborter;
+    const airSession = isArrivalAirOrigin(wayfindingOrigin) && arrivalFlightContext?.origin === wayfindingOrigin
+      ? arrivalFlightContext : null;
+    const isCurrent = () => version === airportRouteVersion && !aborter.signal.aborted &&
+      (!airSession || arrivalFlightContext === airSession);
+    const nodes = [wayfindingOrigin, ...wayfindingStopovers, wayfindingDestination];
+    const tomtomKey = import.meta.env?.VITE_TOMTOM_API_KEY || '';
+    const directionsList = document.getElementById('instructions-list');
+    const status = document.getElementById('wayfinding-status');
+    const setFeedback = (message: string) => {
+      if (!isCurrent()) return;
+      if (directionsList) {
+        directionsList.replaceChildren();
+        const note = document.createElement('p');
+        note.className = 'flight-journey-notice';
+        note.textContent = message;
+        directionsList.append(note);
+      }
+      if (status) { status.textContent = message; status.style.display = 'block'; }
+      syncDirectionsInfoPanelVisibility();
+    };
+    const {nativeDirections, resolveHandoff} = roadRouting(isCurrent);
     try {
       if (nodes.some(node => !node)) throw new Error('INVALID_JOURNEY_NODES');
       if (isArrivalAirOrigin(wayfindingOrigin) && !airSession) throw new Error('ARRIVAL_FLIGHT_CONTEXT_MISSING');
@@ -7791,9 +7825,18 @@ async function init() {
     }
   };
 
-  /**
-   * Draw navigation path
-   */
+  function displaySteps(directions: any) {
+    let simplifiedInstructions: any[] = (directions.instructions || [])
+      .filter((instruction: any) =>
+        shouldKeepAggregatedNavigationInstruction(
+          instruction,
+          shouldRenderNavigationInstruction
+        )
+      );
+    simplifiedInstructions = collapseInitialWalkingInstructionForDisplay(simplifiedInstructions);
+    return simplifiedInstructions;
+  }
+
   const drawNavigation = async () => {
     let requestVersion = airportRouteVersion;
     wayfindingOrigin = getEffectiveWayfindingOrigin(kioskRuntime, wayfindingOrigin);
@@ -7927,184 +7970,9 @@ async function init() {
 
       const waypoints = [wayfindingOrigin, ...wayfindingStopovers, wayfindingDestination].filter(Boolean);
       if (waypoints.length < 2) return;
-      const routeTargetFloors = new Map((mapData.getByType("floor") || []).map((floor: any) => [floor.id, floor]));
-      const routeTargetOptions = {
-        createCoordinate: (latitude: number, longitude: number, floorId?: string) => {
-          const floor = floorId ? routeTargetFloors.get(floorId) : mapView.currentFloor;
-          return mapView.createCoordinate(latitude, longitude, floor || mapView.currentFloor);
-        },
-        getDistance: (from: any, to: any) => {
-          try {
-            return (mapData as any).getDistance(from, to);
-          } catch {
-            return undefined;
-          }
-        }
-      };
-      let procedurePlan: any = null;
-      if (airportJourneyPreferences.requireProcedure) {
-        if (wayfindingStopovers.length) throw Object.assign(new Error('PROCEDURE_STOPOVERS_UNSUPPORTED'), {code:'PROCEDURE_STOPOVERS_UNSUPPORTED'});
-        const context = createJourneyContext({...airportJourneyPreferences,origin:wayfindingOrigin,destination:wayfindingDestination},airportOperations);
-        const sdk = createAirportJourneySdkAdapter({mapData,config:airportOperations});
-        procedurePlan = await planAirportJourney({...context,kind:context.journeyKind,traffic:context.trafficClass,transfer:airportJourneyPreferences.transferKind,origin:wayfindingOrigin.id,destination:wayfindingDestination.id,requestVersion}, {
-          config:airportOperations,...sdk,getRequestVersion:()=>airportRouteVersion
-        });
-      }
-      const routeLegs = procedurePlan ? procedurePlan.legs.map((leg:any)=>({origin:leg.from.entity,destination:leg.to.entity,routeOrigin:leg.from.entity,routeDestination:leg.to.entity})) : resolveWayfindingRouteTargets(waypoints, routeTargetOptions);
-      const routeCalculationPolicy = getWayfindingRouteCalculationPolicy(routeLegs.length, airportJourneyPreferences.mobility);
-      mapDebugLog('[Wayfinding] Route calculation started', {
-        legCount: routeLegs.length,
-        routeCalculationPolicy
-      });
-
-      const isUsableDirections = (value: any): value is Directions =>
-        Array.isArray(value?.coordinates) && value.coordinates.length >= 2;
-      const legDirections: any[] = [];
-      const preparedLegs: any[] = [];
-      const preselectedDirections = new Map<number, Directions>();
-      procedurePlan?.legs.forEach((leg:any,index:number)=>preselectedDirections.set(index,leg.directions));
-      const primarySmoothing =
-        routeCalculationPolicy.primarySmoothing as TGetDirectionsOptions['smoothing'];
-      const fallbackSmoothing =
-        routeCalculationPolicy.primarySmoothing?.__EXPERIMENTAL_METHOD === 'rdp'
-          ? routeCalculationPolicy.fallbackSmoothing as TGetDirectionsOptions['smoothing']
-          : null;
-      const primaryDirectionsOptions: TGetDirectionsOptions = {
-        smoothing: primarySmoothing,
-        accessible: routeCalculationPolicy.accessible
-      };
-
-      if (!procedurePlan && routeLegs.length === 2 && waypoints.length === 3) {
-        const stopoverCandidates = getIntermediateWayfindingRouteTargetCandidates(
-          waypoints[1],
-          routeLegs[0].routeOrigin,
-          routeLegs[1].routeDestination,
-          routeTargetOptions
-        );
-        const selectedRoute = await selectNonIntersectingStopoverRoute({
-          origin: routeLegs[0].routeOrigin,
-          destination: routeLegs[1].routeDestination,
-          candidates: stopoverCandidates,
-          getDirections: (from: any, to: any, options: TGetDirectionsOptions) =>
-            airportDirections(from, to, options),
-          directionsOptions: primaryDirectionsOptions,
-          isUsableDirections,
-          requireNonIntersecting: false
-        });
-
-        if (!selectedRoute) {
-          throw new Error('No continuous, non-intersecting route is available for this stopover.');
-        }
-
-        routeLegs[0].routeDestination = selectedRoute.target;
-        routeLegs[1].routeOrigin = selectedRoute.target;
-        preselectedDirections.set(0, selectedRoute.directions[0] as Directions);
-        preselectedDirections.set(1, selectedRoute.directions[1] as Directions);
-        mapDebugLog('[Wayfinding] Geometry-aware stopover route selected', {
-          targetId: selectedRoute.target?.id || null,
-          candidateCount: stopoverCandidates.length,
-          quality: selectedRoute.quality,
-          totalDistance: selectedRoute.totalDistance
-        });
-      }
-
-      for (let i = 0; i < routeLegs.length; i++) {
-        let { origin, destination: dest, routeOrigin, routeDestination } = routeLegs[i];
-        const primaryOptions = primaryDirectionsOptions;
-        const fallbackOptions: TGetDirectionsOptions | null = fallbackSmoothing
-          ? {
-            smoothing: fallbackSmoothing,
-            accessible: routeCalculationPolicy.accessible
-          }
-          : null;
-        let previewPrimaryRequest: PreviewPrimaryRequest | null = null;
-
-        if (!procedurePlan && routeCalculationPolicy.refineObjectTargets &&
-          (String((origin as any)?.__type || '').toLowerCase() === 'object' ||
-            String((dest as any)?.__type || '').toLowerCase() === 'object')) {
-          try {
-            mapDebugLog('[Wayfinding] Preview route started', { legIndex: i });
-            const previewDirections = await airportDirections(origin, dest, primaryOptions);
-            mapDebugLog('[Wayfinding] Preview route completed', { legIndex: i });
-            if (isUsableDirections(previewDirections)) {
-              previewPrimaryRequest = {
-                directions: previewDirections as Directions,
-                origin,
-                destination: dest,
-                options: primaryOptions
-              };
-            }
-            const previewCoordinates = previewDirections?.coordinates || [];
-            const originReference = getObjectRouteReferenceCoordinate(origin, previewCoordinates, 'origin');
-            const destinationReference = getObjectRouteReferenceCoordinate(dest, previewCoordinates, 'destination');
-
-            if (originReference) {
-              routeOrigin = resolveWayfindingRouteTarget(origin, dest, {
-                ...routeTargetOptions,
-                routeReferenceCoordinate: originReference
-              });
-            }
-
-            if (destinationReference) {
-              routeDestination = resolveWayfindingRouteTarget(dest, origin, {
-                ...routeTargetOptions,
-                routeReferenceCoordinate: destinationReference
-              });
-            }
-          } catch { }
-        }
-
-        const legStartedAt = performance.now();
-        const reusablePrimaryDirections = preselectedDirections.get(i) || (directionsRequestsMatch(
-          previewPrimaryRequest,
-          routeOrigin,
-          routeDestination,
-          primaryOptions
-        )
-          ? previewPrimaryRequest?.directions || null
-          : null);
-        const {
-          directions: dir,
-          usedFallback,
-          primaryFailure
-        } = await requestUsableLegDirections({
-          getDirections: (from: any, to: any, options: any) =>
-            airportDirections(from, to, options),
-          routeOrigin,
-          routeDestination,
-          primaryOptions,
-          fallbackOptions,
-          reusablePrimaryDirections,
-          isUsableDirections
-        });
-
-        if (requestVersion !== airportRouteVersion) return;
-        legDirections.push(dir);
-        const preparedLeg = prepareNavigationLeg(dir, {
-          legIndex: i,
-          routeDistance: dir.distance,
-          pathCoordinates: dir.coordinates
-        });
-        preparedLegs.push(preparedLeg);
-        mapDebugLog('[Wayfinding] Route leg completed', {
-          legIndex: i,
-          durationMs: Math.round(performance.now() - legStartedAt),
-          coordinateCount: dir.coordinates.length,
-          sourceInstructionCount: Array.isArray(dir.instructions) ? dir.instructions.length : 0,
-          uiInstructionCount: preparedLeg.legInstructions.length,
-          instructionSource: preparedLeg.instructionSource,
-          usedSmoothingFallback: usedFallback,
-          primaryFailure: primaryFailure?.message || null
-        });
-      }
-
-      const labeledWaypoints = procedurePlan ? [procedurePlan.legs[0].from.entity,...procedurePlan.legs.map((leg:any)=>leg.to.entity)] : waypoints;
-      const waypointLabels = labeledWaypoints.map((waypoint: any) =>
-        TranslationManager.getName(waypoint) || waypoint?.name || waypoint?.id || ''
-      );
-      const { uiDirections, legSpans } = aggregateNavigationLegs(preparedLegs, {
-        waypointLabels
-      });
+      const route = await calculateIndoorRoute(waypoints, requestVersion);
+      if (!route) return;
+      const {uiDirections, legSpans, legDirections, procedurePlan, isUsableDirections} = route;
       const directions = uiDirections;
       const totalDistance = uiDirections.distance;
       mapDebugLog('[Wayfinding] Route calculation completed', {
@@ -8120,15 +7988,7 @@ async function init() {
         // ============================================
         // PRE-PROCESS: Hướng dẫn chi tiết (Granular Instructions Strategy)
         // ============================================
-        let simplifiedInstructions: any[] = (directions.instructions || [])
-          .filter((instruction: any) =>
-            shouldKeepAggregatedNavigationInstruction(
-              instruction,
-              shouldRenderNavigationInstruction
-            )
-          );
-        simplifiedInstructions = collapseInitialWalkingInstructionForDisplay(simplifiedInstructions);
-
+        const simplifiedInstructions = displaySteps(directions);
         directions.instructions = simplifiedInstructions;
 
         const navigationPathOptions = {
@@ -8245,15 +8105,7 @@ async function init() {
           return foundHigh || foundNormal;
         };
 
-        const instructionFormatter = createInstructionFormatter({
-          floors: mapData.getByType('floor') || [],
-          mapObjects: allMapObjects,
-          landmarkExcludeObjects: waypoints,
-          t: (key: string, def: string) => TranslationManager.t(key, def),
-          getFloorName: (floorId: string, originalName: string = '') => TranslationManager.getFloorName(floorId, originalName),
-          getName: (obj: any) => TranslationManager.getName(obj) || obj?.name
-        });
-
+        const instructionFormatter = routeFormatter(waypoints);
         // Translation logic
         const translateActionType = (instruction: any, allInstructions: any[], currentIndex: number): string =>
           instructionFormatter.format(instruction, allInstructions, currentIndex);
@@ -8274,7 +8126,7 @@ async function init() {
               const isFirstStep = index === 0;
               const isLastStep = index === simplifiedInstructions.length - 1;
               const actionType = (instruction.action?.type || '').toLowerCase();
-              const isConnection = actionType.includes('connection') || actionType.includes('elevator') || actionType.includes('stair') || actionType.includes('escalator');
+
 
               let actionText = translateActionType(instruction, simplifiedInstructions, index);
               if (!actionText || actionText === 'undefined') {
@@ -8288,7 +8140,7 @@ async function init() {
 
               if (currentDist > 0 && actionType !== 'arrive' && actionType !== 'arrival') {
                 distanceText = `${currentDist}m`;
-                let stepSeconds = (isConnection || actionText.toLowerCase().includes('thang')) ? Math.round(currentDist / 0.6) + 20 : Math.round(currentDist / 1.4);
+                const stepSeconds = stepDuration(actionType, currentDist, actionText);
                 routeTotalSeconds += stepSeconds;
                 timeText = stepSeconds < 60 ? `${stepSeconds}s` : `${Math.floor(stepSeconds / 60)}${TranslationManager.t('minute_label_short', 'm')}`;
               }
@@ -8485,6 +8337,197 @@ async function init() {
   if (new URL(window.location.href).searchParams.get('flb-preview') === 'true') {
     mountFlbSamplePreview({mapView,mapData,manifest:flbManifest,resolveUrl});
   }
+  // Calculate against a snapshot of the candidate endpoints. This never draws a
+  // route or changes the active selection, including the kiosk's fixed origin.
+  async function calculateIndoorRoute(waypoints: any[], requestVersion: number, signal?: AbortSignal) {
+    const wayfindingOrigin = waypoints[0];
+    const wayfindingDestination = waypoints[waypoints.length - 1];
+    const wayfindingStopovers = waypoints.slice(1, -1);
+    const airportDirections = createAirportDirections({
+      mapData, config: airportOperations,
+      getContext: () => ({ ...airportJourneyPreferences, mode: airportJourneyPreferences.requireProcedure ? 'procedure' : 'physical', origin: wayfindingOrigin, destination: wayfindingDestination, stopovers: wayfindingStopovers })
+    });
+    const routeTargetFloors = new Map((mapData.getByType("floor") || []).map((floor: any) => [floor.id, floor]));
+    const routeTargetOptions = {
+      createCoordinate: (latitude: number, longitude: number, floorId?: string) => {
+        const floor = floorId ? routeTargetFloors.get(floorId) : mapView.currentFloor;
+        return mapView.createCoordinate(latitude, longitude, floor || mapView.currentFloor);
+      },
+      getDistance: (from: any, to: any) => {
+        try {
+          return (mapData as any).getDistance(from, to);
+        } catch {
+          return undefined;
+        }
+      }
+    };
+    let procedurePlan: any = null;
+    if (airportJourneyPreferences.requireProcedure) {
+      if (wayfindingStopovers.length) throw Object.assign(new Error('PROCEDURE_STOPOVERS_UNSUPPORTED'), {code:'PROCEDURE_STOPOVERS_UNSUPPORTED'});
+      const context = createJourneyContext({...airportJourneyPreferences,origin:wayfindingOrigin,destination:wayfindingDestination},airportOperations);
+      const sdk = createAirportJourneySdkAdapter({mapData,config:airportOperations});
+      procedurePlan = await planAirportJourney({...context,kind:context.journeyKind,traffic:context.trafficClass,transfer:airportJourneyPreferences.transferKind,origin:wayfindingOrigin.id,destination:wayfindingDestination.id,requestVersion}, {
+        config:airportOperations,...sdk,getRequestVersion:()=>airportRouteVersion
+      });
+    }
+    const routeLegs = procedurePlan ? procedurePlan.legs.map((leg:any)=>({origin:leg.from.entity,destination:leg.to.entity,routeOrigin:leg.from.entity,routeDestination:leg.to.entity})) : resolveWayfindingRouteTargets(waypoints, routeTargetOptions);
+    const routeCalculationPolicy = getWayfindingRouteCalculationPolicy(routeLegs.length, airportJourneyPreferences.mobility);
+    mapDebugLog('[Wayfinding] Route calculation started', {
+      legCount: routeLegs.length,
+      routeCalculationPolicy
+    });
+
+    const isUsableDirections = (value: any): value is Directions =>
+      Array.isArray(value?.coordinates) && value.coordinates.length >= 2;
+    const legDirections: any[] = [];
+    const preparedLegs: any[] = [];
+    const preselectedDirections = new Map<number, Directions>();
+    procedurePlan?.legs.forEach((leg:any,index:number)=>preselectedDirections.set(index,leg.directions));
+    const primarySmoothing =
+      routeCalculationPolicy.primarySmoothing as TGetDirectionsOptions['smoothing'];
+    const fallbackSmoothing =
+      routeCalculationPolicy.primarySmoothing?.__EXPERIMENTAL_METHOD === 'rdp'
+        ? routeCalculationPolicy.fallbackSmoothing as TGetDirectionsOptions['smoothing']
+        : null;
+    const primaryDirectionsOptions: TGetDirectionsOptions = {
+      smoothing: primarySmoothing,
+      accessible: routeCalculationPolicy.accessible
+    };
+
+    if (!procedurePlan && routeLegs.length === 2 && waypoints.length === 3) {
+      const stopoverCandidates = getIntermediateWayfindingRouteTargetCandidates(
+        waypoints[1],
+        routeLegs[0].routeOrigin,
+        routeLegs[1].routeDestination,
+        routeTargetOptions
+      );
+      const selectedRoute = await selectNonIntersectingStopoverRoute({
+        origin: routeLegs[0].routeOrigin,
+        destination: routeLegs[1].routeDestination,
+        candidates: stopoverCandidates,
+        getDirections: (from: any, to: any, options: TGetDirectionsOptions) =>
+          airportDirections(from, to, options),
+        directionsOptions: primaryDirectionsOptions,
+        isUsableDirections,
+        requireNonIntersecting: false
+      });
+
+      if (!selectedRoute) {
+        throw new Error('No continuous, non-intersecting route is available for this stopover.');
+      }
+
+      routeLegs[0].routeDestination = selectedRoute.target;
+      routeLegs[1].routeOrigin = selectedRoute.target;
+      preselectedDirections.set(0, selectedRoute.directions[0] as Directions);
+      preselectedDirections.set(1, selectedRoute.directions[1] as Directions);
+      mapDebugLog('[Wayfinding] Geometry-aware stopover route selected', {
+        targetId: selectedRoute.target?.id || null,
+        candidateCount: stopoverCandidates.length,
+        quality: selectedRoute.quality,
+        totalDistance: selectedRoute.totalDistance
+      });
+    }
+
+    for (let i = 0; i < routeLegs.length; i++) {
+      let { origin, destination: dest, routeOrigin, routeDestination } = routeLegs[i];
+      const primaryOptions = primaryDirectionsOptions;
+      const fallbackOptions: TGetDirectionsOptions | null = fallbackSmoothing
+        ? {
+          smoothing: fallbackSmoothing,
+          accessible: routeCalculationPolicy.accessible
+        }
+        : null;
+      let previewPrimaryRequest: PreviewPrimaryRequest | null = null;
+
+      if (!procedurePlan && routeCalculationPolicy.refineObjectTargets &&
+        (String((origin as any)?.__type || '').toLowerCase() === 'object' ||
+          String((dest as any)?.__type || '').toLowerCase() === 'object')) {
+        try {
+          mapDebugLog('[Wayfinding] Preview route started', { legIndex: i });
+          const previewDirections = await airportDirections(origin, dest, primaryOptions);
+          mapDebugLog('[Wayfinding] Preview route completed', { legIndex: i });
+          if (isUsableDirections(previewDirections)) {
+            previewPrimaryRequest = {
+              directions: previewDirections as Directions,
+              origin,
+              destination: dest,
+              options: primaryOptions
+            };
+          }
+          const previewCoordinates = previewDirections?.coordinates || [];
+          const originReference = getObjectRouteReferenceCoordinate(origin, previewCoordinates, 'origin');
+          const destinationReference = getObjectRouteReferenceCoordinate(dest, previewCoordinates, 'destination');
+
+          if (originReference) {
+            routeOrigin = resolveWayfindingRouteTarget(origin, dest, {
+              ...routeTargetOptions,
+              routeReferenceCoordinate: originReference
+            });
+          }
+
+          if (destinationReference) {
+            routeDestination = resolveWayfindingRouteTarget(dest, origin, {
+              ...routeTargetOptions,
+              routeReferenceCoordinate: destinationReference
+            });
+          }
+        } catch { }
+      }
+
+      const legStartedAt = performance.now();
+      const reusablePrimaryDirections = preselectedDirections.get(i) || (directionsRequestsMatch(
+        previewPrimaryRequest,
+        routeOrigin,
+        routeDestination,
+        primaryOptions
+      )
+        ? previewPrimaryRequest?.directions || null
+        : null);
+      const {
+        directions: dir,
+        usedFallback,
+        primaryFailure
+      } = await requestUsableLegDirections({
+        getDirections: (from: any, to: any, options: any) =>
+          airportDirections(from, to, options),
+        routeOrigin,
+        routeDestination,
+        primaryOptions,
+        fallbackOptions,
+        reusablePrimaryDirections,
+        isUsableDirections
+      });
+
+      if (signal?.aborted || requestVersion !== airportRouteVersion) return;
+      legDirections.push(dir);
+      const preparedLeg = prepareNavigationLeg(dir, {
+        legIndex: i,
+        routeDistance: dir.distance,
+        pathCoordinates: dir.coordinates
+      });
+      preparedLegs.push(preparedLeg);
+      mapDebugLog('[Wayfinding] Route leg completed', {
+        legIndex: i,
+        durationMs: Math.round(performance.now() - legStartedAt),
+        coordinateCount: dir.coordinates.length,
+        sourceInstructionCount: Array.isArray(dir.instructions) ? dir.instructions.length : 0,
+        uiInstructionCount: preparedLeg.legInstructions.length,
+        instructionSource: preparedLeg.instructionSource,
+        usedSmoothingFallback: usedFallback,
+        primaryFailure: primaryFailure?.message || null
+      });
+    }
+
+    const labeledWaypoints = procedurePlan ? [procedurePlan.legs[0].from.entity,...procedurePlan.legs.map((leg:any)=>leg.to.entity)] : waypoints;
+    const waypointLabels = labeledWaypoints.map((waypoint: any) =>
+      TranslationManager.getName(waypoint) || waypoint?.name || waypoint?.id || ''
+    );
+    const { uiDirections, legSpans } = aggregateNavigationLegs(preparedLegs, {
+      waypointLabels
+    });
+    return {uiDirections, legSpans, legDirections, procedurePlan, isUsableDirections};
+  }
+
   (window as any).drawNavigation = drawNavigation;
   isAirportOverviewActive = false;
   airportJourneyPanel = mountAirportFlowVideoPlayer({
@@ -9000,6 +9043,51 @@ async function init() {
     updateWayfindingUI(); updateHighlights();
     if (wayfindingOrigin && wayfindingDestination && wayfindingStopovers.every(Boolean)) void drawNavigation();
   };
+  function routeFormatter(waypoints: any[]) {
+    return createInstructionFormatter({
+      floors: mapData.getByType('floor') || [],
+      mapObjects: allMapObjects,
+      landmarkExcludeObjects: waypoints,
+      t: (key: string, def: string) => TranslationManager.t(key, def),
+      getFloorName: (floorId: string, originalName: string = '') => TranslationManager.getFloorName(floorId, originalName),
+      getName: (obj: any) => TranslationManager.getName(obj) || obj?.name
+    });
+  }
+
+  async function estimateSearchRoute(nodes: any[], signal: AbortSignal) {
+    const version = airportRouteVersion;
+    assertGroundGateFlightRole({flight:airportJourneyPreferences.flightContext, nodes, gates:airportOperations.gates});
+    if (nodes.some(isOutdoorJourneyNode)) {
+      const apiKey = import.meta.env?.VITE_TOMTOM_API_KEY;
+      if (!apiKey || nodes.some(isArrivalAirOrigin)) return null;
+      const {nativeDirections, resolveHandoff} = roadRouting(() => !signal.aborted && version === airportRouteVersion);
+      const getIndoorDirections = createContinuousIndoorRouter({
+        nodes, getDirections:nativeDirections,
+        routeTargetOptions:{createCoordinate:(latitude:number, longitude:number, floorId:string) =>
+          mapView.createCoordinate({latitude, longitude, floorId})}
+      });
+      const journey = await planUnifiedJourney({nodes, apiKey, signal, getIndoorDirections, resolveHandoff, travelMode:journeyTravelMode});
+      if (journey.hasUnroutedGaps) return null;
+      return {metres:journey.totalDistanceMeters, seconds:journey.totalDurationSeconds};
+    }
+    if (!airportOperationsAvailable) return null;
+    const waypoints = airportJourneyPreferences.requireProcedure || kioskRuntime.isKioskMode ? nodes :
+      projectArrivalWayfindingNodes(nodes, {gates:airportOperations.gates, belts:airportOperations.belts,
+        createCoordinate:(point:any) => mapView.createCoordinate(point)});
+    const route = await calculateIndoorRoute(waypoints, version, signal);
+    if (!route || !route.isUsableDirections(route.uiDirections)) return null;
+    const steps = displaySteps(route.uiDirections);
+    const metres = getRouteDisplayDistanceMeters(steps, route.uiDirections);
+    const formatter = routeFormatter(waypoints);
+    const seconds = steps.reduce((sum:number, step:any, index:number) =>
+      sum + stepDuration((step.action?.type || '').toLowerCase(), getInstructionDisplayDistance(step),
+        formatter.format(step, steps, index) || ''), 0);
+    return {metres, seconds:seconds || Math.ceil(metres / 1.4)};
+  }
+
+  let cancelEstimates: (() => void) | undefined;
+  let previousResults: unknown;
+  const estimateCache = new Map();
   const isKioskOriginSearch = ({ role }: WayfindingSearchContext) => role === 'origin' && kioskRuntime.isKioskMode;
   wayfindingSearch = createWayfindingSearchController({
     getApiKey: () => import.meta.env?.VITE_TOMTOM_API_KEY || '',
@@ -9034,19 +9122,49 @@ async function init() {
     renderResults: (result, { choose, useLocation, locationState, missingKey }) => {
       const container = document.getElementById('wayfinding-search-results');
       if (!container) return;
+      cancelEstimates?.();
+      // Outdoor suggestions arrive later for the same indoor result array.
+      // Keep calculated rows and scroll position only within that search.
+      const sameSearch = previousResults === result.indoor;
+      const scrollTop = sameSearch ? container.scrollTop : 0;
+      if (!sameSearch) estimateCache.clear();
+      previousResults = result.indoor;
       renderJourneySearchResults(container, result, {
-        getIndoorPresentation: node => journeyNodePresentation(node, {
-          getName: item => TranslationManager.getName(item),
-          getFloorName: id => id ? TranslationManager.getFloorName(id) : '',
-        }),
+        getIndoorPresentation: node => {
+          const result = journeyNodePresentation(node, {
+            getName: item => TranslationManager.getName(item),
+            getFloorName: id => id ? TranslationManager.getFloorName(id) : '',
+          });
+          return {...result, subtitle: [result.subtitle, placeHint(node)].filter(Boolean).join(' · ')};
+        },
         getIndoorIcon: node => {
           const location = TranslationManager.data.locations?.[node.id] || TranslationManager.data.locations?.[node.mappedinId];
           const subcategory = TranslationManager.data.subcategories?.find((sub: any) => String(sub.id) === String(location?.subCategoryId));
           const path = location?.subCategoryIcon || subcategory?.icon || '';
           return path.startsWith('/') ? path : path ? '/icon-category/' + path : '';
         },
-        onChoose: choose, onUseLocation: useLocation, locationState, missingKey, icon: journeyIcon,
+        onChoose: async node => { await placePreview.stop(); choose(node); },
+        onUseLocation: useLocation, locationState, missingKey, icon: journeyIcon,
       });
+      container.querySelectorAll('.journey-search-option[data-kind="indoor"]').forEach((button, i) => {
+        const entry = result.indoor[i];
+        placePreview.bind(button, entry?.primaryObject || entry);
+      });
+      const origin = getEffectiveWayfindingOrigin(kioskRuntime, wayfindingOrigin);
+      const destination = wayfindingDestination;
+      const stops = wayfindingStopovers.slice();
+      const role = result.context.role;
+      if ((role === 'origin' && destination) || (role === 'destination' && origin)) {
+        const candidates = [
+          ...result.indoor.map(entry => entry.primaryObject || entry),
+          ...result.outdoor.map(place => createOutdoorJourneyNode(place))
+        ];
+        cancelEstimates = attachRouteEstimates(container, candidates, (candidate:any, signal:AbortSignal) => {
+          const nodes = searchWaypoints(role, origin, destination, stops, candidate);
+          return nodes ? estimateSearchRoute(nodes, signal) : null;
+        }, TranslationManager.currentLang, estimateCache);
+      }
+      container.scrollTop = scrollTop;
     },
   });
   (window as any).performWayfindingSearch = (query: string, role: WayfindingSearchContext['role'], index = -1, edited = false) => {
@@ -9608,6 +9726,7 @@ async function init() {
    * - Highlight object bằng màu xanh lá
    */
   const handleMapClick = async (event: any) => {
+    if (placePreview.pinned) return;
     // SDK 6.9 publishes pointerEvent; retain the legacy alias for this pipeline.
     if(!event.originalEvent&&event.pointerEvent)event={...event,originalEvent:event.pointerEvent};
     const markerSelection=airportMarkerController.resolveMapClick(event);
@@ -10327,6 +10446,7 @@ async function init() {
     }
   };
 
+  setupMobileRouteSheet(document, () => TranslationManager.currentLang);
   if (tabSearch) tabSearch.onclick = () => switchTab('search');
   if (tabDirections) tabDirections.onclick = () => switchTab('directions');
   document.documentElement.dataset.airportStartupStage = 'navigation-ready';

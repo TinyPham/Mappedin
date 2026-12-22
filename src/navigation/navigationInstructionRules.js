@@ -623,9 +623,17 @@ function resolveFloorDirection(currentFloorId, targetFloorId, floors, t, getFloo
 
 function findTargetFloorIdForEnter(instruction, allInstructions, currentIndex) {
   const currentFloorId = getCoordinateFloorId(instruction.coordinate);
+  let sawExit = false;
   for (let i = currentIndex + 1; i < allInstructions.length; i++) {
-    const floorId = getCoordinateFloorId(allInstructions[i]?.coordinate);
-    if (floorId && floorId !== currentFloorId) return floorId;
+    const step = allInstructions[i];
+    const type = actionTypeOf(step);
+    if (sawExit && isEnterAction(type)) break;
+
+    // Equal ENTER and EXIT floors can describe either endpoint. Only consult
+    // the first floor after EXIT so a later connection cannot change this trip.
+    const floorId = getCoordinateFloorId(step?.coordinate);
+    if (floorId && (floorId !== currentFloorId || sawExit)) return floorId;
+    if (isExitAction(type)) sawExit = true;
   }
   return currentFloorId;
 }

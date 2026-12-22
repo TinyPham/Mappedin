@@ -167,13 +167,10 @@ function extractNumbers(value) {
   return matches.map((item) => String(Number.parseInt(item, 10))).filter((item) => item !== 'NaN');
 }
 
-function hasMatchingNumbers(query, targetValues) {
-  const queryNumbers = extractNumbers(query);
-  if (queryNumbers.length === 0) return true;
-
-  const targetNumbers = new Set(extractNumbers(targetValues.join(' ')));
-  if (targetNumbers.size === 0) return false;
-  return queryNumbers.every((num) => targetNumbers.has(num));
+function locationCodes(text) {
+  // Keep the letter and number together, including in "Gate B 25" and "B-25".
+  return Array.from(normalizeSearchText(text).matchAll(/(?:^| )([a-z]) ?(\d+)(?= |$)/g),
+    ([, letter, digits]) => letter + digits);
 }
 
 function directTextMatchScore(query, target) {
@@ -193,7 +190,7 @@ function directTextMatchScore(query, target) {
   let matchedTokens = 0;
   for (const qt of qTokens) {
     const matched = tTokens.some((tt) => {
-      if (qt.length <= 2) return tt === qt;
+      if (qt.length <= 2 || /\d/.test(qt)) return tt === qt;
       return tt.includes(qt) || qt.includes(tt);
     });
     if (!matched) return 0;
@@ -208,16 +205,31 @@ function matchScore(query, name, obj) {
   const normalizedQuery = normalizeSearchText(query);
   if (!normalizedQuery) return 1;
 
+  const queryNumbers = extractNumbers(normalizedQuery);
+  if (queryNumbers.length) {
+    const targetNumbers = new Set(visibleValues.flatMap(extractNumbers));
+    if (!queryNumbers.every(number => targetNumbers.has(number))) return 0;
+
+    const codes = locationCodes(normalizedQuery);
+    if (codes.length) {
+      const targetCodes = new Set(visibleValues.flatMap(locationCodes));
+      if (!codes.every(code => targetCodes.has(code))) return 0;
+      if (compactText(query) === codes[0]) {
+        // Keep the exact display code ahead of variants with a 25-point floor bonus.
+        return normalizeSearchText(name) === codes[0] ? 140 : 105;
+      }
+    }
+  }
+
   let score = Math.max(0, ...visibleValues.map((value) => directTextMatchScore(query, value)));
   score = Math.max(score, descriptionMatchScore(query, obj?.description));
 
   const queryFamilies = detectFamilies(query);
   const targetFamilies = detectFamilies(...visibleValues);
   const hasFamilyMatch = [...queryFamilies].some((family) => targetFamilies.has(family));
-  if (hasFamilyMatch && hasMatchingNumbers(query, visibleValues)) score += 75;
+  if (hasFamilyMatch) score += 75;
 
-  const queryNumbers = extractNumbers(query);
-  if (queryNumbers.length > 0 && hasMatchingNumbers(query, visibleValues)) score += 15;
+  if (queryNumbers.length && (score > 0 || /^\d+$/.test(normalizedQuery))) score += 15;
 
   return score;
 }
@@ -245,7 +257,7 @@ function coordinateOf(value) {
   return null;
 }
 
-function floorIdOf(value, coordinate = coordinateOf(value)) {
+export function floorIdOf(value, coordinate = coordinateOf(value)) {
   const floor = value?.floor && typeof value.floor === 'object' ? value.floor : null;
   const coordinateFloor = coordinate?.floor && typeof coordinate.floor === 'object' ? coordinate.floor : null;
   return (
@@ -269,7 +281,7 @@ function floorIdOf(value, coordinate = coordinateOf(value)) {
   );
 }
 
-function distanceMeters(a, b) {
+export function distanceMeters(a, b) {
   const ca = coordinateOf(a);
   const cb = coordinateOf(b);
   if (!ca || !cb) return Infinity;

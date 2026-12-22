@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../../main/main-function/index.ts', import.
 test('floor selector imports the shared whitelist helper', () => {
   assert.match(
     source,
-    /import\s*\{\s*selectFloorsForDropdown\s*\}\s*from\s*["']\.\.\/\.\.\/src\/config\/selectableFloors\.js["']/
+    /import\s*\{[^}]*\bselectFloorsForDropdown\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/src\/config\/selectableFloors\.js["']/
   );
 });
 

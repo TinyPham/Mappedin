@@ -137,9 +137,10 @@ export function installJourneyPreviewControls({mapView, host, getJourney, getMod
       playIcon.innerHTML=controlIcon(iconState==='pause'?'M6 19h4V5H6v14zm8-14v14h4V5h-4z':'M5 3l14 9-14 9V3z');
       renderedPlayIcon=iconState;
     }
-    play.disabled = !hasSelectedLegs() || (frame.phase === 'gap' && (!autoSkipGaps || changingFloor || arrivingByAir || missingAirRoute));
+    const handoff = frame.phase === 'gap' && frame.gap?.reason === 'UNCONNECTED_HANDOFF';
+    play.disabled = handoff || !hasSelectedLegs() || (frame.phase === 'gap' && (!autoSkipGaps || changingFloor || arrivingByAir || missingAirRoute));
     play.setAttribute('aria-pressed', String(frame.phase === 'playing'));
-    skip.hidden = frame.phase !== 'gap' || (autoSkipGaps && !changingFloor && !arrivingByAir && !missingAirRoute);
+    skip.hidden = frame.phase !== 'gap' || (autoSkipGaps && !handoff && !changingFloor && !arrivingByAir && !missingAirRoute);
     skip.textContent = missingAirRoute ? 'Tiếp tục tại đoạn có dữ liệu' : arrivingByAir ? 'Tiếp tục tại gate / nhà ga đến' : changingFloor ? `Tiếp tục sang ${toFloor||'tầng tiếp theo'}` : 'Bỏ qua đoạn chưa nối';
     seek.disabled = !hasSelectedLegs() || frame.totalSeconds === 0;
     seek.value = String(Math.round(frame.progress * 1000));
@@ -155,12 +156,12 @@ export function installJourneyPreviewControls({mapView, host, getJourney, getMod
       completed: 'Đã xem hết hành trình.', error: 'Không thể xem trước hành trình. Vui lòng thử lại.',
     };
     status.textContent = !hasSelectedLegs() && journey ? 'Không có đoạn đường trong chế độ đã chọn.' : messages[frame.phase] ?? '';
-    status.className=`journey-preview-status${frame.phase==='error'?' is-error':changingFloor||arrivingByAir||missingAirRoute?' is-transition':' is-accessible-only'}`;
+    status.className=`journey-preview-status${frame.phase==='error'?' is-error':handoff||changingFloor||arrivingByAir||missingAirRoute?' is-transition':' is-accessible-only'}`;
   };
   const playback = createUnifiedJourneyPlayback({...playbackOptions,
     async onFrame(frame, guard) {
       if (disposed) return;
-      if(autoSkipGaps && wantsPlaying && frame.phase==='gap' && !['FLOOR_CHANGE','AIR_ARRIVAL_ACCESS','AIR_ROUTE_DATA_UNAVAILABLE'].includes(frame.gap?.reason)){
+      if(autoSkipGaps && wantsPlaying && frame.phase==='gap' && !['UNCONNECTED_HANDOFF','FLOOR_CHANGE','AIR_ARRIVAL_ACCESS','AIR_ROUTE_DATA_UNAVAILABLE'].includes(frame.gap?.reason)){
         jump=true;playback.resume();return;
       }
       render(frame);

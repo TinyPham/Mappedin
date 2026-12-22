@@ -632,6 +632,15 @@ body {
   gap: 3px;
   min-width: 0;
 }
+.journey-sidebar .journey-search-metrics {
+  color: #17499b;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.journey-sidebar .journey-search-metrics.unavailable { color: var(--journey-muted); font-weight: 400; }
 .journey-sidebar #wayfinding-search-results .journey-search-name {
   display: block;
   font-weight: 500;

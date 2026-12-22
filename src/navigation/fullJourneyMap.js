@@ -62,6 +62,20 @@ const initialState=()=>({phase:'idle',indoorCoordinates:[],road:null,connectorCo
   journey:null,legs:[],mode:'all',hasOutdoor:false,hasIndoor:false,selectedJourneyStep:null,
   travelMode:'car',requestedTravelMode:'car'});
 const travelLabels={pedestrian:'Đi bộ',motorcycle:'Xe máy',car:'Ô tô'};
+const summaryLabels={
+  vi:{all:'Các chặng đã có tuyến',indoor:'Trong nhà ga',road:'Ngoài nhà ga',known:'Phần có dữ liệu',estimated:'Ước tính',
+    hour:'giờ',minute:'phút',handoff:'Chưa xác minh đường nối giữa điểm dừng xe và nhà ga',straight:'đường chim bay',
+    excluded:'Không tính đoạn này vào tổng hoặc bản xem trước.'},
+  en:{all:'Routed sections only',indoor:'Indoor only',road:'Outdoor only',known:'Known portions',estimated:'Estimated',
+    hour:'h',minute:'min',handoff:'Unverified connection between the road and terminal',straight:'straight-line distance',
+    excluded:'Excluded from totals and preview.'},
+  zh:{all:'仅已规划路段',indoor:'仅航站楼内',road:'仅航站楼外',known:'已知部分',estimated:'预计',
+    hour:'小时',minute:'分钟',handoff:'道路与航站楼之间的路线尚未核实',straight:'直线距离',excluded:'此段不计入总计和预览。'},
+  ja:{all:'経路がある区間のみ',indoor:'ターミナル内のみ',road:'ターミナル外のみ',known:'判明している区間',estimated:'概算',
+    hour:'時間',minute:'分',handoff:'道路とターミナルを結ぶ経路は未確認です',straight:'直線距離',excluded:'この区間は合計とプレビューに含まれません。'},
+  ko:{all:'경로가 있는 구간만',indoor:'터미널 내부만',road:'터미널 외부만',known:'확인된 구간',estimated:'예상',
+    hour:'시간',minute:'분',handoff:'도로와 터미널 사이의 연결 경로가 확인되지 않았습니다',straight:'직선거리',excluded:'합계와 미리보기에서 제외됩니다.'},
+};
 const pointFeature=(coordinate,kind,extra={})=>({type:'Feature',properties:{kind,...extra},geometry:{type:'Point',coordinates:[coordinate.longitude,coordinate.latitude]}});
 const lineFeature=(coordinates,kind)=>({type:'Feature',properties:{kind},geometry:{type:'LineString',coordinates:coordinates.map(p=>[p.longitude,p.latitude])}});
 // These are Calculate Route delay magnitudes, independent of the network flow
@@ -284,46 +298,84 @@ export function createFullJourneyMapController({
     },suggestionDelayMs);
   }
 
-  const meters=value=>value>=1000?`${(value/1000).toLocaleString('vi-VN',{maximumFractionDigits:1})} km`:`${Math.round(value)} m`;
+  const page=shell?.ownerDocument||globalThis.document;
+  const view=page?.defaultView||globalThis.window;
+  function language(){
+    const lang=String(view?.TranslationManager?.currentLang||page?.documentElement?.lang||'vi').toLowerCase().split('-')[0];
+    return Object.hasOwn(summaryLabels,lang)?lang:'vi'; // App language "vn" uses Vietnamese formatting.
+  }
+  const labels=()=>summaryLabels[language()];
+  const meters=value=>value>=1000?`${(value/1000).toLocaleString(language(),{maximumFractionDigits:1})} km`:`${Math.round(value)} m`;
   const duration=seconds=>{
     if(!Number.isFinite(seconds)||seconds<0)return 'thời gian chưa xác định';
     const minutes=Math.ceil(seconds/60),hours=Math.floor(minutes/60);
-    return hours?`${hours} giờ${minutes%60?` ${minutes%60} phút`:''}`:`${minutes} phút`;
+    const {hour,minute}=labels();
+    return hours?`${hours} ${hour}${minutes%60?` ${minutes%60} ${minute}`:''}`:`${minutes} ${minute}`;
   };
   const gapDistance=leg=>Number.isFinite(leg.gapMeters)?leg.gapMeters:leg.distanceMeters;
   const instructionText=instruction=>typeof instruction==='string'?instruction:
     [instruction?.text,instruction?.message,instruction?.action].find(value=>typeof value==='string')||'';
-  const metricDuration=(seconds,estimated)=>`${estimated&&Number.isFinite(seconds)&&seconds>=0?'ước tính ':''}${duration(seconds)}`;
+  const metricDuration=(seconds,estimated)=>estimated?`${labels().estimated} ${duration(seconds)}`:duration(seconds);
   function journeyDuration(journey){
     const total=journey.totalDurationSeconds,known=journey.knownDurationSeconds;
     if(!journey.hasUnknownDuration&&Number.isFinite(total)&&total>=0)return duration(total);
     return Number.isFinite(known)&&known>0?duration(known):'';
   }
-  function renderSummary(element,time,distance,flightLabel=''){
+  function handoffNotice(distance){
+    const {handoff,straight,excluded}=labels();
+    const length=Number.isFinite(distance)&&distance>0?` (${straight} ≈ ${meters(distance)})`:'';
+    return `⚠ ${handoff}${length}. ${excluded}`;
+  }
+  function renderSummary(element,time,distance,flightLabel='',scope='',notice=''){
     if(!element)return;
     const doc=element.ownerDocument||globalThis.document;
-    const hasGaps=state.journey?(state.journey.hasUnroutedGaps||state.journey.gaps?.length||state.legs.some(leg=>leg.kind==='gap')):state.connectionConnected===false;
-    const estimated=state.journey?.hasEstimatedDuration||state.road?.durationEstimated;
-    element.setAttribute?.('title',[estimated?'Ước tính':'',hasGaps?'không gồm đoạn chưa nối':''].filter(Boolean).join(' · '));
+    element.setAttribute?.('title',[scope,notice].filter(Boolean).join(' · '));
+    const parts=[['journey-summary-label',flightLabel],['journey-summary-scope',scope],
+      ['journey-summary-time',time],['journey-summary-distance',distance],['journey-summary-gap',notice]];
     if(!doc?.createElement||!element.replaceChildren||!element.append){
-      element.textContent=[flightLabel,time,distance].filter(Boolean).join(' ');return;
+      element.textContent=parts.map(([,text])=>text).filter(Boolean).join(' ');return;
     }
     element.replaceChildren();
-    for(const [className,text] of [['journey-summary-label',flightLabel],['journey-summary-time',time],['journey-summary-distance',distance]]){
+    for(const [className,text] of parts){
       if(!text)continue;
       if(element.children.length){
         const space=doc.createElement('span');space.textContent=' ';space.setAttribute('aria-hidden','true');element.append(space);
       }
-      const part=doc.createElement('span');part.className=className;part.textContent=text;element.append(part);
+      const part=doc.createElement('span');part.className=className;part.textContent=text;
+      if(className==='journey-summary-gap')part.setAttribute('role','note');
+      element.append(part);
     }
   }
   function renderRouteSummary(element,flightLabel=''){
-    const distance=state.journey?state.journey.totalDistanceMeters:state.road?.distanceMeters+(state.indoorDistanceMeters||0);
-    const time=state.journey?journeyDuration(state.journey):
+    if(!element)return;
+    const {journey,mode,legs}=state;
+    const copy=labels();
+    const gaps=legs.filter(leg=>leg.kind==='gap');
+    const hasGaps=state.connectionConnected===false||journey?.hasUnroutedGaps;
+    const notices=(gaps.length?gaps:journey?.gaps||[]).filter(leg=>leg.reason==='UNCONNECTED_HANDOFF')
+      .map(leg=>handoffNotice(gapDistance(leg)));
+    if(!journey&&hasGaps)notices.push(handoffNotice(state.gapMeters));
+    let scope=hasGaps?copy.all:'';
+    let estimated=journey?.hasEstimatedDuration||state.road?.durationEstimated;
+    let distance=journey?journey.totalDistanceMeters:state.road?.distanceMeters+(state.indoorDistanceMeters||0);
+    let time=journey?journeyDuration(journey):
       Number.isFinite(state.road?.durationSeconds)&&state.road.durationSeconds>=0?duration(state.road.durationSeconds):'';
-    const distanceText=Number.isFinite(distance)&&distance>=0?meters(distance):
-      Number.isFinite(state.journey?.knownDistanceMeters)?`Đoạn có dữ liệu: ${meters(state.journey.knownDistanceMeters)}`:'';
-    renderSummary(element,time,distanceText,flightLabel);
+    if(journey&&mode!=='all'){
+      // Match the preview timeline. Connectors are played only in all mode.
+      const selected=legs.filter(leg=>leg.kind===mode||(mode==='road'&&leg.kind==='air'));
+      const sum=key=>selected.length&&selected.every(leg=>Number.isFinite(leg[key])&&leg[key]>=0)
+        ?selected.reduce((total,leg)=>total+leg[key],0):null;
+      scope=copy[mode];
+      estimated=selected.some(leg=>leg.durationEstimated);
+      distance=sum('distanceMeters');
+      const seconds=sum('durationSeconds');
+      time=seconds===null?'':duration(seconds);
+    }else if(!Number.isFinite(distance)&&Number.isFinite(journey?.knownDistanceMeters)){
+      scope=copy.known;
+      distance=journey.knownDistanceMeters;
+    }
+    if(estimated&&time)scope=[scope,copy.estimated].filter(Boolean).join(' · ');
+    renderSummary(element,time,Number.isFinite(distance)&&distance>=0?meters(distance):'',flightLabel,scope,notices.join(' '));
   }
   function updateJourneyTools(){
     const doc=shell?.ownerDocument||globalThis.document;
@@ -389,7 +441,6 @@ export function createFullJourneyMapController({
       let number=nextNumber;
       nextNumber+=entries.reduce((sum,{leg})=>sum+leg.instructions.filter(step=>step.text.trim()).length,0);
       if(state.mode!=='all'&&leg.kind==='gap'&&String(leg.reason||'').startsWith('AIR_'))continue;
-      // Keep gap indices stable; warnings are hidden when routed legs are usable.
       if(leg.kind!=='gap'&&state.mode!=='all'&&
         (state.mode==='road'?!['air','road'].includes(leg.kind):!['indoor','connector'].includes(leg.kind)))continue;
       const group=doc.createElement('li');
@@ -397,10 +448,12 @@ export function createFullJourneyMapController({
       group.setAttribute('data-journey-kind',leg.kind);
       group.setAttribute('data-journey-leg-index',String(legIndex));
       if(leg.kind==='gap'){
-        group.hidden=hasRoutedLegs()&&!['AIR_ARRIVAL_ACCESS','OUTDOOR_ROUTE_UNAVAILABLE','AIR_ROUTE_DATA_UNAVAILABLE'].includes(leg.reason);
+        group.hidden=hasRoutedLegs()&&!['UNCONNECTED_HANDOFF','AIR_ARRIVAL_ACCESS','OUTDOOR_ROUTE_UNAVAILABLE','AIR_ROUTE_DATA_UNAVAILABLE'].includes(leg.reason);
+        if(leg.reason)group.setAttribute('data-gap-reason',leg.reason);
         group.setAttribute('role','note');
         const distance=gapDistance(leg);
-        group.textContent=leg.reason==='AIR_ROUTE_DATA_UNAVAILABLE'
+        group.textContent=leg.reason==='UNCONNECTED_HANDOFF'?handoffNotice(distance)
+          : leg.reason==='AIR_ROUTE_DATA_UNAVAILABLE'
           ? 'Chưa có dữ liệu đường bay được đối chiếu cho đoạn này. Chỉ các đoạn có nguồn mới được vẽ; hành trình trong nhà ga vẫn được giữ.'
           : leg.reason==='OUTDOOR_ROUTE_UNAVAILABLE'
           ? 'Chưa có tuyến ngoài trời đến điểm đã chọn. Phần hành trình trong nhà ga vẫn được giữ.'
@@ -455,6 +508,7 @@ export function createFullJourneyMapController({
     }
   }
   function renderDirections(){
+    if(state.journey||state.road)renderRouteSummary(summary,state.flightLabel);
     updateJourneyTools();
     steps?.replaceChildren?.();
     if(state.journey){renderJourneyDirections();return;}
@@ -751,7 +805,6 @@ export function createFullJourneyMapController({
       connectionConnected:connected,gapMeters:(gapLegs.length?gapLegs:journey.gaps||[]).reduce((sum,leg)=>sum+(Number.isFinite(gapDistance(leg))?gapDistance(leg):0),0),
       roadAllowed:false,phase:connected?'ready':'partial',
     };
-    renderRouteSummary(summary,flightLabel);
     visible(true);renderDirections();updateModes();updateGapButton();
     publishRoadStatus(features()?syncLayers():true);
     onModeChange?.('all');
@@ -851,7 +904,6 @@ export function createFullJourneyMapController({
       renderDirections();
       updateGapButton();
       const rendered=syncLayers();
-      renderRouteSummary(summary,snapshot.flightLabel);
       publishRoadStatus(rendered);
       if(input)input.value=typeof endpoint==='string'?result.outside.label:`${result.outside.latitude},${result.outside.longitude}`;
       await focus('all');
@@ -886,6 +938,7 @@ export function createFullJourneyMapController({
     else if(event.key==='Escape'){clearSuggestions();}
   });
   bind(form,'submit',event=>{event.preventDefault();void routeToSelected();});
+  bind(view,'language-change',()=>{if(state.journey||state.road)renderDirections();});
   bind(gps,'click',()=>{void useLocation();});
   bind(query('#full-journey-close'),'click',()=>{
     const coordinates=state.indoorCoordinates;invalidate();const token=epoch;
