@@ -42,7 +42,7 @@ const layout = {
     remote: {url: nonSecretFlightUrl}
   },
   web: {
-    devPort: port, backendPort: port, host: text, allowedOrigins: origins, syncCatalogOnStartup: boolean
+    mobileMapOrigin: clearable(httpsOrigin), devPort: port, backendPort: port, host: text, allowedOrigins: origins, syncCatalogOnStartup: boolean
   },
   portal: {
     target: oneOf('independent', 'rehearsal', 'schema-rehearsal', 'production'),

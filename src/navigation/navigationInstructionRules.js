@@ -72,10 +72,15 @@ function isSafeWalkingInstruction(instruction) {
     !instruction?.action?.connection;
 }
 
+export function connectionKind(connection) {
+  const value = [connection?.type,connection?.name].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if (/elevator|thang may|\blift\b/i.test(value)) return 'elevator';
+  if (/escalator|thang cuon/i.test(value)) return 'escalator';
+  if (/stair|thang bo/i.test(value)) return 'stairs';
+  return 'connection';
+}
 function isElevatorConnection(connection) {
-  const type = (connection?.type || '').toLowerCase();
-  const name = (connection?.name || '').toLowerCase();
-  return type.includes('elevator') || name.includes('elevator') || name.includes('thang may') || name.includes('thang máy');
+  return connectionKind(connection) === 'elevator';
 }
 
 function getCoordinateFloorId(coord) {
@@ -689,7 +694,10 @@ export function createInstructionFormatter(options) {
       const isEnter = isEnterAction(actionType);
       const isExit = isExitAction(actionType);
       const connName = getName(connection) || connection.name || '';
-      const name = isElevatorConnection(connection) ? t('elevator', 'thang may') : (connName || t('escalator', 'thang cuon'));
+      const kind = connectionKind(connection);
+      const name = kind === 'elevator' ? t('elevator','thang may') :
+        kind === 'escalator' ? t('escalator','thang cuon') :
+        kind === 'stairs' ? t('stairs','cau thang bo') : (connName || t('floor_link','loi chuyen tang'));
       const stepFloorId = getCoordinateFloorId(instruction.coordinate);
       const targetFloorId = isEnter ? findTargetFloorIdForEnter(instruction, allInstructions, currentIndex) : stepFloorId;
       const currentFloorId = isEnter

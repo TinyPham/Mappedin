@@ -475,14 +475,16 @@ export function resolveWayfindingRouteTarget(obj, opposite, options) {
   return chosen?.target || obj;
 }
 
-export function getWayfindingRouteCalculationPolicy(routeLegCount, mobility = 'standard') {
+export function getWayfindingRouteCalculationPolicy(routeLegCount, mobility = 'standard', fastEstimate = false) {
   const isMultiLegRoute = Number(routeLegCount) > 1;
+  // Use the existing door-aware RDP policy for batch estimates only.
+  const useRdp = isMultiLegRoute || fastEstimate;
   return {
     refineObjectTargets: !isMultiLegRoute,
     // Accessibility constrains eligible connections, independently of stops.
     // Standard walking may use escalators; accessible routes must exclude them.
     accessible: mobility === 'accessible',
-    primarySmoothing: isMultiLegRoute
+    primarySmoothing: useRdp
       ? {
           enabled: true,
           __EXPERIMENTAL_METHOD: 'rdp',
@@ -495,7 +497,7 @@ export function getWayfindingRouteCalculationPolicy(routeLegCount, mobility = 's
           radius: 0.5,
           __EXPERIMENTAL_INCLUDE_DOOR_BUFFER_NODES: true
         },
-    fallbackSmoothing: isMultiLegRoute
+    fallbackSmoothing: useRdp
       ? {
           enabled: true,
           __EXPERIMENTAL_METHOD: 'greedy-los',

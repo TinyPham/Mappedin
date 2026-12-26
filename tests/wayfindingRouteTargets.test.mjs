@@ -369,7 +369,7 @@ test('index routes with resolved door targets while preserving original waypoint
   assert.match(source, /getObjectRouteReferenceCoordinate,\s*getWayfindingRouteCalculationPolicy,\s*resolveWayfindingRouteTarget,\s*resolveWayfindingRouteTargets/);
   assert.match(source, /const\s+routeTargetOptions\s*=\s*\{/);
   assert.match(source, /resolveWayfindingRouteTargets\(waypoints,\s*routeTargetOptions\)/);
-  assert.match(source, /getWayfindingRouteCalculationPolicy\(routeLegs\.length,\s*airportJourneyPreferences\.mobility\)/);
+  assert.match(source, /getWayfindingRouteCalculationPolicy\(routeLegs\.length,\s*airportJourneyPreferences\.mobility,\s*fastEstimate\)/);
   assert.match(source, /routeCalculationPolicy\.refineObjectTargets/);
   assert.match(source, /accessible:\s*routeCalculationPolicy\.accessible/);
   assert.match(

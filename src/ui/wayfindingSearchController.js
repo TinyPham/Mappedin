@@ -2,7 +2,7 @@ import { createJourneyPlaceSearch } from '../navigation/journeyPlaceSearch.js';
 import { normalizeJourneyCoordinate, searchJourneyOutdoorPlaces } from '../navigation/fullJourneyRouting.js';
 import { createJourneyLocationToggle } from './journeyLocationToggle.js';
 
-/** @typedef {{role: 'origin' | 'destination' | 'stopover', index: number}} WayfindingSearchContext */
+/** @typedef {{role: 'origin' | 'destination' | 'stopover', index: number, shortcut?: Set<string>, shortcutKey?: string}} WayfindingSearchContext */
 /** @typedef {import('../navigation/wayfindingSearchRules.js').WayfindingSearchResult} IndoorEntry */
 /** @typedef {{latitude: number, longitude: number, name: string, label?: string}} OutdoorPlace */
 /** @typedef {import('./journeyLocationToggle.js').LocationToggleState<WayfindingSearchContext>} LocationState */

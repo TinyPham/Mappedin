@@ -1,0 +1,114 @@
+{
+  "checkin": [
+    "Quầy làm thủ tục",
+    "Check-in counters",
+    "值机柜台",
+    "チェックインカウンター",
+    "체크인 카운터"
+  ],
+  "bagDrop": [
+    "Tự gửi hành lý",
+    "Self bag drop",
+    "自助行李托运",
+    "自動手荷物預け機",
+    "셀프 백드롭"
+  ],
+  "gate": [
+    "Cửa ra tàu bay",
+    "Boarding gates",
+    "登机口",
+    "搭乗口",
+    "탑승구"
+  ],
+  "controlled": [
+    "An ninh và thủ tục",
+    "Security & controls",
+    "安检与边检",
+    "保安検査・出入国審査",
+    "보안 및 출입국 심사"
+  ],
+  "operational": [
+    "Hành lý và vận hành",
+    "Baggage & operations",
+    "行李与运营",
+    "手荷物・業務エリア",
+    "수하물 및 운영"
+  ],
+  "utility": [
+    "Tiện ích và dịch vụ",
+    "Amenities & services",
+    "设施与服务",
+    "設備・サービス",
+    "편의시설 및 서비스"
+  ],
+  "dining": [
+    "Ăn uống",
+    "Food & drink",
+    "餐饮",
+    "飲食店",
+    "식음료"
+  ],
+  "retail": [
+    "Mua sắm",
+    "Shopping",
+    "购物",
+    "ショップ",
+    "쇼핑"
+  ],
+  "special": [
+    "Phòng chờ và nghỉ ngơi",
+    "Lounges & rest areas",
+    "休息室与休息区",
+    "ラウンジ・休憩所",
+    "라운지 및 휴게 공간"
+  ],
+  "domestic": [
+    "Khu quốc nội",
+    "Domestic",
+    "国内区",
+    "国内線",
+    "국내선"
+  ],
+  "international": [
+    "Khu quốc tế",
+    "International",
+    "国际区",
+    "国際線",
+    "국제선"
+  ],
+  "restricted": [
+    "Khu vực hạn chế",
+    "Restricted areas",
+    "限制区域",
+    "制限区域",
+    "제한 구역"
+  ],
+  "public": [
+    "Khu chung và khu vực khác",
+    "Common & other areas",
+    "公共及其他区域",
+    "共用・その他",
+    "공용 및 기타 구역"
+  ],
+  "refund": [
+    "Quầy hoàn thuế",
+    "Tax refund",
+    "退税柜台",
+    "税金還付",
+    "세금 환급"
+  ],
+  "curbside": [
+    "Đón trả khách",
+    "Pick-up & drop-off",
+    "接送区",
+    "乗降場",
+    "승하차 구역"
+  ],
+  "road": [
+    "Đường tiếp cận nhà ga",
+    "Terminal access roads",
+    "航站楼通道",
+    "ターミナル連絡道路",
+    "터미널 진입로"
+  ]
+}

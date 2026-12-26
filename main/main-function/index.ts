@@ -3,6 +3,9 @@ import {publicPortalContentEnabled} from '../../src/portalV3/publicMapMode.js';
 import {installLegacyInterfloorModels} from '../../src/map/legacyInterfloorModels.js';
 import { createPlaybackLifecycle } from '../../src/journeys/playbackLifecycle.js';
 import { getAviationMarkerPolicy, markerCoordinatesForFloor } from '../../src/map/aviationMarkerPolicy.js';
+import {setupMapLegend} from '../../src/ui/mapLegend.js';
+import {legendGroup} from '../../src/map/areaLegend.js';
+import {buildShortcuts, renderShortcutBar} from '../../src/ui/mapShortcuts.js';
 import { categoryIconPath } from '../../src/map/categoryIcon.js';
 import { prepareAccessRoadVisuals, installAccessRoadMarkings } from '../../src/map/accessRoadVisuals.mjs';
 import { prepareRoofAppearance, installRoofAppearance } from '../../src/map/roofAppearance.mjs';
@@ -72,7 +75,8 @@ import {normalizeJourneyCoordinate} from "../../src/navigation/fullJourneyRoutin
 import {isOutdoorJourneyNode, createOutdoorJourneyNode, planUnifiedJourney} from "../../src/navigation/unifiedJourneyRouting.js";
 import {decorateJourneyNodeRows, journeyNodePresentation} from "../../src/ui/journeyNodePresentation.js";
 import {journeyIcon} from "../../src/ui/journeyIcons.js";
-import {searchWaypoints, stepDuration} from '../../src/navigation/searchRouteMetrics.js';
+import {floorRouteMarkers, renderFloorRouteMarkers} from '../../src/ui/floorRouteMarkers.js';
+import {searchWaypoints, stepDuration, refineEstimate} from '../../src/navigation/searchRouteMetrics.js';
 import {attachRouteEstimates} from '../../src/ui/searchRouteEstimates.js';
 import {createPlacePreview} from "../../src/ui/placePreview.js";
 import {createPlaceContext} from "../../src/ui/placeContext.js";
@@ -118,7 +122,7 @@ import {
   resolveWayfindingRouteTargets
 } from "../../src/navigation/wayfindingRouteTargets.js";
 import { selectNonIntersectingStopoverRoute } from "../../src/navigation/routeGeometryQuality.js";
-import { rankWayfindingSearchResults } from "../../src/navigation/wayfindingSearchRules.js";
+import { distanceMeters as directDistance, floorIdOf as searchFloor, rankWayfindingSearchResults } from "../../src/navigation/wayfindingSearchRules.js";
 import { getCategoryAreaListStyle } from "../../src/ui/categoryDropdownLayout.js";
 
 import { getModelStreamingZoomThresholds } from "../../src/performance/modelStreamingThresholds.js";
@@ -317,6 +321,16 @@ function shouldKeepAggregatedNavigationInstruction(
   return structuralActionTypes.includes(actionType) || shouldRenderInstruction(instruction);
 }
 
+import {parseTrip, tripFragment} from '../../src/kiosk/tripLink.js';
+import {attachTripQr, clearTripQr, tripText} from '../../src/kiosk/tripQr.js';
+declare const __EMAP_MOBILE_MAP_ORIGIN__: string;
+declare const __EMAP_DEV_LAN_IP__: string;
+function devMapOrigin() {
+  if (!import.meta.env.DEV || !__EMAP_DEV_LAN_IP__ || !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return '';
+  const url = new URL(location.origin);
+  url.hostname = __EMAP_DEV_LAN_IP__;
+  return url.origin;
+}
 const isAdminMapRoute = isAdminMapPath(window.location.pathname);
 
 const isAdminLoginRequested = (() => {
@@ -1304,13 +1318,10 @@ export class TranslationManager {
       'ja': '適切な経路が見つかりませんでした。詳しくは案内カウンターにお問い合わせください。',
       'ko': '적절한 경로를 찾을 수 없습니다. 자세한 내용은 안내 데스크에 문의해 주세요.'
     },
-    'route_found': {
-      'vn': 'Đã tìm thấy đường đi',
-      'en': 'Route found',
-      'zh': '已找到路线',
-      'ja': 'ルートが見つかりました',
-      'ko': '경로를 찾았습니다'
-    },
+    'lift_preference': {vn:'Ưu tiên thang máy',en:'Prefer elevators',zh:'优先使用电梯',ja:'エレベーター優先',ko:'엘리베이터 우선'},
+    'lift_unavailable': {vn:'Chưa tìm được tuyến tránh cầu thang bộ và thang cuốn. Vui lòng liên hệ quầy thông tin.',en:'No step-free route found. Please ask at the information desk.',zh:'未找到无障碍路线，请咨询服务台。',ja:'段差のない経路が見つかりません。案内所へお問い合わせください。',ko:'계단 없는 경로를 찾지 못했습니다. 안내소에 문의하세요.'},
+    'stairs': {vn:'cầu thang bộ',en:'stairs',zh:'楼梯',ja:'階段',ko:'계단'},
+    'floor_link': {vn:'lối chuyển tầng',en:'floor connection',zh:'楼层通道',ja:'階移動',ko:'층간 통로'},
     'elevator': {
       'vn': 'thang máy',
       'en': 'elevator',
@@ -2049,6 +2060,7 @@ function getFloorSortRankForObject(obj: any): number {
   return Infinity;
 }
 
+const incomingTrip = !isAdminMapRoute && !parseKioskModeFromUrl(location.href).isKioskMode && location.hash.startsWith('#trip=') ? location.hash : '';
 const AREA_COLOR_LOCAL_STORAGE_KEY = 'customAreaColors';
 const AREA_COLOR_MIGRATION_FLAG_KEY = 'customAreaColorsMigratedToServer';
 const SEARCHABLE_DETAIL_FLOOR_IDS = new Set(PASSENGER_FLOOR_IDS);
@@ -2080,6 +2092,7 @@ function setServerAreaColors(areaColors: Record<string, string>) {
     ...(TranslationManager.data || {}),
     areaColors
   };
+  window.dispatchEvent(new Event('area-colors-updated'));
 }
 
 function getAreaColorOverride(areaId: string): string | null {
@@ -2687,7 +2700,7 @@ async function init() {
   });
   try {
     const lastAutoShow = localStorage.getItem(LAST_AUTO_SHOW_KEY);
-    shouldShowGuideOnLoad = shouldAutoOpenUserGuide(lastAutoShow);
+    shouldShowGuideOnLoad = !incomingTrip && shouldAutoOpenUserGuide(lastAutoShow);
     if (shouldShowGuideOnLoad) {
       localStorage.setItem(LAST_AUTO_SHOW_KEY, Date.now().toString());
     }
@@ -3441,6 +3454,13 @@ async function init() {
   // ============================================
   // Set minZoomLevel và maxZoomLevel, và zoom ban đầu = 1.0
   function runStartupCameraSequence() {
+    // Let the restored route frame its origin without competing with the overview animation.
+    if (incomingTrip && parseTrip(incomingTrip, MAP_ID)) {
+      (mapView.Camera as any).setMinZoomLevel?.(0);
+      (mapView.Camera as any).setMaxZoomLevel?.(24);
+      resolveStartupCameraSequenceCompleted();
+      return Promise.resolve();
+    }
     // Start camera motion only after startup data/model preload has settled.
     (window as any)._isStartupCameraAnimating = true;
     const startupRotationResult = mapView.Camera.animateTo({
@@ -3628,6 +3648,21 @@ async function init() {
   }
 
   const allMapObjects = getAllMapObjects();
+  // Connections span several floors. Use a new SDK coordinate for the relevant landing,
+  // without modifying the SDK connection or the route graph.
+  const shortcutObjects = (ids:Set<string>, reference?:any) => {
+    const preferred = searchFloor(reference) || mapView.currentFloor?.id;
+    return allMapObjects.filter(obj=>ids.has(obj.id)).flatMap(obj=>{
+      if (obj.__type !== 'connection') return [obj];
+      const points = obj.coordinates.filter((c:any)=>SEARCHABLE_DETAIL_FLOOR_IDS.has(c.floorId));
+      const point = points.find((c:any)=>c.floorId===preferred) || points[0];
+      if (!point) return [];
+      const floor = obj.floors.find((f:any)=>f.id===point.floorId);
+      const target = mapView.createCoordinate({latitude:point.latitude,longitude:point.longitude,floorId:point.floorId});
+      const name = TranslationManager.getName(obj) || TranslationManager.t(obj.type, obj.type);
+      return [Object.assign(target,{id:obj.id,name,coordinate:point,floor,type:obj.type})];
+    });
+  };
   let placeContext: ReturnType<typeof createPlaceContext> | undefined;
   const placePreview = createPlacePreview(mapView, () => TranslationManager.currentLang, (obj: any) => TranslationManager.getName(obj));
   const places = () => placeContext ??= createPlaceContext(allMapObjects, (obj: any) => TranslationManager.getName(obj));
@@ -3761,6 +3796,8 @@ async function init() {
   const searchInput = document.getElementById("location-search") as HTMLInputElement;
   const searchResults = document.getElementById("search-results") as HTMLDivElement;
   const searchClearBtn = document.getElementById("search-clear-btn") as HTMLButtonElement;
+  let searchByShortcut: (item:any)=>void;
+  let activeSearchShortcut: { label:string; ids:Set<string> } | undefined;
   let portalSearchRequest: AbortController | undefined;
   let portalSearchSelection: AbortController | undefined;
   const cancelPortalSearch = () => {
@@ -3810,6 +3847,7 @@ async function init() {
     });
     // Show/hide clear button based on input
     searchInput.addEventListener("input", () => {
+      activeSearchShortcut = undefined;
       searchClearBtn.style.display = searchInput.value ? "block" : "none";
       performSearch(searchInput.value);
     });
@@ -3851,7 +3889,7 @@ async function init() {
     // Show results when focusing on input with text
     searchInput.addEventListener("focus", () => {
       if (searchInput.value) {
-        performSearch(searchInput.value);
+        performSearch(searchInput.value, activeSearchShortcut?.label===searchInput.value ? activeSearchShortcut.ids : undefined);
       }
     });
 
@@ -4012,7 +4050,7 @@ async function init() {
       signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true });
     };
 
-    const performSearch = async (query: string) => {
+    const performSearch = async (query: string, shortcut?: Set<string>) => {
       cancelPortalSearch();
       const categorySection = document.getElementById("category-section");
 
@@ -4024,7 +4062,7 @@ async function init() {
       }
 
       const portalQuery = new URLSearchParams(window.location.search);
-      const portalRequest = publicPortalContentEnabled(portalQuery, import.meta.env?.VITE_PORTAL_V3_PUBLIC === '1') ? new AbortController() : undefined;
+      const portalRequest = !shortcut && publicPortalContentEnabled(portalQuery, import.meta.env?.VITE_PORTAL_V3_PUBLIC === '1') ? new AbortController() : undefined;
       portalSearchRequest = portalRequest;
       if (portalRequest) searchResults.style.display = "none";
 
@@ -4063,8 +4101,8 @@ async function init() {
       // 2. Filter results (DO NOT GROUP, as per user request to list all independently)
       // Tìm kiếm trả kết quả từ TẤT CẢ các tầng, không filter theo tầng hiện tại
       const uniqueResults: any[] = (rankWayfindingSearchResults as any)({
-        query,
-        objects: allMapObjects,
+        query: shortcut ? '' : query,
+        objects: shortcut ? shortcutObjects(shortcut) : allMapObjects,
         nodeType: 'destination',
         currentFloorId: mapView.currentFloor?.id || null,
         getName: (obj: any) => TranslationManager.getName(obj),
@@ -4143,6 +4181,12 @@ async function init() {
 
       searchResults.style.display = "block";
       if (portalRequest) enhanceMapSearch(query, uniqueResults, portalQuery, portalRequest.signal);
+    };
+    searchByShortcut = item => {
+      activeSearchShortcut = item;
+      searchInput.value = item.label;
+      searchClearBtn.style.display = 'block';
+      void performSearch(item.label, item.ids);
     };
   }
 
@@ -6165,6 +6209,8 @@ async function init() {
     return { locationRows, areaEntries };
   };
 
+  let shortcutAssignments:any[] = [];
+  let refreshShortcutBars:(()=>void)|undefined;
   const renderCategories = async (parentId: string | number | null = null, forceRefresh: boolean = false) => {
     if (isRenderingCategories && !forceRefresh) return;
     isRenderingCategories = true;
@@ -6252,6 +6298,8 @@ async function init() {
     });
 
     const assigned = Array.from(mergedAssignedMap.values());
+    shortcutAssignments = assigned.filter(row=>mapObjectsById.has(row.MappedinID));
+    refreshShortcutBars?.();
 
     if (isCategoryDebugEnabled()) console.groupCollapsed(`🧭 [CATEGORY_DEBUG] renderCategories parent=${parentId ?? 'root'} floor=${currentFloorId} overview=${isOverviewMode}`);
     if (isCategoryDebugEnabled()) console.debug("Context:", {
@@ -7118,6 +7166,38 @@ async function init() {
       onIdle: () => window.location.replace(withPortalContentQuery(homePath))
     });
   }
+  // Mappedin gives fresh coordinates a session-only UUID. Preserve their source for reloads.
+  const tripCoordinates = new WeakMap<object, {floor:string; latitude:number; longitude:number}>();
+  function currentTripHash() {
+    if (airportJourneyPreferences.requireProcedure || airportJourneyPreferences.flightContext || arrivalFlightContext) return null;
+    const nodes = [wayfindingOrigin, ...wayfindingStopovers, wayfindingDestination];
+    if (!nodes.every(Boolean)) return null;
+    return tripFragment(MAP_ID, nodes.map(node => {
+      if (isOutdoorJourneyNode(node)) return {latitude:node.latitude, longitude:node.longitude};
+      const floor = node.floorId || node.floor?.id || searchFloor(node);
+      const coordinate = tripCoordinates.get(node);
+      if (coordinate) return coordinate;
+      if (node === kioskRuntime.origin && kioskRuntime.config?.originType === 'coordinate') {
+        const {floorId, latitude, longitude} = kioskRuntime.config;
+        return {floor:floorId, latitude, longitude};
+      }
+      if (node.id || node.mappedinId) {
+        const id = node.id || node.mappedinId;
+        return {id, floor: allMapObjects.some(obj => obj.id === id && obj.__type === 'connection') ? floor : undefined};
+      }
+      return {floor, latitude:node.latitude, longitude:node.longitude};
+    }), airportJourneyPreferences.mobility === 'accessible', journeyTravelMode);
+  }
+
+  function showTripQr(host: Element | null) {
+    if (kioskRuntime.isKioskMode && !kioskRuntime.error) {
+      attachTripQr(host, __EMAP_MOBILE_MAP_ORIGIN__ || devMapOrigin() || location.origin, TranslationManager.currentLang, currentTripHash());
+    }
+  }
+
+  let openingTrip = Boolean(incomingTrip);
+  let continueTrip = false;
+
   const syncURL = (forceReplace = false) => {
     try {
       if (kioskRuntime.isKioskMode && kioskRuntime.kioskId) {
@@ -7128,6 +7208,15 @@ async function init() {
         return;
       }
       const lang = (TranslationManager.currentLang || 'vn').toLowerCase();
+      if (openingTrip) return;
+      if (continueTrip) {
+        const hash = currentTripHash();
+        if (hash) {
+          window.history.replaceState(null, '', '/?lang=' + lang + hash);
+          return;
+        }
+        continueTrip = false;
+      }
       const floorId = mapView.currentFloor?.id;
       // Outdoor provider IDs are not Mappedin deep-link targets.
       const getLocationId = (obj: any) => isOutdoorJourneyNode(obj) ? "" : obj?.mappedinId || obj?.id || "";
@@ -7467,6 +7556,7 @@ async function init() {
    * Clear navigation path và markers
    */
   const clearNavigation = (preserveLocation = false) => {
+    clearTripQr();
     airportRouteVersion++;
     if (!preserveLocation || wayfindingSearch?.getLocationState().pending) wayfindingSearch?.cancelLocation();
     journeyPreviewControls?.stop();
@@ -7799,6 +7889,7 @@ async function init() {
         },
         onPreview:()=>journeyPreviewControls?.start(),
       });
+      if (!airSession) showTripQr(document.getElementById('full-journey-summary'));
       journeyZoomGuard.refresh();
       syncURL(false);
       syncDirectionsInfoPanelVisibility();
@@ -7852,7 +7943,9 @@ async function init() {
       await drawUnifiedNavigation();
       return Boolean(unifiedJourneyRoute && (window as any).isNavigationActive);
     }
-    const getRouteUnavailableMessage = () => TranslationManager.t('not_found', 'Không tìm thấy đường đi phù hợp. Vui lòng liên hệ quầy thông tin để biết thêm thông tin chi tiết.');
+    const getRouteUnavailableMessage = () => airportJourneyPreferences.mobility === 'accessible'
+      ? TranslationManager.t('lift_unavailable','No step-free route found.')
+      : TranslationManager.t('not_found', 'Không tìm thấy đường đi phù hợp. Vui lòng liên hệ quầy thông tin để biết thêm thông tin chi tiết.');
     const renderRouteNotFoundState = () => {
       (window as any).isNavigationActive = false;
       wayfindingDirections = null;
@@ -8136,7 +8229,7 @@ async function init() {
 
               if (currentDist > 0 && actionType !== 'arrive' && actionType !== 'arrival') {
                 distanceText = `${currentDist}m`;
-                const stepSeconds = stepDuration(actionType, currentDist, actionText);
+                const stepSeconds = stepDuration(actionType, currentDist, instruction.action?.connection);
                 routeTotalSeconds += stepSeconds;
                 timeText = stepSeconds < 60 ? `${stepSeconds}s` : `${Math.floor(stepSeconds / 60)}${TranslationManager.t('minute_label_short', 'm')}`;
               }
@@ -8202,25 +8295,17 @@ async function init() {
           if (summaryContainer) {
             summaryContainer.style.display = "block";
             syncDirectionsInfoPanelVisibility();
-            const mLabelShort = TranslationManager.t('minute_label_short', 'm');
-            const largeTime = routeTotalSeconds < 60 ? `${routeTotalSeconds}s` : `${Math.ceil(routeTotalSeconds / 60)}${mLabelShort}`;
+            const showSeconds = routeTotalSeconds < 60;
+            const duration = showSeconds ? routeTotalSeconds : Math.ceil(routeTotalSeconds / 60);
+            const unit = showSeconds ? TranslationManager.t('second_label', 'sec') : TranslationManager.t('minute_label_short', 'min');
             summaryContainer.innerHTML = `
-              <div style="padding: 24px 20px 15px; background: white; border-top: 1.5px solid #f0f4f8;">
-                <div style="display: flex; align-items: flex-end; justify-content: space-between;">
-                  <div style="display: flex; align-items: baseline; gap: 10px;">
-                    <span style="font-size:38px; font-weight:900; color:#1a1a2e; letter-spacing:-1.5px; line-height:1;">${largeTime}</span>
-                    <span style="font-size:18px; font-weight:600; color:#64748b;">${Math.round(totalDisplayDist)}m</span>
-                  </div>
-                  <div style="margin-bottom:4px;">
-                    <span style="display:inline-flex; align-items:center; gap:4px; padding:4px 12px; background:#f0f6ff; border-radius:12px; color:#214ca6; font-size:11px; font-weight:500; border:1px solid #d0dfff;">
-                        <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:#214ca6;"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                        ${TranslationManager.t('route_found', 'Đã tìm thấy đường đi')}
-                    </span>
-                  </div>
-                </div>
+              <div class="indoor-route-metrics" aria-live="polite">
+                <span class="journey-summary-time">${duration} ${unit}</span>
+                <span class="journey-summary-distance">${Math.round(totalDisplayDist)} m</span>
               </div>
-              <div id="wayfinding-route-notices" style="padding:0 20px 12px;background:white;" aria-live="polite"></div>`;
+              <div id="wayfinding-route-notices" aria-live="polite"></div>`;
             summaryContainer.insertAdjacentHTML('beforeend',`<div class="journey-indoor-walking">${journeyIcon('footprints')} Đi bộ trong nhà ga</div>`);
+            showTripQr(summaryContainer.querySelector('.indoor-route-metrics'));
             renderAirportRouteNotices();
           }
           indoorJourneyPreview={legs:[{kind:'indoor',travelMode:'pedestrian',coordinates:directions.coordinates,
@@ -8263,7 +8348,8 @@ async function init() {
         // Tự động focus về điểm đi (origin) và chuyển tầng tương ứng khi vẽ đường
         if (wayfindingOrigin) {
           const originFloorId = wayfindingOrigin.floor?.id || wayfindingOrigin.floorId || wayfindingOrigin.coordinate?.floorId;
-          const originCoord = wayfindingOrigin.coordinate || wayfindingOrigin.anchor;
+          const originCoord = wayfindingOrigin.coordinate || wayfindingOrigin.anchor || wayfindingOrigin.center ||
+            (Number.isFinite(wayfindingOrigin.latitude) ? wayfindingOrigin : undefined);
 
           airportOriginFocusTimer = setTimeout(async () => {
             if (requestVersion !== airportRouteVersion) return;
@@ -8283,7 +8369,16 @@ async function init() {
             if (wayfindingOrigin) {
               const targetZoom = typeof (window as any).getSmartZoomLevel === 'function' ? (window as any).getSmartZoomLevel(wayfindingOrigin) : 19.0;
 
-              if (isFloorSwitched && originCoord) {
+              if (continueTrip && window.innerWidth <= 768 && originCoord) {
+                const sheet = document.getElementById('directions-tab-content');
+                const bottom = Math.min(sheet?.offsetHeight || 0, window.innerHeight * 0.48);
+                const zoom = Math.max(targetZoom, 20);
+                await mapView.Camera.focusOn(originCoord, {
+                  duration: 450, minZoomLevel: zoom, maxZoomLevel: zoom,
+                  bearing: initialBearing, pitch: initialPitch,
+                  screenOffsets: { top: 80, bottom, left: 0, right: 0 }
+                }).catch(error => console.warn('[Trip] Camera focus:', error));
+              } else if (isFloorSwitched && originCoord) {
                 // NẾU CHUYỂN TẦNG: Snap camera ngay lập tức (không bay lượn) để tránh giật lag
                 try {
                   (mapView.Camera as any).set({
@@ -8335,7 +8430,7 @@ async function init() {
   }
   // Calculate against a snapshot of the candidate endpoints. This never draws a
   // route or changes the active selection, including the kiosk's fixed origin.
-  async function calculateIndoorRoute(waypoints: any[], requestVersion: number, signal?: AbortSignal) {
+  async function calculateIndoorRoute(waypoints: any[], requestVersion: number, signal?: AbortSignal, fastEstimate = false) {
     const wayfindingOrigin = waypoints[0];
     const wayfindingDestination = waypoints[waypoints.length - 1];
     const wayfindingStopovers = waypoints.slice(1, -1);
@@ -8367,7 +8462,7 @@ async function init() {
       });
     }
     const routeLegs = procedurePlan ? procedurePlan.legs.map((leg:any)=>({origin:leg.from.entity,destination:leg.to.entity,routeOrigin:leg.from.entity,routeDestination:leg.to.entity})) : resolveWayfindingRouteTargets(waypoints, routeTargetOptions);
-    const routeCalculationPolicy = getWayfindingRouteCalculationPolicy(routeLegs.length, airportJourneyPreferences.mobility);
+    const routeCalculationPolicy = getWayfindingRouteCalculationPolicy(routeLegs.length, airportJourneyPreferences.mobility, fastEstimate);
     mapDebugLog('[Wayfinding] Route calculation started', {
       legCount: routeLegs.length,
       routeCalculationPolicy
@@ -8552,7 +8647,7 @@ async function init() {
     wayfindingDestination = null;
     wayfindingStopovers = [];
     wayfindingDirections = null;
-    airportJourneyPreferences = {...airportJourneyPreferences,flightContext:null};
+    airportJourneyPreferences = {...airportJourneyPreferences,flightContext:null,mobility:'standard'};
     document.getElementById('journey-flight-details')?.replaceChildren();
     isSelectingOrigin = false;
     isSelectingDestination = false;
@@ -8780,7 +8875,25 @@ async function init() {
   /**
    * Update wayfinding UI (Dynamic Nodes)
    */
+  const liftSwitch = document.querySelector<HTMLButtonElement>('#lift-preference')!;
+  const syncLiftSwitch = () => {
+    liftSwitch.setAttribute('aria-checked',String(airportJourneyPreferences.mobility === 'accessible'));
+    liftSwitch.querySelector('span')!.textContent = TranslationManager.t('lift_preference','Ưu tiên thang máy');
+  };
+  syncLiftSwitch();
+  window.addEventListener('language-change',syncLiftSwitch);
+  const floorMenu = document.getElementById('floor-options');
+  const syncFloorRoute = () => {
+    const origin = getEffectiveWayfindingOrigin(kioskRuntime, wayfindingOrigin);
+    renderFloorRouteMarkers(floorMenu, floorRouteMarkers(origin, wayfindingStopovers, wayfindingDestination), TranslationManager.currentLang);
+  };
+  floorMenu?.addEventListener('floor-options-rendered', syncFloorRoute);
+  window.addEventListener('language-change', syncFloorRoute);
   const updateWayfindingUI = (preserveNodeInputs = false) => {
+    document.getElementById('wayfinding-panel')?.classList.toggle('wayfinding-route-complete',
+      !!wayfindingOrigin && !!wayfindingDestination && !isSelectingOrigin && !isSelectingDestination && isSelectingStopoverIndex < 0);
+    syncFloorRoute();
+    syncLiftSwitch();
     refreshPortalCampaigns?.();
     const nodesContainer = document.getElementById("wayfinding-nodes-container");
     const swapContainer = document.getElementById("wayfinding-swap-container");
@@ -9050,7 +9163,7 @@ async function init() {
     });
   }
 
-  async function estimateSearchRoute(nodes: any[], signal: AbortSignal) {
+  async function estimateSearchRoute(nodes: any[], signal: AbortSignal, fastEstimate: boolean) {
     const version = airportRouteVersion;
     assertGroundGateFlightRole({flight:airportJourneyPreferences.flightContext, nodes, gates:airportOperations.gates});
     if (nodes.some(isOutdoorJourneyNode)) {
@@ -9070,18 +9183,40 @@ async function init() {
     const waypoints = airportJourneyPreferences.requireProcedure || kioskRuntime.isKioskMode ? nodes :
       projectArrivalWayfindingNodes(nodes, {gates:airportOperations.gates, belts:airportOperations.belts,
         createCoordinate:(point:any) => mapView.createCoordinate(point)});
-    const route = await calculateIndoorRoute(waypoints, version, signal);
+    let approximate = fastEstimate && waypoints.length === 2 && !airportJourneyPreferences.requireProcedure;
+    let route = await calculateIndoorRoute(waypoints, version, signal, approximate);
     if (!route || !route.isUsableDirections(route.uiDirections)) return null;
-    const steps = displaySteps(route.uiDirections);
-    const metres = getRouteDisplayDistanceMeters(steps, route.uiDirections);
-    const formatter = routeFormatter(waypoints);
-    const seconds = steps.reduce((sum:number, step:any, index:number) =>
+    let steps = displaySteps(route.uiDirections);
+    let metres = getRouteDisplayDistanceMeters(steps, route.uiDirections);
+    if (approximate && refineEstimate(metres)) {
+      signal.throwIfAborted();
+      route = await calculateIndoorRoute(waypoints, version, signal);
+      if (!route || !route.isUsableDirections(route.uiDirections)) return null;
+      steps = displaySteps(route.uiDirections);
+      metres = getRouteDisplayDistanceMeters(steps, route.uiDirections);
+      approximate = false;
+    }
+    const seconds = steps.reduce((sum:number, step:any) =>
       sum + stepDuration((step.action?.type || '').toLowerCase(), getInstructionDisplayDistance(step),
-        formatter.format(step, steps, index) || ''), 0);
-    return {metres, seconds:seconds || Math.ceil(metres / 1.4)};
+        step.action?.connection), 0);
+    return {metres, seconds:seconds || Math.ceil(metres / 1.4), approximate};
   }
 
   let cancelEstimates: (() => void) | undefined;
+  let activeQuery: {query:string, context:WayfindingSearchContext} | undefined;
+  liftSwitch.addEventListener('click',async () => {
+    const results = document.getElementById('wayfinding-search-results');
+    const search = results?.getClientRects().length ? activeQuery : undefined;
+    cancelEstimates?.();
+    await placePreview.stop();
+    airportJourneyPreferences.mobility = airportJourneyPreferences.mobility === 'accessible' ? 'standard' : 'accessible';
+    syncLiftSwitch();
+    if (search) {
+      wayfindingSearch?.search(search.query,search.context);
+    } else if (wayfindingOrigin && wayfindingDestination && wayfindingStopovers.every(Boolean)) {
+      await drawNavigation();
+    }
+  });
   let previousResults: unknown;
   const estimateCache = new Map();
   const isKioskOriginSearch = ({ role }: WayfindingSearchContext) => role === 'origin' && kioskRuntime.isKioskMode;
@@ -9104,20 +9239,31 @@ async function init() {
         button.setAttribute('aria-busy', String(state.pending));
       });
     },
-    findIndoor: (query, { role, index }) => {
+    findIndoor: (query, { role, index, shortcut }) => {
       const selected = [wayfindingOrigin, ...wayfindingStopovers, wayfindingDestination].filter(Boolean);
       const current = role === 'origin' ? wayfindingOrigin : role === 'destination' ? wayfindingDestination : wayfindingStopovers[index];
-      return rankWayfindingSearchResults({
-        query, objects: allMapObjects,
-        origin: role === 'destination' && !isOutdoorJourneyNode(wayfindingOrigin) ? wayfindingOrigin : null,
+      const ranked = rankWayfindingSearchResults({
+        query, objects: shortcut ? shortcutObjects(shortcut,role==='origin'?wayfindingDestination:wayfindingOrigin) : allMapObjects,
+        origin: !shortcut && role === 'destination' && !isOutdoorJourneyNode(wayfindingOrigin) ? wayfindingOrigin : null,
         nodeType: role, excludeObjects: selected.filter(node => node !== current && !isOutdoorJourneyNode(node)),
         currentFloorId: mapView.currentFloor?.id || null, getName: node => TranslationManager.getName(node),
         getFloorSortRank: getFloorSortRankForObject, allowedFloorIds: SEARCHABLE_DETAIL_FLOOR_IDS,
       });
+      // Seed the queue with nearby candidates. Only route metrics determine the final order.
+      const ref = role === 'destination' ? wayfindingOrigin : role === 'origin' ? wayfindingDestination : null;
+      if (!ref || isOutdoorJourneyNode(ref)) return ranked;
+      const key = (s:string) => s.toLowerCase().replace(/[\s-]+/g,'');
+      const floor = searchFloor(ref);
+      const scores = new Map(ranked.map(entry => [entry, directDistance(ref,entry.primaryObject) + (floor === entry.floorId ? 0 : 60)]));
+      return ranked.sort((a,b) => Number(key(b.name)===key(query))-Number(key(a.name)===key(query)) || scores.get(a)!-scores.get(b)!);
     },
     renderResults: (result, { choose, useLocation, locationState, missingKey }) => {
       const container = document.getElementById('wayfinding-search-results');
       if (!container) return;
+      activeQuery = {query:result.query,context:result.context};
+      document.querySelectorAll<HTMLButtonElement>('#direction-shortcuts button').forEach(button=>{
+        button.setAttribute('aria-pressed',String(button.dataset.shortcut===result.context.shortcutKey));
+      });
       cancelEstimates?.();
       // Outdoor suggestions arrive later for the same indoor result array.
       // Keep calculated rows and scroll position only within that search.
@@ -9155,10 +9301,10 @@ async function init() {
           ...result.indoor.map(entry => entry.primaryObject || entry),
           ...result.outdoor.map(place => createOutdoorJourneyNode(place))
         ];
-        cancelEstimates = attachRouteEstimates(container, candidates, (candidate:any, signal:AbortSignal) => {
+        cancelEstimates = attachRouteEstimates(container, candidates, (candidate:any, signal:AbortSignal, fast:boolean) => {
           const nodes = searchWaypoints(role, origin, destination, stops, candidate);
-          return nodes ? estimateSearchRoute(nodes, signal) : null;
-        }, TranslationManager.currentLang, estimateCache);
+          return nodes ? estimateSearchRoute(nodes, signal, fast) : null;
+        }, TranslationManager.currentLang, estimateCache, result.query);
       }
       container.scrollTop = scrollTop;
     },
@@ -13410,6 +13556,42 @@ async function init() {
     });
   }
 
+  const openShortcut = (item:any, fromSearch:boolean) => {
+    const origin = getEffectiveWayfindingOrigin(kioskRuntime,wayfindingOrigin);
+    if (fromSearch && !origin && !wayfindingDestination) {
+      searchByShortcut(item);
+      return;
+    }
+    if (fromSearch) switchTab('directions');
+    const index = fromSearch ? -1 : isSelectingStopoverIndex;
+    const role = index >= 0 ? 'stopover' :
+      !kioskRuntime.isKioskMode && ((!fromSearch && isSelectingOrigin) || (!origin && wayfindingDestination)) ? 'origin' : 'destination';
+    const input = document.getElementById('wayfinding-input-'+(role==='stopover'?'stopover-'+index:role)) as HTMLInputElement|null;
+    if (input && !(role==='origin'?origin:role==='stopover'?wayfindingStopovers[index]:wayfindingDestination)) input.value='';
+    wayfindingSearch?.search('', { role, index, shortcut:item.ids, shortcutKey:item.key }, true);
+  };
+  let shortcutKeys:string[] = [];
+  refreshShortcutBars = () => {
+    const items = buildShortcuts(shortcutKeys, categoryTree, shortcutAssignments, TranslationManager.currentLang);
+    renderShortcutBar(document.getElementById('search-shortcuts'),items,(item:any)=>openShortcut(item,true));
+    renderShortcutBar(document.getElementById('direction-shortcuts'),items,(item:any)=>openShortcut(item,false));
+  };
+  const refreshShortcutConfig = async () => {
+    const suffix = kioskRuntime.isKioskMode && kioskRuntime.kioskId ? '?kioskId='+encodeURIComponent(kioskRuntime.kioskId) : '';
+    try {
+      const response = await fetch(API_BASE_URL+'/map-shortcuts'+suffix,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if (!response.ok) return;
+      const {keys} = await response.json();
+      if (Array.isArray(keys) && keys.join() !== shortcutKeys.join()) {
+        shortcutKeys = keys;
+        refreshShortcutBars?.();
+      }
+    } catch { /* Search remains available while offline. */ }
+  };
+  void refreshShortcutConfig();
+  window.addEventListener('language-change',refreshShortcutBars);
+  window.setInterval(()=>{if(!document.hidden) void refreshShortcutConfig()},60000);
+
   // Initial render calls
   renderActiveCategoryGrid();
   renderCategories(); // Load database categories into sidebar list
@@ -13545,7 +13727,59 @@ async function init() {
   // ============================================
   // URL PARAMETER HANDLING (DEEP LINKING) - RESTORED
   // ============================================
-  setTimeout(async () => {
+  function resolveTripPoint(point: any) {
+    const {id, floor, latitude, longitude} = point;
+    if (floor && !SEARCHABLE_DETAIL_FLOOR_IDS.has(floor)) return null;
+    if (!id) {
+      if (!floor) return createOutdoorJourneyNode({latitude, longitude});
+      const coordinate = mapView.createCoordinate({latitude, longitude, floorId:floor});
+      tripCoordinates.set(coordinate, {floor, latitude, longitude});
+      return Object.assign(coordinate, {name:tripText(TranslationManager.currentLang)[6]});
+    }
+    const key = currentMappedinId(id);
+    const obj = allMapObjects.find(item => item.id === key || item.mappedinId === key);
+    if (!obj) return null;
+    if (obj.__type === 'connection') {
+      if (!floor || !obj.coordinates.some((c:any) => c.floorId === floor)) return null;
+      return shortcutObjects(new Set([obj.id]), {floorId:floor})[0];
+    }
+    if (floor || !SEARCHABLE_DETAIL_FLOOR_IDS.has(searchFloor(obj) || '')) return null;
+    return obj;
+  }
+
+  async function openTrip() {
+    const trip = parseTrip(incomingTrip, MAP_ID);
+    expandSidebar(false, true, {preserveCamera:true, instant:true});
+    switchTab('directions');
+    try {
+      const nodes = trip?.nodes.map(resolveTripPoint);
+      if (!trip || !nodes?.every(Boolean)) throw new Error('Invalid trip');
+      wayfindingOrigin = nodes[0];
+      wayfindingDestination = nodes[nodes.length - 1];
+      wayfindingStopovers = nodes.slice(1,-1);
+      journeyTravelMode = trip.mode;
+      airportJourneyPreferences.mobility = trip.accessible ? 'accessible' : 'standard';
+      continueTrip = true;
+      updateWayfindingUI();
+      updateHighlights();
+      await drawNavigation();
+    } catch {
+      continueTrip = false;
+      resetWayfinding(false);
+      const status = document.getElementById('wayfinding-status');
+      if (status) {
+        status.textContent = tripText(TranslationManager.currentLang)[4];
+        status.style.display = 'block';
+      }
+    }
+  }
+
+  if (incomingTrip && !kioskRuntime.isKioskMode) {
+    void startupGatePromise.then(() => {
+      openingTrip = false;
+      return openTrip();
+    });
+  } else setTimeout(async () => {
     try {
       const params = new URLSearchParams(window.location.search);
       const locationParam = currentMappedinId(params.get('location'));
@@ -13696,7 +13930,24 @@ async function init() {
     (window as any).globalMapView = mapView;
     (window as any).globalMapData = mapData;
     initAdminUI(allMapObjects);
-    initAreaColorUI(allMapObjects, mapView, mapData);
+    const syncOverlays=initAreaColorUI(allMapObjects, mapView, mapData);
+    setupMapLegend({
+      view:mapView,api:API_BASE_URL,objects:getColorRenderObjects,
+      language:()=>TranslationManager.currentLang,floors:SEARCHABLE_DETAIL_FLOOR_IDS,
+      describe:(obj:any)=>{
+        const location=TranslationManager.data.locations?.[obj.id] || TranslationManager.data.locations?.[obj.mappedinId];
+        const group=legendGroup(obj,classifyZone(obj.name),isSelfBagDropLocation(location),
+          Boolean(TranslationManager.data.areaVisualStyles?.[obj.id]));
+        return {group,color:getObjectBaseStyle(obj).color,name:TranslationManager.getName(obj)};
+      },
+      getColors:getServerAreaColors,
+      setColors:(colors:Record<string,string>)=>{
+        setServerAreaColors(colors);
+        syncOverlays?.();
+        refreshAccessRoadVisuals();
+        updateHighlights();
+      }
+    });
 
     // Apply custom area colors immediately on load
     if (typeof (window as any).refreshMapColors === 'function') {
@@ -14139,6 +14390,7 @@ export function initAreaColorUI(allMapObjects: any[], mapView: any, mapData: any
   void migrateLegacyLocalAreaColorsToServer().catch((error) => {
     console.warn('Area color migration skipped:', error);
   });
+  return syncAreaColorOverlays;
 }
 
 // Custom Speed Dropdown logic

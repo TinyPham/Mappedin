@@ -1,5 +1,6 @@
 
 import { defineConfig } from 'vite';
+import { networkInterfaces } from 'node:os';
 import { resolve } from 'path';
 import { createRootEntryRewritePlugin } from './src/config/viteRootEntry.mjs';
 
@@ -20,8 +21,19 @@ const backend = `http://127.0.0.1:${web?.backendPort ?? 3002}`;
 
 export default defineConfig({
     base: './',
-    define: { __EMAP_MAP_SAME_ORIGIN__: JSON.stringify(useMapProxy) },
-    plugins: [createRootEntryRewritePlugin()],
+    define: { __EMAP_MOBILE_MAP_ORIGIN__: JSON.stringify(web?.mobileMapOrigin ?? ""), __EMAP_MAP_SAME_ORIGIN__: JSON.stringify(useMapProxy) },
+    plugins: [createRootEntryRewritePlugin(), {
+        name: 'local-kiosk-phone-preview',
+        apply: 'serve',
+        config() {
+            // Only suggest a LAN address when the development machine has one unambiguous adapter.
+            const addresses = Object.entries(networkInterfaces())
+                .filter(([name]) => !/virtual|vEthernet|vmware|docker|wsl/i.test(name))
+                .flatMap(([, entries]) => entries ?? [])
+                .filter(ip => ip.family === 'IPv4' && !ip.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip.address));
+            return {define: {__EMAP_DEV_LAN_IP__: JSON.stringify(addresses.length === 1 ? addresses[0].address : '')}};
+        }
+    }],
     build: {
         rollupOptions: {
             input: {

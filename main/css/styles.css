@@ -579,6 +579,16 @@ body {
 }
 /* Search lives in the fixed header, alongside the node fields rather than
    inside .journey-sidebar-content. Scope its styles to the common sidebar. */
+#lift-preference {
+  display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;
+  min-height:42px;padding:8px 12px;margin:9px 0 0;background:#f7f9fc;color:#344969;
+  border:1px solid #dbe4f1;border-radius:10px;font:600 13px system-ui;cursor:pointer;
+}
+#lift-preference i {margin-left:auto;width:36px;height:21px;border-radius:15px;background:#8493a9}
+#lift-preference i::before {content:"";display:block;margin:3px;width:15px;height:15px;background:white;border-radius:50%}
+#lift-preference[aria-checked=true] {background:#edf4ff;color:#17469d;border-color:#aec9fa}
+#lift-preference[aria-checked=true] i {background:#214ca6}
+#lift-preference[aria-checked=true] i::before {transform:translateX(15px)}
 .journey-sidebar #wayfinding-search-results {
   box-sizing: border-box;
   width: 100%;
@@ -685,6 +695,119 @@ body {
 .journey-layer-controls p { margin: 6px 0; }
 .journey-layer-controls ul { list-style: none; padding: 0; }
 .journey-layer-credits a { color: var(--journey-blue); }
+.map-shortcuts:not([hidden]) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0,1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.map-shortcuts button {
+  border: 1px solid #dce5f4;
+  background: #f7faff;
+  color: #214486;
+  padding: 7px 2px;
+  min-width: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  font: 600 12px/1.25 system-ui,sans-serif;
+}
+.map-shortcuts button:hover, .map-shortcuts button:focus-visible {
+  border-color: #769ade;
+  background: #ebf2ff;
+}
+.map-shortcuts img { width: 22px; height: 22px; object-fit: contain; }
+.map-shortcuts span { max-width: 100%; overflow-wrap: anywhere; }
+#direction-shortcuts { margin: 8px 0 0; }
+#direction-shortcuts:has(+ #wayfinding-search-results[style*="display: block"]) button[aria-pressed="true"] { border-color: #769ade; background: #e7efff; }
+#direction-shortcuts:not([hidden]) + #wayfinding-search-results {
+  max-height: clamp(165px, calc(100dvh - 420px), 520px) !important;
+  margin-top: 8px !important;
+}
+@media (max-width: 768px) {
+  #direction-shortcuts:not([hidden]) + #wayfinding-search-results {
+    max-height: clamp(165px, calc(100dvh - 480px), 520px) !important;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom,0px)) !important;
+  }
+  #direction-shortcuts { margin-right: 10px; }
+  #sidebar-header:has(#direction-shortcuts:not([hidden])):has(#wayfinding-search-results[style*="display: block"]) {
+    max-height: calc(100dvh - 68px);
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+}
+#wayfinding-panel.wayfinding-route-complete #direction-shortcuts { display:none; }
+#trip-qr-button, #trip-qr-dialog button {
+  background: #214ca6;
+  color: white;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 15px;
+  font-family: inherit;
+  font-weight: 700;
+  min-height: 44px;
+}
+#trip-qr-button {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  padding: 0 12px;
+  background: #edf3ff;
+  color: #19449e;
+}
+#trip-qr-button:hover { background: #dae7ff; }
+#trip-qr-dialog {
+  box-sizing: border-box;
+  width: min(418px, 94vw);
+  max-height: 94dvh;
+  margin: auto;
+  border: none;
+  border-radius: 24px;
+  padding: 24px;
+  text-align: center;
+  color: #172b51;
+  background: white;
+  box-shadow: 0 18px 60px #071c4533;
+}
+#trip-qr-dialog::backdrop { background: #081d41a8; }
+#trip-qr-dialog h2 { font-size: 21px; margin: 0; }
+#trip-qr-dialog p, #trip-qr-dialog small { display: block; color: #485d79; line-height: 1.45; }
+#trip-qr-dialog p { margin: 10px 0 0; font-size: 16px; }
+#trip-qr-dialog canvas { width: min(100%, 320px, 48dvh); image-rendering: pixelated; }
+#trip-qr-dialog button { width: 100%; margin-top: 18px; font-size: 16px; }
+
+.indoor-route-metrics {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 16px 20px 12px;
+  border-top: 1px solid #f0f4f8;
+  font-variant-numeric: tabular-nums;
+}
+
+.indoor-route-metrics > span { white-space: nowrap; }
+.indoor-route-metrics .journey-summary-time { letter-spacing: -0.5px; }
+.indoor-route-metrics .journey-summary-distance::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: #94a3b8;
+  vertical-align: middle;
+}
+
+#wayfinding-route-notices:not(:empty) { padding: 0 20px 12px; }
+#wayfinding-route-notices > :first-child { margin-top: 0 !important; }
 .journey-indoor-walking { display: flex; align-items: center; gap: 7px; margin: 0 20px 12px; padding: 8px 10px; border-radius: 7px; color: var(--journey-blue); background: var(--journey-soft); font-size: 12px; }
 
 /* Match the original route summary and video controller for every journey. */
@@ -2228,6 +2351,45 @@ body.placing-mode #mappedin-map {
   overflow: hidden;
 }
 
+#floor-options.has-route .pro-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+
+#floor-options.has-route .custom-active {
+  background: #eef4ff;
+}
+
+.floor-route-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: #214ca6;
+}
+
+.floor-route-marks > span {
+  display: grid;
+  place-items: center;
+}
+
+.floor-mark-stop {
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  background: #526581;
+  color: white;
+  font: 600 12px/1 system-ui, sans-serif;
+}
+
 .pro-dropdown-item:hover {
   background: #f5f7fa;
   color: #214ca6;
@@ -2886,6 +3048,69 @@ body.zoom-out-mode .airport-poi-icon-only .airport-poi-circle { opacity:0.65;box
 .sidebar-collapsed ~ #main-content #map-top-left-controls,
 #main-sidebar-left.sidebar-collapsed ~ #main-content #map-top-left-controls {
   left: 20px;
+}
+
+#custom-floor-wrapper { display: flex; align-items: center; gap: 8px; }
+#legend-toggle {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  color: #214486;
+  background: #fff;
+  border: 1px solid #e3e9f4;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 4px 14px #0f25431a;
+}
+#legend-toggle:hover, #legend-toggle[aria-expanded=true] {
+  border-color: #84a5df;
+  background: #eff5ff;
+}
+#map-legend:not([hidden]) {
+  position: fixed;
+  z-index: 7100;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(298px, calc(100vw - 20px));
+  padding: 14px 10px 10px;
+  border: 1px solid #dfe6f1;
+  border-radius: 18px;
+  background: #fff;
+  color: #162f5b;
+  box-shadow: 0 12px 32px #10284a26,0 2px 5px #10284a0d;
+  font: 500 14px/1.35 Inter, "Segoe UI", sans-serif;
+}
+#map-legend header { display:flex; align-items:center; justify-content:space-between; padding-left:8px; font-size:17px; }
+#map-legend button { color:inherit; cursor:pointer; font:inherit; border:0; background:transparent; }
+#map-legend .legend-close { width:32px; height:32px; font-size:22px; border-radius:50%; background:#f2f5fa; }
+.legend-floor { color:#214ca6; margin:0 8px; font-weight:650; }
+.legend-hint { color:#536782; margin:6px 8px 8px; font-size:12px; }
+.legend-list { border-top:1px solid #e9eef6; overflow:auto; overscroll-behavior:contain; }
+#map-legend .legend-list button {
+  display:flex; gap:12px; align-items:center; width:100%; padding:9px;
+  text-align:left; min-height:42px; border-radius:10px;
+}
+#map-legend .legend-list button:is(:hover,[aria-pressed=true]) { background:#edf4ff; color:#144aa7; }
+.legend-list i { width:23px; height:19px; border-radius:6px; box-shadow:inset 0 0 0 1px #18376726; flex:none; }
+.legend-selected .legend-hint, .legend-selected .legend-list button[aria-pressed=false] { display:none !important; }
+.legend-selected .legend-list { margin-top:8px; }
+.legend-selected .legend-list button::after { content:"✓"; margin-left:auto; font-weight:700; }
+.legend-selected .legend-floor { display:none; }
+.legend-list [aria-pressed=true] i { outline:2px solid #214ca6; outline-offset:2px; }
+.legend-floor-choice::after { content:"›"; margin-left:auto; font-size:19px; color:#214ca6; }
+#map-legend .legend-actions { display:none; }
+#map-legend.legend-selected .legend-actions { display:flex; gap:6px; margin-top:8px; }
+#map-legend .legend-actions button { flex:1; font-size:13px; color:#214ca6; font-weight:650; padding:9px 4px; border-radius:9px; }
+#map-legend .legend-actions .legend-zoom { color:white; background:#214ca6; }
+@media (max-width: 1100px) {
+  #legend-toggle { position:absolute; left:0; top:calc(100% + 8px); }
+  #custom-floor-wrapper.open #legend-toggle { display:none; }
+}
+@media (max-width: 768px) {
+  #legend-toggle { top:auto; bottom:calc(100% + 8px); width:40px; height:40px; }
 }
 
 .flight-info-top-btn {
@@ -4698,6 +4923,15 @@ body.user-guide-open {
     top: auto !important;
     max-width: calc(50vw - 16px) !important;
     z-index: 2000 !important;
+  }
+
+  #custom-floor-wrapper:has(#floor-options.has-route) {
+    max-width: min(230px, calc(100vw - 90px)) !important;
+    bottom: max(calc(16px + env(safe-area-inset-bottom, 0px)), calc(var(--route-sheet-height, 0px) + 10px)) !important;
+  }
+
+  #custom-floor-wrapper #floor-options.has-route {
+    max-height: clamp(88px, calc(100dvh - var(--route-sheet-height, 0px) - 185px), 280px) !important;
   }
 
   #custom-floor-wrapper .pro-dropdown-toggle,

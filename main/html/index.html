@@ -1460,6 +1460,7 @@
               </svg>
             </button>
           </div>
+          <div class="map-shortcuts" id="search-shortcuts" hidden></div>
         </div>
 
         <!-- Directions Tab Header -->
@@ -1597,6 +1598,11 @@
                 </div>
               </div>
 
+              <button id="lift-preference" type="button" role="switch" aria-checked="false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="8" width="18" height="14" rx="2"/><path d="M12 8v14M6 5l3-3 3 3m1-3 3 3 3-3"/></svg>
+                <span>Ưu tiên thang máy</span><i aria-hidden="true"></i>
+              </button>
+              <div class="map-shortcuts" id="direction-shortcuts" hidden></div>
               <!-- Wayfinding Inline Search Results -->
               <div id="wayfinding-search-results"
                 style="display:none; background: white; margin-top: 15px; max-height: min(520px, calc(100vh - 340px)); overflow-y: auto; height: auto; padding-bottom: 28px; overscroll-behavior: contain;">
@@ -1970,6 +1976,14 @@
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </div>
+          <button id="legend-toggle" type="button" aria-controls="map-legend" aria-expanded="false" title="Chú thích bản đồ" aria-label="Chú thích bản đồ">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="3" width="5" height="5" rx="1.3" fill="#214ca6"/>
+              <rect x="2" y="10" width="5" height="5" rx="1.3" fill="#00aa96"/>
+              <rect x="2" y="17" width="5" height="5" rx="1.3" fill="#ed9422"/>
+              <path d="M11 5.5h10M11 12.5h10M11 19.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
           <div id="floor-options" class="pro-dropdown-menu">
             <!-- Tự động Render từ Script -->
           </div>
@@ -2981,6 +2995,7 @@
         }
         const item = document.createElement('div');
         item.className = 'pro-dropdown-item' + (opt.value === currentVal ? ' custom-active' : '');
+        item.dataset.floorId = opt.value;
         item.innerText = opt.text;
         item.onclick = function () {
           // Cập nhật giá trị Select Gốc và Trigger
@@ -2992,6 +3007,7 @@
         };
         floorOptionsContainer.appendChild(item);
       });
+      floorOptionsContainer.dispatchEvent(new Event('floor-options-rendered'));
     }
 
     // Lắng nghe Select gốc thay đổi cấu trúc Option từ index.ts
@@ -3010,6 +3026,16 @@
       }
     });
   </script>
+  <aside id="map-legend" hidden aria-labelledby="legend-title">
+    <header><strong id="legend-title"></strong><button type="button" class="legend-close">×</button></header>
+    <div class="legend-floor"></div>
+    <p class="legend-hint"></p>
+    <div class="legend-list"></div>
+    <div class="legend-actions">
+      <button type="button" class="legend-zoom"></button>
+      <button type="button" class="legend-clear"></button>
+    </div>
+  </aside>
   <script type="module" src="/main/main-function/index.ts"></script>
 
   <!-- PWA Registration & Install Handling -->

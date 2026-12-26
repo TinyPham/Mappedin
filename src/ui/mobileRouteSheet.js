@@ -11,6 +11,14 @@ export function setupMobileRouteSheet(doc, language) {
   const sheet = doc.getElementById('directions-tab-content');
   const edit = doc.getElementById('mobile-route-edit');
   const toggle = doc.getElementById('mobile-sheet-toggle');
+  // Keep the floor selector above the actual sheet, including compact mode.
+  const floorWrapper = doc.getElementById('custom-floor-wrapper');
+  if (floorWrapper) {
+    const sheetSize = new ResizeObserver(() => {
+      floorWrapper.style.setProperty('--route-sheet-height', sheet.offsetHeight + 'px');
+    });
+    sheetSize.observe(sheet, {box:'border-box'});
+  }
   const update = () => {
     const copy = labels[language()] || labels.vn;
     const editing = sidebar.classList.contains('editing-route');

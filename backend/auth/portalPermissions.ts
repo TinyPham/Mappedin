@@ -58,6 +58,8 @@ const item='[a-z0-9_-]+';
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const revision='[1-9][0-9]*';
 const channel='(?:web|kiosk|mobile)';
+rule('GET','admin/map-shortcuts','kiosks','view');
+rule('PUT','admin/map-shortcuts','kiosks','edit');
 rule('GET','admin/kiosks(?:/'+item+')?','kiosks','view');
 rule('PUT','admin/kiosks/'+item,'kiosks','create','edit');
 rule('PATCH','admin/kiosks/'+item+'/active','kiosks','edit');
@@ -69,6 +71,8 @@ rule('PATCH','admin/places/'+item+'/content','places','edit');
 rule('POST','admin/places/(?:'+item+'/content/reconcile|content/batch)/(?:preview|apply)','places','edit');
 rule('GET','admin/place-profile(?:s/report|-registry)','places','view');
 rule('PUT','admin/place-profile-registry','places','edit');
+rule('GET','admin/map-legend','floors','view');
+rule('PUT','admin/map-legend','floors','edit');
 rule('GET','admin/floors','floors','view');
 for (const [path,feature] of [['floor-planning','floors'],['category-planning','categories'],['runtime-config','runtime-settings'],['model-templates','models']]) {
     rule('GET','admin/'+path,feature,'view');

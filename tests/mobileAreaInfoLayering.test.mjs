@@ -29,7 +29,7 @@ test('area info visibility is centralized with its stacking state', () => {
   );
   const updateInfoBlock = getBalancedBlock(source, 'updateInfo = function (space: any)');
   const hideInfoBlock = getBalancedBlock(source, 'hideInfo = () =>');
-  const performSearchBlock = getBalancedBlock(source, 'const performSearch = async (query: string) =>');
+  const performSearchBlock = getBalancedBlock(source, 'const performSearch = async (query: string, shortcut?: Set<string>) =>');
   const drawNavigationBlock = getBalancedBlock(source, 'const drawNavigation = async () =>');
   const clearNodeBlock = getBalancedBlock(source, '(window as any).clearNode =');
   const updateWayfindingUiBlock = getBalancedBlock(source, 'const updateWayfindingUI = (preserveNodeInputs = false) =>');

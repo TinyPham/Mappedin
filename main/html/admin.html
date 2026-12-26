@@ -160,6 +160,12 @@
           <button id="kiosk-new" type="button" class="primary-button compact" hidden>+ Kiosk mới</button>
         </div>
 
+        <details class="panel-card shortcut-admin" id="shortcut-admin">
+          <summary>Lối tắt bản đồ</summary>
+          <p class="field-help">Chọn tối đa 4 danh mục. Mỗi kiosk thuộc một nhóm. Kiosk chưa gán nhóm dùng cấu hình web. Tắt tất cả để ẩn hàng lối tắt.</p>
+          <div class="shortcut-editor"></div>
+          <p role="status" class="form-message"></p>
+        </details>
         <div class="workspace-grid">
           <article class="panel-card list-pane">
             <div class="list-toolbar kiosk-list-toolbar">
@@ -444,6 +450,16 @@
       </section>
 
       <section class="admin-section release-section" id="section-floors" data-section-panel="floors">
+        <details id="legend-admin" class="panel-card shortcut-admin">
+          <summary>Chú thích màu bản đồ</summary>
+          <p class="field-help">Chọn các nhóm hiển thị trên web và kiosk. Chú thích tự lấy màu từ bản đồ và chỉ hiện nhóm có trên tầng đang xem. Bỏ chọn chỉ ẩn chú thích, khu vực vẫn giữ nguyên màu.</p>
+          <fieldset disabled aria-label="Nhóm hiển thị trong chú thích"></fieldset>
+          <div class="shortcut-tools">
+            <button type="button" class="secondary-button" data-load>Tải lại</button>
+            <button type="button" class="primary-button compact" data-save hidden>Lưu chú thích</button>
+          </div>
+          <p role="status" class="form-message"></p>
+        </details>
         <article data-operational-content hidden class="panel-card list-pane"><h2>Tầng hiện tại</h2><div class="table-wrap"><table><thead><tr><th>Mã tầng</th><th>Tên</th><th>Mappedin ID</th></tr></thead><tbody id="operational-floor-body"></tbody></table></div></article>
         <div data-staging-content>
         <div class="section-toolbar">

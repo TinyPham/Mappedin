@@ -1,3 +1,5 @@
+import {setupLegendEditor} from '../../src/admin/mapLegend.js';
+import {setupShortcutEditor} from '../../src/admin/mapShortcuts.js';
 import { can, canManageAccounts, panelAllowed } from '../../src/admin/account/permissions.js';
 import { createAccountManager } from '../../src/admin/account/accountView.js';
 import { createScopedControls } from '../../src/admin/account/scopedControls.js';
@@ -172,7 +174,11 @@ function setMessage(id: string, message = '', error = false) {
   target.classList.toggle('error', error);
 }
 
+let legendEditor: ReturnType<typeof setupLegendEditor> | undefined;
+let shortcutEditor: ReturnType<typeof setupShortcutEditor> | undefined;
 function showLogin() {
+  legendEditor?.reset();
+  shortcutEditor?.reset();
   session = null;
   accountManager?.invalidate();
   closeStoreWorkspace?.();
@@ -529,6 +535,7 @@ async function loadKiosks() {
   kiosks = Array.isArray(data) ? data : [];
   overviewKiosks = Array.isArray(data) ? kiosks : undefined;
   renderKiosks();
+  shortcutEditor?.refreshDevices();
 }
 
 async function loadModels() {
@@ -1037,6 +1044,8 @@ function bindEvents() {
 }
 
 async function init() {
+  legendEditor=setupLegendEditor(byId('legend-admin'),apiRequest,()=>has('floors','edit'));
+  shortcutEditor=setupShortcutEditor(byId('shortcut-admin'),apiRequest,()=>kiosks,()=>has('kiosks','edit'));
   accountManager = createAccountManager({root:byId<HTMLElement>('account-manager'),request:apiRequest});
   scopedControls = createScopedControls({getSession:()=>session});
   placeInventory = createPlaceInventoryView({request: apiRequest,

@@ -213,11 +213,12 @@ export async function startPortalServer({ operational }) {
       ||(engagementFixtures()&&/^\/admin\/v3\/engagement-fixtures\/(?:fixture-lounge\/lounge-access|fixture-shuttle\/shuttle-access)\/subjects(?:\/[0-9a-f-]{36}\/(?:membership|preferences|delete|campaigns(?:\/[0-9a-f-]{36}\/deliver)?))?$/.test(req.path)));
     const metricPost=v3Enabled&&req.method==='POST'&&/^\/v1\/sites\/[a-z0-9-]+\/channels\/(?:web|kiosk|mobile)\/metrics$/.test(req.path);
     const bookingPost=v3Enabled&&req.method==='POST'&&/^\/v1\/sites\/[a-z0-9-]+\/channels\/(?:web|kiosk|mobile)\/bookings(?:\/[0-9a-f-]+\/cancel)?$/.test(req.path);
-    const kioskWrite=kioskWrites&&(req.method==='PUT'&&/^\/admin\/kiosks\/[A-Za-z0-9_-]+$/.test(req.path)
+    const legendWrite=operational&&['production','rehearsal'].includes(deployment.target)&&req.method==='PUT'&&req.path==='/admin/map-legend';
+    const kioskWrite=kioskWrites&&(req.method==='PUT'&&req.path==='/admin/map-shortcuts' || req.method==='PUT'&&/^\/admin\/kiosks\/[A-Za-z0-9_-]+$/.test(req.path)
       ||req.method==='PATCH'&&/^\/admin\/kiosks\/[A-Za-z0-9_-]+\/active$/.test(req.path));
     const accountWrite=accountManagement&&req.method==='POST'&&/^\/auth\/users(?:\/[1-9][0-9]*(?:\/reset-password)?)?$/.test(req.path);
     const storeWrite=storeWorkspace&&req.method==='POST'&&/^\/admin\/v3\/(?:store-access\/(?:groups|accounts\/[1-9][0-9]*)|store-workspace\/(?:places\/[0-9a-f-]{36}|campaigns(?:\/[0-9a-f-]{36}\/review)?))$/i.test(req.path);
-    if(allowed||accountWrite||storeWrite||modelReview||contentEdit||profileEdit||providerPlan||releaseWorkflow||v3Edit||fixtureWrite||metricPost||bookingPost||kioskWrite) return next();
+    if(allowed||accountWrite||storeWrite||modelReview||contentEdit||profileEdit||providerPlan||releaseWorkflow||v3Edit||fixtureWrite||metricPost||bookingPost||legendWrite||kioskWrite) return next();
     return res.status(405).json({code:'STAGING_CONTENT_ONLY',error:'Thao tác này chưa được cấp phép trong Portal quản trị.'});
   });
   registerAuthRoutes(app);
@@ -291,6 +292,8 @@ export async function startPortalServer({ operational }) {
       ...(v3Enabled?{portalV3:{siteId:v3Site,partnerTrial:partnerTrial(),engagementFixtures:engagementFixtures(),fixtures:!operational}}:{})}};
   }));
   app.get('/api/models',requireAdmin,read(()=>getAllModels(pool)));
+  require('./dist/mapLegend.js').registerLegendRoutes(app,requireAdmin,true,operational&&['production','rehearsal'].includes(deployment.target));
+  require('./dist/kiosks/shortcutRoutes.js').registerShortcutRoutes(app,requireAdmin,true,kioskWrites);
   if(kioskWrites)registerKioskRoutes(app,{requireAdmin,publicConfigRequiresAdmin:true});
   else app.get('/api/admin/kiosks',requireAdmin,read(()=>listKioskDevices()));
   app.get('/api/admin/places/resolve-legacy/:mappedinId',requireAdmin,read(req=>resolveLegacyMappedin(pool,sql,req.params.mappedinId,req.query.sourceKey)));

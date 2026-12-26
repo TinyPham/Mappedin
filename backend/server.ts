@@ -58,6 +58,8 @@ import {
 import { registerAuthRoutes, requireAdmin } from './auth';
 import { createModelEditorCommitHandler, ModelEditorError } from './modelEditorRepository';
 import { buildUniqueUploadName, parseImageDataUrl } from './uploads';
+import { registerLegendRoutes } from './mapLegend';
+import { registerShortcutRoutes } from './kiosks/shortcutRoutes';
 import { registerKioskRoutes } from './kiosks/kioskRoutes';
 import { registerAirportOperationsRoutes } from './airportOperations/operationsRoutes';
 import { registerTomtomTileRoutes } from './maps/tomtomTiles';
@@ -118,6 +120,8 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 registerAuthRoutes(app);
 registerKioskRoutes(app, { requireAdmin });
+registerShortcutRoutes(app, requireAdmin);
+registerLegendRoutes(app, requireAdmin);
 registerAirportOperationsRoutes(app);
 registerTomtomTileRoutes(app);
 

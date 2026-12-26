@@ -1,3 +1,5 @@
+export function distanceMeters(a: unknown, b: unknown): number;
+export function floorIdOf(value: unknown): string | null;
 export function normalizeSearchText(value: any): string;
 
 export function matchesWayfindingSearch(query: string, name: string, obj?: any): boolean;

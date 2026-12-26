@@ -341,15 +341,6 @@
         padding: 15px !important;
     }
 
-    #wayfinding-summary-container {
-        padding: 10px 20px !important;
-    }
-
-    #wayfinding-summary-container div[style*="font-size: 32px"] {
-        font-size: 24px !important;
-        /* Thu nhỏ text thời gian */
-    }
-
     #sidebar-info-panel .mobile-drag-handle {
         display: block !important;
     }
@@ -549,6 +540,8 @@
             overscroll-behavior: contain; padding-top: 0 !important;
         }
         &[data-sheet="large"] #directions-tab-content { max-height: 65dvh !important; }
+        /* Keep the restore handle reachable in map-only mode. */
+        &[data-sheet="small"] #route-preview-bar { display: none !important; }
         &[data-sheet="small"] #directions-tab-content {
             max-height: calc(48px + env(safe-area-inset-bottom,0px)) !important;
             overflow: hidden !important;

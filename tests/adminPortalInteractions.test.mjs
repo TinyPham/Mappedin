@@ -35,6 +35,8 @@ function createPortal(search = '') {
     Headers, URL, URLSearchParams,
     exports: {},
     require: path => ({
+      '../../src/admin/mapLegend.js': {setupLegendEditor: () => ({reset(){}})},
+      '../../src/admin/mapShortcuts.js': {setupShortcutEditor: () => ({reset(){},refreshDevices(){}})},
       '../../src/admin/account/permissions.js': permissions,
       '../../src/admin/account/accountView.js': {createAccountManager: () => ({invalidate() {}, open() {}})},
       '../../src/admin/account/scopedControls.js': {createScopedControls: () => ({refresh() {}})},
